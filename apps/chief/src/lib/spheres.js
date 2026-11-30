@@ -26,17 +26,25 @@
  * Chief does: a muted hue, a swatch shape, and the name in mono caps.
  * Colour alone never has to survive colour-blindness or sunlight.
  *
- * @type {Record<string, { name: string, swatch: string }>}
+ * Each also says, in a line, what it is for: a sphere is defined by its
+ * purpose, not by who is in it (Nephi's two sets of plates held the
+ * same people and the same years).
+ *
+ * @type {Record<string, { name: string, swatch: string, blurb: string }>}
  */
 export const SPHERES = {
-	all: { name: 'ALL LIFE', swatch: 'var(--sph-all)' },
-	family: { name: 'FAMILY', swatch: 'var(--sph-family)' },
-	spouse: { name: 'SPOUSE', swatch: 'var(--sph-spouse)' },
-	children: { name: 'CHILDREN', swatch: 'var(--sph-children)' },
-	church: { name: 'CHURCH', swatch: 'var(--sph-church)' },
-	career: { name: 'CAREER', swatch: 'var(--sph-career)' },
-	business: { name: 'BUSINESS', swatch: 'var(--sph-business)' },
-	hobby: { name: 'HOBBY', swatch: 'var(--sph-hobby)' }
+	all: { name: 'ALL LIFE', swatch: 'var(--sph-all)', blurb: 'Every sphere at once' },
+	family: { name: 'FAMILY', swatch: 'var(--sph-family)', blurb: 'The household as a whole' },
+	spouse: { name: 'SPOUSE', swatch: 'var(--sph-spouse)', blurb: 'The two of you' },
+	children: {
+		name: 'CHILDREN',
+		swatch: 'var(--sph-children)',
+		blurb: 'Each of them, and all of them'
+	},
+	church: { name: 'CHURCH', swatch: 'var(--sph-church)', blurb: 'Callings, service, congregation' },
+	career: { name: 'CAREER', swatch: 'var(--sph-career)', blurb: 'Your own work and standing' },
+	business: { name: 'BUSINESS', swatch: 'var(--sph-business)', blurb: 'What you own and run' },
+	hobby: { name: 'HOBBY', swatch: 'var(--sph-hobby)', blurb: 'Time that answers to nobody' }
 };
 
 /**
@@ -50,7 +58,7 @@ export const SPHERES = {
  * having to be stored.
  *
  * @param {string} key
- * @returns {{ name: string, swatch: string, custom: boolean }}
+ * @returns {{ name: string, swatch: string, blurb: string, custom: boolean }}
  */
 export function derivedSphere(key) {
 	// Muted, in the same saturation and lightness band as the set above,
@@ -61,6 +69,7 @@ export function derivedSphere(key) {
 	return {
 		name: key.toUpperCase(),
 		swatch: HUES[h % HUES.length],
+		blurb: '',
 		custom: true
 	};
 }

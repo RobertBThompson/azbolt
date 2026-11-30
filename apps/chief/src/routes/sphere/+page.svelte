@@ -2,159 +2,150 @@
 	/**
 	 * Sphere.
 	 *
-	 * The branch that holds what a sphere *is made of*, as opposed to
-	 * what you are doing right now. Home is Jot; this is the standing
-	 * material behind it — the plans, the areas of living themselves,
-	 * the documents, and the notes.
+	 * Opens on the spheres themselves, not on a door to them (Robert,
+	 * 19 Nov, of the Asset tab: Asset, Assets, All assets "to finally see
+	 * assets" was one layer too many, and this tab had the same shape).
 	 *
-	 * Four entries and no more. This is a way in, not a dashboard: a
-	 * screen whose whole job is to send you somewhere should not try to
-	 * summarise where it is sending you.
+	 * Headline: the sphere you are looking through and what it is for.
+	 * Main action: add a sphere. Content: each sphere, with what it is
+	 * for and what is in it, opening its own page; then how they overlap;
+	 * then the other places this tab holds, as tiles. The note on what a
+	 * sphere is goes at the foot.
+	 *
+	 * Choosing which sphere to look through is the switcher at the top of
+	 * every screen. This tab is where spheres are made, read and changed.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Icon } from '$lib/kit';
-	import { tone } from '$lib/kit/tone.js';
-	import { sphereOf } from '$lib/spheres.svelte.js';
+	import { Blank, Btn, Lead, Note, Row, SectionHead, SourceNote, Tiles } from '$lib/kit';
+	import { listPeople } from '$lib/pb.js';
+	import { kept, load, overlaps, placeable, sphereOf, spheres } from '$lib/spheres.svelte.js';
 	import { shell } from '$lib/state.svelte.js';
+	import { inSphere } from '$lib/work.js';
+	import { work } from '$lib/work.svelte.js';
 
-	const sphere = $derived(sphereOf(shell.sphere));
+	const people = listPeople();
+	const here = $derived(sphereOf(shell.sphere));
+	const mine = $derived(placeable().filter(([k]) => k !== 'all'));
 
-	/* Tone keys are not token names — warm is --tone-clay — so these go
-	   through the helper rather than being interpolated into a custom
-	   property that may not exist. */
-	const ENTRIES = [
+	/** @param {number} n @param {string} one @param {string} [many] */
+	const n = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+	/**
+	 * One line on what a sphere holds, leaving out what it has none of.
+	 * @param {string} key
+	 * @param {any[]} folk
+	 */
+	function holds(key, folk) {
+		const c = inSphere(key, {
+			people: folk,
+			orgs: work.orgs,
+			endeavors: work.endeavors,
+			tasks: work.tasks
+		});
+		const parts = [
+			c.people.length && n(c.people.length, 'person', 'people'),
+			c.orgs.length && n(c.orgs.length, 'organization'),
+			c.now.length && n(c.now.length, 'task') + ' now'
+		].filter(Boolean);
+		return parts.length ? parts.join(' · ') : 'Nothing in it yet';
+	}
+
+	const pairs = $derived(Object.values(overlaps.map));
+	const overlapLine = $derived(
+		mine.length < 2
+			? 'Once there are two spheres'
+			: pairs.length
+				? [
+						pairs.filter((s) => s === 50).length &&
+							n(pairs.filter((s) => s === 50).length, 'pair') + ' by half',
+						pairs.filter((s) => s === 25).length &&
+							n(pairs.filter((s) => s === 25).length, 'pair') + ' by a quarter'
+					]
+						.filter(Boolean)
+						.join(' · ')
+				: 'None set: each sphere stands alone'
+	);
+
+	const PLACES = [
 		{
-			href: '/sphere/switch',
-			icon: 'globe',
-			label: 'Spheres',
-			meta: 'The areas of living themselves, and which one you are in',
-			tone: 'cool'
-		},
-		{
+			key: 'plans',
 			href: '/sphere/plans',
-			icon: 'doc',
-			label: 'Business plans',
-			meta: 'Ties to an organization, and pushes out endeavors, tasks and assets',
-			tone: 'warm'
+			title: 'Business plans',
+			line: 'Plans that push out endeavors, tasks and assets'
 		},
-		{
-			href: '/documents',
-			icon: 'doc',
-			label: 'Documents',
-			meta: 'Files, wherever they actually live',
-			tone: 'cool'
-		},
-		{
-			href: '/notes',
-			icon: 'notes',
-			label: 'Notes',
-			meta: 'An outline per thought, nested as deep as it needs',
-			tone: 'cool'
-		}
+		{ key: 'notes', href: '/notes', title: 'Notes', line: 'An outline per thought' },
+		{ key: 'docs', href: '/documents', title: 'Documents', line: 'Files, wherever they live' }
 	];
 </script>
 
 <svelte:head><title>Sphere · Chief</title></svelte:head>
 
 <Screen>
-	<header class="head">
-		<p class="eyebrow">You are in</p>
-		<h1>{sphere.name}</h1>
-	</header>
+	<Lead
+		figure={here.name}
+		label={shell.sphere === 'all'
+			? 'Every sphere at once'
+			: here.blurb || 'What it is for is not said yet'}
+		meta="The sphere you are looking through · {n(mine.length, 'sphere')} in all"
+		href={shell.sphere === 'all' ? null : `/sphere/${shell.sphere}`}
+		more={shell.sphere === 'all' ? '' : `Open ${here.label}`}
+	/>
 
-	<ul class="entries">
-		{#each ENTRIES as e (e.href)}
-			<li>
-				<a class="edged" href={e.href} style="--t:{tone(e.tone).ink}">
-					<span class="glyph"><Icon name={e.icon} size={18} /></span>
-					<span class="body">
-						<span class="t">{e.label}</span>
-						<span class="m">{e.meta}</span>
-					</span>
-					<span class="x" aria-hidden="true">›</span>
-				</a>
-			</li>
+	<Btn t="cool" label="Add a sphere" href={kept() ? '/sphere/new' : null} disabled={!kept()} />
+	{#if !kept() && spheres.loaded && spheres.source !== 'error'}
+		<p class="why">
+			{spheres.source === 'anon' ? 'Sign in' : 'Connect a server'} to add your own. These are stand-ins.
+		</p>
+	{/if}
+
+	{#if spheres.source === 'error'}
+		<SourceNote source="error" error={spheres.error} onretry={load} />
+	{/if}
+
+	<SectionHead label="Your spheres" count={mine.length} />
+	{#await people}
+		{#each mine as [key, s] (key)}
+			<Row title={s.name} meta={s.blurb} swatch={s.swatch} href="/sphere/{key}" trailing="›" />
 		{/each}
-	</ul>
+	{:then { data }}
+		{#each mine as [key, s] (key)}
+			<Row
+				title={s.name}
+				meta={[s.blurb, holds(key, data)].filter(Boolean).join(' — ')}
+				swatch={s.swatch}
+				href="/sphere/{key}"
+				trailing="›"
+			/>
+		{:else}
+			<Blank
+				>No spheres yet. Add the areas your life is divided into: Family, Business, Church.</Blank
+			>
+		{/each}
+	{/await}
+
+	<Row
+		title="How they overlap"
+		meta={overlapLine}
+		href={mine.length >= 2 ? '/sphere/overlaps' : null}
+		icon="sphere"
+		hue="blue"
+		trailing="›"
+	/>
+
+	<Tiles label="Also under Sphere" items={PLACES} />
+
+	<Note>
+		A sphere is an area of your life, named for what it is for. Spheres overlap and compete for the
+		same hours; choosing between them is the Chief's own question. Only people and organizations are
+		placed in a sphere. Everything else is wherever its organization is. To look through a sphere,
+		choose it at the top of any screen.
+	</Note>
 </Screen>
 
 <style>
-	.head {
-		padding: 2px 2px 0;
-		color: var(--on-field-2);
-	}
-	.head h1 {
-		margin: 1px 0 0;
-		font-family: var(--font-display);
-		font-weight: 800;
-		font-size: 33px;
-		line-height: 1.1;
-		letter-spacing: 0.02em;
-		color: var(--on-field);
-		text-shadow: var(--on-field-shade);
-	}
-	.entries {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	a {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 14px 16px 14px 20px;
-		border: 1px solid var(--glass-line);
-		border-radius: var(--r-md);
-		background: var(--glass);
-		box-shadow: var(--glass-shadow);
-		text-decoration: none;
-		--edge-ink: var(--t);
-	}
-	.glyph {
-		width: 42px;
-		height: 42px;
-		border-radius: var(--r-xs);
-		display: grid;
-		place-items: center;
-		background:
-			var(--gloss), linear-gradient(135deg, color-mix(in srgb, var(--t) 72%, #ffffff), var(--t));
-		color: #ffffff;
-		flex: none;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			inset 0 -5px 8px -5px rgba(86, 66, 170, 0.4),
-			0 4px 10px -3px color-mix(in srgb, var(--t) 50%, transparent);
-	}
-	.body {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.t {
-		font-size: 18px;
-		font-weight: 700;
-		color: var(--ink);
-		font-family: var(--font-display);
-	}
-	.m {
-		font-size: 14.5px;
-		line-height: 1.4;
-		color: var(--ink-3);
-	}
-	.x {
-		color: var(--ink-3);
-		font-size: 24px;
-		font-weight: 500;
-	}
-	@media (min-width: 900px) {
-		.entries {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.why {
+		margin: -4px 4px 0;
+		font-size: 14px;
+		color: var(--label-ink, rgba(255, 255, 255, 0.86));
 	}
 </style>

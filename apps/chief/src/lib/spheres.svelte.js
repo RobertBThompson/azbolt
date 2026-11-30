@@ -13,8 +13,8 @@ import {
 	createBuildEndeavor,
 	listOverlaps,
 	listSpheres,
-	renameSphere,
 	retireSphere,
+	updateSphere,
 	writeOverlap,
 	writeSphere
 } from './pb.js';
@@ -23,9 +23,17 @@ import { setSphere, shell } from './state.svelte.js';
 import { load as loadWork, work } from './work.svelte.js';
 import { SPHERES, derivedSphere } from './spheres.js';
 
-/** @typedef {{ id: string, name: string, swatch: string, custom: boolean }} Sphere */
+/**
+ * `name` is in capitals, the way a sphere is marked on a tag; `label` is
+ * the name as written, for use in a sentence ("Look through Family").
+ * @typedef {{ id: string, name: string, label: string, swatch: string, blurb: string, custom: boolean }} Sphere
+ */
 
-/** @type {{ list: {id: string, name: string, hue: string}[], source: import('./pb.js').Source, error: string, loaded: boolean }} */
+/** "FAMILY" as it reads in a sentence. @param {string} caps */
+const sentenceCase = (caps) =>
+	caps.toLowerCase().replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toUpperCase());
+
+/** @type {{ list: import('./pb.js').SphereRow[], source: import('./pb.js').Source, error: string, loaded: boolean }} */
 export const spheres = $state({ list: [], source: 'fixture', error: '', loaded: false });
 
 /** Whether a sphere made here will outlive the session. */
@@ -136,22 +144,27 @@ export const totalInFocus = (items, spheresOf, valueOf) =>
 export function placeable() {
 	const all = /** @type {[string, Sphere]} */ ([
 		'all',
-		{ ...SPHERES.all, id: 'all', custom: false }
+		{ ...SPHERES.all, id: 'all', label: 'All life', custom: false }
 	]);
 	if (!kept()) {
 		return /** @type {[string, Sphere][]} */ (
-			Object.entries(SPHERES).map(([id, s]) => [id, { ...s, id, custom: false }])
+			Object.entries(SPHERES).map(([id, s]) => [
+				id,
+				{ ...s, id, label: id === 'all' ? 'All life' : sentenceCase(s.name), custom: false }
+			])
 		);
 	}
 	return [all, ...spheres.list.map((s) => /** @type {[string, Sphere]} */ ([s.id, shape(s)]))];
 }
 
-/** @param {{ id: string, name: string, hue: string }} row @returns {Sphere} */
+/** @param {import('./pb.js').SphereRow} row @returns {Sphere} */
 function shape(row) {
 	return {
 		id: row.id,
 		name: row.name.toUpperCase(),
+		label: row.name,
 		swatch: row.hue || derivedSphere(row.name).swatch,
+		blurb: row.blurb ?? '',
 		custom: true
 	};
 }
@@ -166,13 +179,19 @@ export function sphereOf(id) {
 	const mine = spheres.list.find((s) => s.id === id);
 	if (mine) return shape(mine);
 	const known = SPHERES[id];
-	if (known) return { ...known, id, custom: false };
-	return { ...derivedSphere(id), id, custom: true };
+	if (known)
+		return {
+			...known,
+			id,
+			label: id === 'all' ? 'All life' : sentenceCase(known.name),
+			custom: false
+		};
+	return { ...derivedSphere(id), id, label: id, custom: true };
 }
 
-/** @param {string} name */
-export async function addSphere(name) {
-	const row = await writeSphere(name);
+/** @param {string} name @param {string} [blurb] what it is for */
+export async function addSphere(name, blurb = '') {
+	const row = await writeSphere(name, blurb);
 	spheres.list = [...spheres.list, row];
 	/* Every sphere starts with an endeavor to build it (Robert, 19 Nov).
 	   If that fails the sphere still stands, and the endeavor can be
@@ -186,9 +205,13 @@ export async function addSphere(name) {
 	return row.id;
 }
 
-/** @param {string} id @param {string} name */
-export async function rename(id, name) {
-	const row = await renameSphere(id, name);
+/**
+ * A sphere's name and what it is for.
+ * @param {string} id
+ * @param {{ name: string, blurb: string }} f
+ */
+export async function change(id, f) {
+	const row = await updateSphere(id, f);
 	spheres.list = spheres.list.map((s) => (s.id === id ? row : s));
 }
 

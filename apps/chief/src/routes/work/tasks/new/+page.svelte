@@ -5,6 +5,10 @@
 	 * deliberate entry, and for turning a jot into a task. Only the task
 	 * is required.
 	 *
+	 * Saving returns to where it was added from: the Action tab, on the
+	 * tab it was put in and with it in view; or the endeavor, the asset
+	 * or the jot it came from.
+	 *
 	 * A task goes up to an endeavor and no further. The endeavor's
 	 * organization is what puts it in a sphere, so nothing here asks for
 	 * one.
@@ -25,10 +29,14 @@
 	const forEndeavor = $page.url.searchParams.get('endeavor') ?? '';
 	/* Arriving from an asset's own page, the task is for that asset. */
 	const forAsset = $page.url.searchParams.get('asset') ?? '';
+	/* From the Soon or Later tab, it starts there. */
+	const askedState = $page.url.searchParams.get('state') ?? '';
+	const startState =
+		['Soon', 'Later'].find((s) => s.toLowerCase() === askedState.toLowerCase()) ?? 'Now';
 
 	let fields = $state({
 		name: jot?.text ?? '',
-		state: 'Now',
+		state: startState,
 		endeavor: endeavorOf(forEndeavor) ? forEndeavor : '',
 		due: '',
 		waiting: '',
@@ -44,7 +52,15 @@
 		? `/work/endeavors/${forEndeavor}`
 		: forAsset
 			? `/records/assets/${forAsset}`
-			: '/work';
+			: fromJot
+				? '/'
+				: '/work';
+
+	/** @param {string} id @param {string} state */
+	const landing = (id, state) =>
+		back !== '/work'
+			? back
+			: `/work?${state === 'Now' ? '' : `state=${state.toLowerCase()}&`}added=${id}`;
 	const ready = $derived(fields.name.trim() !== '');
 
 	/** @param {SubmitEvent} e */
@@ -65,7 +81,7 @@
 				if (jots.loaded) await loadJots();
 			}
 			await load();
-			await goto(back, { replaceState: true });
+			await goto(landing(made.id, fields.state), { replaceState: true });
 		} catch (/** @type {any} */ err) {
 			fault = err?.message || 'The server did not answer.';
 			busy = false;
@@ -75,7 +91,7 @@
 
 <svelte:head><title>New task · Chief</title></svelte:head>
 
-<Screen {back} nav={false}>
+<Screen {back}>
 	{#if kept()}
 		{#if jot}
 			<Banner
@@ -85,7 +101,7 @@
 			/>
 		{/if}
 		<form onsubmit={create}>
-			<TaskFields bind:value={fields} />
+			<TaskFields bind:value={fields} brief />
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 			<Btn
 				t="cool"

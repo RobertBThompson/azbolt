@@ -2,15 +2,25 @@
 	/**
 	 * F1 Directory — D2 Add a person.
 	 *
+	 * Who they are, and which spheres they are in: enough to find them
+	 * and to place them. Phone, email and notes are added from their page
+	 * (screen rule: a form asks only what makes the record usable).
+	 * Saving returns to People with them in view.
+	 *
+	 * The spheres start with the one you are looking through, or the one
+	 * you came from (`?sphere=`), since that is where they were missed.
+	 *
 	 * Typed in, one at a time. Picking from the phone's contacts is the
 	 * faster road and is not built: when it is, it will ask for that one
 	 * person, on that tap, and never read the whole address book.
 	 */
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Btn } from '$lib/kit';
+	import { Alert, Banner, Btn, SectionHead, SpherePick } from '$lib/kit';
 	import { createPerson } from '$lib/pb.js';
 	import { session } from '$lib/session.svelte.js';
+	import { shell } from '$lib/state.svelte.js';
 	import PersonForm from '../PersonForm.svelte';
 
 	let fields = $state({
@@ -22,22 +32,25 @@
 		phone: '',
 		notes: ''
 	});
+	const asked = page.url.searchParams.get('sphere') ?? '';
+	const start = asked || (shell.sphere !== 'all' ? shell.sphere : '');
+	let spheres = $state(start ? [start] : []);
 	let busy = $state(false);
 	let fault = $state('');
 
 	const ready = $derived(fields.first_name.trim() !== '');
+	const back = asked ? `/sphere/${asked}` : '/people';
 
 	async function add() {
 		if (!ready || busy) return;
 		busy = true;
 		fault = '';
 		try {
-			const made = await createPerson(trimmed(fields));
-			await goto(`/people/${made.id}`, { replaceState: true });
+			const made = await createPerson({ ...trimmed(fields), spheres });
+			/* Back where they were added from, with them in view. */
+			await goto(asked ? back : `/people?added=${made.id}`, { replaceState: true });
 		} catch (/** @type {any} */ err) {
-			fault = err?.response?.data?.email
-				? 'That email address is not one the server accepts.'
-				: err?.message || 'The server did not answer.';
+			fault = err?.message || 'The server did not answer.';
 			busy = false;
 		}
 	}
@@ -51,7 +64,7 @@
 
 <svelte:head><title>Add a person · Chief</title></svelte:head>
 
-<Screen back="/people" nav={false}>
+<Screen {back}>
 	{#if session.signedIn}
 		<form
 			class="form"
@@ -60,7 +73,9 @@
 				add();
 			}}
 		>
-			<PersonForm bind:value={fields} />
+			<PersonForm bind:value={fields} brief />
+			<SectionHead label="Which spheres are they in?" t="cool" count={spheres.length} />
+			<SpherePick picked={spheres} onchange={(next) => (spheres = next)} />
 			{#if fault}<Alert title="Not added" meta={fault} />{/if}
 			<Btn
 				t="cool"

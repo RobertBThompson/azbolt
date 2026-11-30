@@ -6,7 +6,10 @@
 	/* `icon` swaps the bead for a colourful icon tile — decoration only,
 	   for hub rows that open a whole section. `hue` picks the tile's fill:
 	   wine, blue, night, pop, green, clay or taupe. */
-	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, quiet?: boolean }} */
+	/* `swatch` colours the bead with a sphere's own colour, so a row for a
+	   sphere reads as that sphere wherever it appears. */
+	/* `marked` is the record just added: brought into view and ringed. */
+	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, quiet?: boolean, swatch?: string, marked?: boolean }} */
 	let {
 		title,
 		meta = '',
@@ -16,9 +19,12 @@
 		dot = true,
 		icon = '',
 		hue = 'wine',
-		quiet = false
+		quiet = false,
+		swatch = '',
+		marked = false
 	} = $props();
 	import Icon from './Icon.svelte';
+	import { reveal } from './reveal.js';
 	import { tone } from './tone.js';
 	const c = $derived(tone(t));
 	/* An arrow says "this opens something". A row with nowhere to go
@@ -34,7 +40,9 @@
 	class="row"
 	class:link={!!href}
 	class:quiet
-	style="--t-ink:{c.ink}"
+	class:marked
+	style="--t-ink:{swatch || c.ink}"
+	use:reveal={marked}
 >
 	{#if icon}
 		<span class="tile {hue}" aria-hidden="true"><Icon name={icon} size={20} /></span>
@@ -47,6 +55,11 @@
 </svelte:element>
 
 <style>
+	.row.marked {
+		box-shadow:
+			0 0 0 3px color-mix(in srgb, var(--tone-cool) 55%, #ffffff),
+			var(--pane-shadow, var(--glass-shadow));
+	}
 	/* Related to the sphere in focus, not in it: still here, set back.
 	   Text stays at full contrast — only the pane recedes. */
 	.row.quiet {

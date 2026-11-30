@@ -126,6 +126,36 @@ export function nextOn(endeavorId, tasks) {
 export const spheresOf = (e, orgs) =>
 	e?.sphere ? [e.sphere] : (orgs.find((o) => o.id === e?.organization)?.spheres ?? []);
 
+/**
+ * What is in one sphere: the people and organizations placed in it, the
+ * endeavors that reach it (through their organization, or the one sphere
+ * a Build endeavor builds), and those endeavors' tasks that are Now.
+ * Records reach a sphere only by that road (the sphere rule), so a task
+ * under no endeavor is in none. 'all' holds everything.
+ * @template {{ spheres?: string[] }} P
+ * @param {string} key
+ * @param {{ people: P[], orgs: WorkOrg[], endeavors: Endeavor[], tasks: Task[] }} book
+ */
+export function inSphere(key, { people, orgs, endeavors, tasks }) {
+	/** @param {string[]} keys */
+	const holds = (keys) => key === 'all' || keys.includes(key);
+	const ends = endeavors.filter((e) => e.stage !== 'Done' && holds(spheresOf(e, orgs)));
+	const ids = new Set(ends.map((e) => e.id));
+	return {
+		people: people.filter((p) => holds(p.spheres ?? [])),
+		orgs: orgs.filter((o) => holds(o.spheres ?? [])),
+		endeavors: ends,
+		now: inOrder(tasks.filter((t) => t.state === 'Now' && ids.has(t.endeavor)))
+	};
+}
+
+/**
+ * A sphere's own Build endeavor, if it still has one.
+ * @param {string} key
+ * @param {Endeavor[]} endeavors
+ */
+export const buildOf = (key, endeavors) => endeavors.find((e) => e.sphere === key) ?? null;
+
 /** What a sphere's own endeavor is called when the sphere is made. @param {string} sphere */
 export const buildName = (sphere) => `Build ${sphere}`;
 

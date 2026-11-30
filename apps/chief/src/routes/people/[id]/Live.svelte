@@ -83,7 +83,7 @@
 
 <svelte:head><title>{person.name} · Chief</title></svelte:head>
 
-<Screen back="/people" nav={false}>
+<Screen back="/people">
 	{#if editing}
 		<form
 			class="form"
@@ -108,7 +108,7 @@
 			{#if meta}<p>{meta}</p>{/if}
 		</header>
 
-		<SectionHead label="Spheres" t="cool" count={person.spheres.length} />
+		<SectionHead label="Which spheres are they in?" t="cool" count={person.spheres.length} />
 		<SpherePick picked={person.spheres} onchange={place} />
 
 		<SectionHead label="Contact" />

@@ -7,10 +7,14 @@
 	 * and every task under it come to be in a sphere. Dates, people and
 	 * assets are deliberately absent: an endeavor that exists and is
 	 * vague beats one never created because it asked nine questions.
+	 *
+	 * Saving returns to the endeavors, on the stage it was put in, with it
+	 * in view; its first task is added from its own page.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Field, Select, Btn, Blank } from '$lib/kit';
+	import { Alert, Banner, Field, Select, Btn, Blank, Note } from '$lib/kit';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { createEndeavor } from '$lib/pb.js';
 	import { ENDEAVOR_STAGES } from '$lib/work.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
@@ -22,7 +26,9 @@
 	let name = $state('');
 	let outcome = $state('');
 	let organization = $state(work.orgs.find((o) => o.self)?.id ?? '');
-	let stage = $state('Active');
+	let stage = $state(
+		ENDEAVOR_STAGES.find((s) => s.toLowerCase() === page.url.searchParams.get('stage')) ?? 'Active'
+	);
 	let busy = $state(false);
 	let fault = $state('');
 
@@ -38,7 +44,10 @@
 		try {
 			const made = await createEndeavor({ name, outcome, organization, stage });
 			await load();
-			await goto(`/work/endeavors/${made.id}`, { replaceState: true });
+			await goto(
+				`/work/endeavors?${stage === 'Active' ? '' : `stage=${stage.toLowerCase()}&`}added=${made.id}`,
+				{ replaceState: true }
+			);
 		} catch (/** @type {any} */ err) {
 			fault = err?.message || 'The server did not answer.';
 			busy = false;
@@ -48,12 +57,7 @@
 
 <svelte:head><title>New endeavor · Chief</title></svelte:head>
 
-<Screen back="/work/endeavors" nav={false}>
-	<Banner
-		t="cool"
-		title="Start with the outcome"
-		meta="Everything else can be added once it exists."
-	/>
+<Screen back="/work/endeavors">
 	{#if kept()}
 		<form onsubmit={create}>
 			<Field label="Name" placeholder="Short working title" bind:value={name} required />
@@ -91,6 +95,7 @@
 		/>
 		<Btn t="cool" href="/signin" label="Sign in" />
 	{/if}
+	<Note>Start with the outcome. Its tasks, and everything else, can be added once it exists.</Note>
 </Screen>
 
 <style>

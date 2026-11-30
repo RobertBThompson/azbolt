@@ -20,6 +20,7 @@
 		SourceNote
 	} from '$lib/kit';
 	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
 	import { ENDEAVOR_STAGES, nextOn, progressOf, spheresOf } from '$lib/work.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
@@ -29,7 +30,23 @@
 		{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' }
 	];
 
-	let active = $state(0);
+	/* The tab is kept in the address, as on Tasks, so coming back from an
+	   endeavor, or from adding one, returns to the tab it is on. */
+	const active = $derived(
+		Math.max(
+			0,
+			ENDEAVOR_STAGES.findIndex((s) => s.toLowerCase() === $page.url.searchParams.get('stage'))
+		)
+	);
+	/** @param {number} i */
+	const pick = (i) =>
+		goto(i ? `/work/endeavors?stage=${ENDEAVOR_STAGES[i].toLowerCase()}` : '/work/endeavors', {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true
+		});
+	/** The endeavor just added, brought into view and ringed. */
+	const added = $derived($page.url.searchParams.get('added') ?? '');
 	let keep = $state(0);
 	const view = $derived($page.url.searchParams.get('state') ?? 'default');
 	const stage = $derived(ENDEAVOR_STAGES[active]);
@@ -38,6 +55,15 @@
 	const inStage = $derived(work.endeavors.filter((e) => e.stage === stage));
 	const list = $derived(inFocus(inStage, ofEndeavor));
 	const none = $derived(kept() && work.endeavors.length === 0);
+	const tabs = $derived(
+		ENDEAVOR_STAGES.map((s) => {
+			const n = inFocus(
+				work.endeavors.filter((e) => e.stage === s),
+				ofEndeavor
+			).length;
+			return s === 'Done' || !n ? s : `${s} ${n}`;
+		})
+	);
 
 	/**
 	 * What to act on, not just how far along: the share done, then the
@@ -98,7 +124,12 @@
 		/>
 		<Note>Nothing is overwritten until you choose. Both versions stay in placement history.</Note>
 	{:else}
-		<Tabs items={ENDEAVOR_STAGES} {active} onpick={(i) => (active = i)} />
+		<Tabs items={tabs} {active} onpick={pick} />
+		<Btn
+			t="cool"
+			href={stage === 'Planned' ? '/work/endeavors/new?stage=planned' : '/work/endeavors/new'}
+			label={stage === 'Planned' ? 'New planned endeavor' : 'New endeavor'}
+		/>
 		<FocusNote
 			what="endeavors here"
 			quiet={list.filter((x) => x.quiet).length}
@@ -112,6 +143,7 @@
 				meta={line(e)}
 				trailing="›"
 				{quiet}
+				marked={e.id === added}
 			/>
 		{:else}
 			{#if work.source !== 'error'}
@@ -124,7 +156,6 @@
 				</Blank>
 			{/if}
 		{/each}
-		<Btn t="cool" href="/work/endeavors/new" label="New endeavor" />
 		<SourceNote source={work.source} error={work.error} onretry={load} />
 	{/if}
 </Screen>

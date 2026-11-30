@@ -2,14 +2,28 @@
 	/**
 	 * One of the account's own organizations.
 	 *
-	 * Shows only what is kept: its type, what it is for, and the spheres
-	 * it works in. Members, rights and stewardship appear in the sample
-	 * view because they are designed; they are left off here until there
-	 * are records behind them, rather than drawn empty.
+	 * Shows only what is kept: its type, what it is for, the spheres it
+	 * works in, the endeavors it carries and a door to what it owns.
+	 * Members, rights and stewardship appear in the sample view because
+	 * they are designed; they are left off here until there are records
+	 * behind them, rather than drawn empty.
 	 */
 	import { goto } from '$app/navigation';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, Field, Note, SectionHead, SpherePick, TypeBadge, Delete } from '$lib/kit';
+	import {
+		Alert,
+		Blank,
+		Btn,
+		Field,
+		Note,
+		Row,
+		SectionHead,
+		SpherePick,
+		TypeBadge,
+		Delete
+	} from '$lib/kit';
+	import { progressOf } from '$lib/work.js';
+	import { open as openWork, work } from '$lib/work.svelte.js';
 	import { destroy, updateOrganization } from '$lib/pb.js';
 	import { orgType } from '$lib/orgtypes.js';
 	import TypePick from '../TypePick.svelte';
@@ -21,6 +35,16 @@
 	// svelte-ignore state_referenced_locally
 	let org = $state(first);
 	const type = $derived(orgType(org.code));
+
+	openWork();
+	const carries = $derived(
+		work.endeavors.filter((e) => e.organization === org.id && e.stage !== 'Done')
+	);
+	/** @param {string} id */
+	function endeavorLine(id) {
+		const p = progressOf(id, work.tasks);
+		return p.total ? `${p.done} of ${p.total} done` : 'No tasks yet';
+	}
 
 	let editing = $state(false);
 	let name = $state('');
@@ -76,7 +100,7 @@
 
 <svelte:head><title>{org.name} · Chief</title></svelte:head>
 
-<Screen back="/organizations" nav={false}>
+<Screen back="/organizations">
 	{#if editing}
 		<form
 			class="form"
@@ -107,15 +131,23 @@
 			{#if org.charter}<p class="charter">{org.charter}</p>{/if}
 		</header>
 
-		{#if org.self}
-			<Note>
-				This is you, as an organization. Nobody owns anything in person, so what you hold is held by
-				this, and what you owe is owed by it.
-			</Note>
-		{/if}
-
-		<SectionHead label="Spheres" t="cool" count={org.spheres.length} />
+		<SectionHead label="Which spheres does it work in?" t="cool" count={org.spheres.length} />
 		<SpherePick picked={org.spheres} onchange={place} />
+
+		<SectionHead label="Endeavors it carries" count={carries.length} />
+		{#each carries as e (e.id)}
+			<Row title={e.name} meta={endeavorLine(e.id)} href="/work/endeavors/{e.id}" trailing="›" />
+		{:else}
+			<Blank>No endeavor is under {org.self ? 'you' : 'it'} yet.</Blank>
+		{/each}
+		<Row
+			title="What it owns"
+			meta="Its shares in assets, and its net worth"
+			href="/records/ownership?org={org.id}"
+			icon="sphere"
+			hue="blue"
+			trailing="›"
+		/>
 
 		<SectionHead label="Standing" />
 		<dl class="standing">
@@ -128,11 +160,6 @@
 				<dd>{type.identification}</dd>
 			</div>
 		</dl>
-		<Note>
-			{type.controls
-				? 'An individual is the only type that can control, being the only one that is itself an intelligence.'
-				: `A ${type.name} does not control on its own. It governs how individuals are tied together and how assets move among them.`}
-		</Note>
 
 		{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 
@@ -146,6 +173,18 @@
 					await goto('/organizations', { replaceState: true });
 				}}
 			/>
+		{/if}
+		{#if org.self}
+			<Note>
+				This is you, as an organization. Nobody owns anything in person, so what you hold is held by
+				this, and what you owe is owed by it.
+			</Note>
+		{:else}
+			<Note>
+				{type.controls
+					? 'An individual is the only type that can control, being the only one that is itself an intelligence.'
+					: `A ${type.name} does not control on its own. It governs how individuals are tied together and how assets move among them.`}
+			</Note>
 		{/if}
 	{/if}
 </Screen>

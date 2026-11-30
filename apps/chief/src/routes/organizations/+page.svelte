@@ -23,6 +23,11 @@
 	import { ORGS } from '$lib/data.js';
 	import { listOrganizations } from '$lib/pb.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
+	import { page } from '$app/state';
+	import { reveal } from '$lib/kit/reveal.js';
+
+	/** The organization just added, brought into view and marked. */
+	const added = page.url.searchParams.get('added') ?? '';
 
 	const LENSES = [
 		{ label: 'People', href: '/people', icon: 'people' },
@@ -62,6 +67,7 @@
 <Screen search>
 	<LensSwitch label="Directory view" items={LENSES} at="/organizations" />
 	<Field label="Search organizations" placeholder="Name, purpose, sphere" bind:value={query} />
+	<Btn t="cool" href="/organizations/new" label="Add organization" />
 
 	{#await load}
 		<Row t="cool" title="Loading organizations…" dot={false} />
@@ -91,7 +97,13 @@
 			<div class="grid">
 				{#each shown as { item: o, quiet } (o.id)}
 					{@const sample = ORGS[o.id]}
-					<a class="org edged" class:quiet href="/organizations/{o.id}">
+					<a
+						class="org edged"
+						class:quiet
+						class:added={o.id === added}
+						href="/organizations/{o.id}"
+						use:reveal={o.id === added}
+					>
 						<span class="top">
 							<TypeBadge code={o.code} showName={false} />
 							<span class="nm">{o.name}</span>
@@ -119,11 +131,14 @@
 	{:catch}
 		<Alert title="Could not load organizations" meta="Reload to try again." />
 	{/await}
-
-	<Btn t="cool" href="/organizations/new" label="Add organization" />
 </Screen>
 
 <style>
+	.org.added {
+		box-shadow:
+			0 0 0 3px color-mix(in srgb, var(--tone-cool) 55%, #ffffff),
+			var(--glass-shadow);
+	}
 	/* Related to the sphere in focus, not in it. */
 	.org.quiet {
 		background: var(--glass-dim);

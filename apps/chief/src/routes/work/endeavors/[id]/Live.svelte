@@ -95,7 +95,7 @@
 
 <svelte:head><title>{e.name} · Chief</title></svelte:head>
 
-<Screen back="/work/endeavors" nav={false}>
+<Screen back="/work/endeavors">
 	{#if editing}
 		<form
 			onsubmit={(ev) => {
@@ -117,7 +117,11 @@
 			<Btn primary={false} label="Cancel" onclick={() => (editing = false)} />
 		</form>
 	{:else}
-		<Banner t="cool" title={e.name} meta={e.outcome || 'No outcome written yet.'} />
+		<header class="who">
+			<p class="kind">Endeavor</p>
+			<h1>{e.name}</h1>
+			<p>{e.outcome || 'No outcome written yet: say what will be true under Edit.'}</p>
+		</header>
 		<SphereTags keys={spheresOf(e, work.orgs)} />
 		{#if org}
 			<Row
@@ -179,6 +183,33 @@
 </Screen>
 
 <style>
+	.who {
+		padding: 2px 2px 0;
+	}
+	.who .kind {
+		margin: 0 0 4px;
+		font-family: var(--font-label);
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--on-field-2);
+	}
+	.who h1 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 31px;
+		line-height: 1.1;
+		color: var(--on-field);
+		letter-spacing: -0.015em;
+		text-shadow: var(--on-field-shade);
+	}
+	.who p:not(.kind) {
+		margin: 6px 0 0;
+		font-size: 16px;
+		color: var(--on-field-2);
+	}
 	form {
 		display: flex;
 		flex-direction: column;

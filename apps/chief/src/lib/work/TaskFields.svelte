@@ -10,18 +10,25 @@
 	 * should add in dollars (Robert, 19 Nov). Those three are what rank it
 	 * on the Asset tab, among the quick wins or by what it gives for the
 	 * effort. The gain is typed in dollars and kept in cents.
+	 *
+	 * Adding (`brief`) asks only what makes the task usable: the task,
+	 * when it is your focus, the endeavor and asset it is for, and when it
+	 * is due. Effort and gain are asked once an asset is named, since that
+	 * is what they rank. Waiting on and notes are added from the task's
+	 * page (screen rule: a form asks only what makes the record usable).
 	 */
 	/**
 	 * @type {{
 	 *   value: {
 	 *     name: string, state: string, endeavor: string, due: string, waiting: string, notes: string,
 	 *     asset: string, effort: string, gain: number
-	 *   }
+	 *   },
+	 *   brief?: boolean
 	 * }}
 	 */
-	let { value = $bindable() } = $props();
+	let { value = $bindable(), brief = false } = $props();
 	import { Field, Note, Select } from '$lib/kit';
-	import { ASSETS, stateOf } from '$lib/assets.js';
+	import { ASSETS, FOCUS_QUESTION, stateOf } from '$lib/assets.js';
 	import { readAmount } from '$lib/amount.js';
 	import { EFFORTS, TASK_STATES } from '$lib/work.js';
 	import { work, orgOf } from '$lib/work.svelte.js';
@@ -53,7 +60,11 @@
 </script>
 
 <Field label="Task" placeholder="What needs to happen" bind:value={value.name} required />
-<Select label="When" options={TASK_STATES} bind:value={value.state} />
+<Select
+	label={FOCUS_QUESTION}
+	options={brief ? TASK_STATES.filter((s) => s !== 'Done') : TASK_STATES}
+	bind:value={value.state}
+/>
 <Select
 	label="Endeavor"
 	options={endeavors}
@@ -66,13 +77,17 @@
 	bind:value={value.asset}
 	placeholder={assets.length ? 'None' : 'No assets yet'}
 />
-<Select label="Effort" options={EFFORTS} bind:value={value.effort} placeholder="Not sized yet" />
-<Field
-	label="Gain, in dollars"
-	placeholder="What it should add, roughly"
-	bind:value={() => gainText, setGain}
-/>
-{#if badGain}<Note>That is not an amount. Type a number, like 1200.</Note>{/if}
+{#if !brief || value.asset}
+	<Select label="Effort" options={EFFORTS} bind:value={value.effort} placeholder="Not sized yet" />
+	<Field
+		label="Gain, in dollars"
+		placeholder="What it should add, roughly"
+		bind:value={() => gainText, setGain}
+	/>
+	{#if badGain}<Note>That is not an amount. Type a number, like 1200.</Note>{/if}
+{/if}
 <Field label="Due" type="date" bind:value={value.due} />
-<Field label="Waiting on" placeholder="Nobody: leave empty" bind:value={value.waiting} />
-<Field label="Notes" bind:value={value.notes} lines={3} />
+{#if !brief}
+	<Field label="Waiting on" placeholder="Nobody: leave empty" bind:value={value.waiting} />
+	<Field label="Notes" bind:value={value.notes} lines={3} />
+{/if}

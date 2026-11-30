@@ -18,21 +18,27 @@
 	 *   caption?: string,
 	 *   icon?: string,
 	 *   hue?: 'wine'|'blue'|'night',
+	 *   href?: string|null,
 	 *   children: import('svelte').Snippet
 	 * }}
+	 *
+	 * With `href`, the panel's head opens the record it is the panel of
+	 * (an endeavor, an owner): the whole head, words and all, with an
+	 * arrow to say so.
 	 */
-	let { title, caption = '', icon = '', hue = 'wine', children } = $props();
+	let { title, caption = '', icon = '', hue = 'wine', href = null, children } = $props();
 	import Icon from './Icon.svelte';
 </script>
 
 <section class="group">
-	<header>
+	<svelte:element this={href ? 'a' : 'header'} {href} class="head" class:link={!!href}>
 		{#if icon}<span class="tile {hue}" aria-hidden="true"><Icon name={icon} size={18} /></span>{/if}
 		<span class="titles">
 			<h2>{title}</h2>
 			{#if caption}<span class="cap">{caption}</span>{/if}
 		</span>
-	</header>
+		{#if href}<span class="x" aria-hidden="true">›</span>{/if}
+	</svelte:element>
 	<div class="body">
 		{@render children()}
 	</div>
@@ -46,11 +52,22 @@
 		box-shadow: var(--glass-shadow);
 		padding: 14px 12px 12px;
 	}
-	header {
+	.head {
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		padding: 0 4px 12px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.head .titles {
+		flex: 1;
+		min-width: 0;
+	}
+	.head .x {
+		font-size: 20px;
+		font-weight: 700;
+		color: var(--ink-3);
 	}
 	.tile {
 		width: 40px;

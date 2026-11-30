@@ -1,15 +1,18 @@
 <script>
 	/**
 	 * The fields kept about a person. One form for adding and editing,
-	 * so the two can never ask for different things.
+	 * so the two ask in the same words. Adding asks only who they are
+	 * (`brief`); how to reach them and notes are added from their page
+	 * (screen rule: a form asks only what makes the record usable).
 	 */
 	/**
 	 * @type {{
 	 *   value: { first_name: string, last_name: string, role: string,
-	 *            relationship: string, email: string, phone: string, notes: string }
+	 *            relationship: string, email: string, phone: string, notes: string },
+	 *   brief?: boolean
 	 * }}
 	 */
-	let { value = $bindable() } = $props();
+	let { value = $bindable(), brief = false } = $props();
 	import { Field } from '$lib/kit';
 </script>
 
@@ -21,6 +24,8 @@
 	placeholder="Brother, client, friend"
 	bind:value={value.relationship}
 />
-<Field label="Email" type="email" bind:value={value.email} autocomplete="off" />
-<Field label="Phone" type="tel" bind:value={value.phone} autocomplete="off" />
-<Field label="Notes" bind:value={value.notes} lines={3} />
+{#if !brief}
+	<Field label="Email" type="email" bind:value={value.email} autocomplete="off" />
+	<Field label="Phone" type="tel" bind:value={value.phone} autocomplete="off" />
+	<Field label="Notes" bind:value={value.notes} lines={3} />
+{/if}

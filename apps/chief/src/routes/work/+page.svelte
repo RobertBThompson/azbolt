@@ -53,6 +53,8 @@
 			keepFocus: true
 		});
 	const when = $derived(TASK_STATES[active]);
+	/** The task just added, brought into view and ringed. */
+	const added = $derived($page.url.searchParams.get('added') ?? '');
 	/* A task is in the spheres of its endeavor's organization, and
 	   nowhere else. */
 	/** @param {import('$lib/work.js').Task} t */
@@ -111,12 +113,20 @@
 		meta={line(t)}
 		trailing="›"
 		{quiet}
+		marked={t.id === added}
 	/>
 {/snippet}
 
 <Screen>
 	<LensSwitch label="Action view" items={LENSES} at="/work" />
 	<Tabs items={tabs} {active} onpick={pick} />
+	<Btn
+		t="cool"
+		href={when === 'Now' || when === 'Done'
+			? '/work/tasks/new'
+			: `/work/tasks/new?state=${when.toLowerCase()}`}
+		label={when === 'Now' || when === 'Done' ? 'New task' : `New task for ${when.toLowerCase()}`}
+	/>
 	<FocusNote
 		what="tasks here"
 		quiet={list.filter((x) => x.quiet).length}
@@ -124,7 +134,13 @@
 	/>
 	{#each groups as g (g.endeavor?.id ?? '')}
 		{#if g.endeavor}
-			<Group title={g.endeavor.name} caption={caption(g.endeavor)} icon="action" hue="blue">
+			<Group
+				title={g.endeavor.name}
+				caption={caption(g.endeavor)}
+				icon="action"
+				hue="blue"
+				href="/work/endeavors/{g.endeavor.id}"
+			>
 				{#each g.rows as { t, quiet } (t.id)}
 					{@render task(t, quiet)}
 				{/each}
@@ -148,6 +164,5 @@
 		meta={kept() ? 'Dated tasks and payments due' : 'Calendar view'}
 		trailing="›"
 	/>
-	<Btn t="cool" href="/work/tasks/new" label="New task" />
 	<SourceNote source={work.source} error={work.error} onretry={load} />
 </Screen>

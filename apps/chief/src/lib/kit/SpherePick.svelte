@@ -5,6 +5,10 @@
 	 * More than one is normal: a brother who works in the business is
 	 * Family and Business. All life is not offered — it is every sphere
 	 * at once, so being "in" it says nothing about a record.
+	 *
+	 * A sphere it is in is filled solid with a tick, not tinted, so it
+	 * can be told at a glance which are chosen (Robert, 19 Nov, of the
+	 * Now/Soon/Later buttons: "barely highlighted").
 	 */
 	/** @type {{ picked: string[], onchange: (next: string[]) => void, disabled?: boolean }} */
 	let { picked, onchange, disabled = false } = $props();
@@ -24,7 +28,7 @@
 
 {#if offered.length === 0}
 	<p class="none">
-		No spheres yet. <a href="/sphere/switch">Make your first one</a>, then come back.
+		No spheres yet. <a href="/sphere/new">Make your first one</a>, then come back.
 	</p>
 {:else}
 	<div class="picks">
@@ -38,7 +42,10 @@
 				{disabled}
 				onclick={() => toggle(key)}
 			>
-				<span class="sw" style="background:{s.swatch}"></span>
+				{#if picked.includes(key)}<span class="tick" aria-hidden="true">✓</span>{:else}<span
+						class="sw"
+						style="background:{s.swatch}"
+					></span>{/if}
 				{s.name}
 			</button>
 		{/each}
@@ -71,13 +78,23 @@
 			0 4px 10px -5px rgba(30, 20, 90, 0.45);
 	}
 	.pick.on {
-		border-color: color-mix(in srgb, var(--tone-cool) 55%, #ffffff);
-		background: linear-gradient(180deg, #ffffff 0%, var(--tone-cool-tint) 100%);
-		color: var(--tone-cool);
+		border-color: var(--tone-cool);
+		background:
+			var(--gloss, linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 55%)),
+			linear-gradient(
+				135deg,
+				color-mix(in srgb, var(--tone-cool) 74%, #ffffff) 0%,
+				var(--tone-cool) 100%
+			);
+		color: #fff;
 		box-shadow:
-			inset 0 1px 0 #ffffff,
-			0 0 0 3px color-mix(in srgb, var(--tone-cool) 16%, transparent),
-			0 5px 12px -5px color-mix(in srgb, var(--tone-cool) 60%, transparent);
+			inset 0 1px 0 rgba(255, 255, 255, 0.45),
+			0 5px 12px -5px color-mix(in srgb, var(--tone-cool) 70%, transparent);
+	}
+	.tick {
+		font-size: 13px;
+		font-weight: 800;
+		line-height: 1;
 	}
 	.pick:disabled {
 		opacity: 0.6;

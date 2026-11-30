@@ -7,9 +7,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	buildName,
+	buildOf,
 	byEndeavor,
 	gainPerEffort,
 	inOrder,
+	inSphere,
 	isLate,
 	nextOn,
 	progressOf,
@@ -173,4 +175,64 @@ test('quick wins are small tasks by gain; the rest rank by gain per effort, none
 	const all = [...quick, ...best, ...unsized].map((t) => t.id);
 	assert.ok(!all.includes('done'), 'done work is not work to do');
 	assert.ok(!all.includes('no-asset'), 'work not on an asset belongs to the Action tab');
+});
+
+test('a sphere holds its people and organizations, the endeavors that reach it, and their Now tasks', () => {
+	const orgs = [
+		{ id: 'me', name: 'Me', code: 'C', spheres: ['family', 'business'], self: true },
+		{ id: 'co', name: 'Co', code: 'B', spheres: ['business'], self: false }
+	];
+	const people = [
+		{ id: 'p1', spheres: ['family'] },
+		{ id: 'p2', spheres: ['business', 'church'] }
+	];
+	const ends = [
+		{
+			id: 'b1',
+			name: 'Build Family',
+			outcome: '',
+			organization: 'me',
+			stage: 'Active',
+			sphere: 'family'
+		},
+		{
+			id: 'b2',
+			name: 'Build Business',
+			outcome: '',
+			organization: 'me',
+			stage: 'Active',
+			sphere: 'business'
+		},
+		{ id: 'e3', name: 'Units', outcome: '', organization: 'co', stage: 'Active', sphere: '' },
+		{ id: 'e4', name: 'Old', outcome: '', organization: 'co', stage: 'Done', sphere: '' }
+	];
+	const tasks = [
+		task({ id: 't1', endeavor: 'e3' }),
+		task({ id: 't2', endeavor: 'b1' }),
+		task({ id: 't3', endeavor: 'e3', state: 'Soon' }),
+		task({ id: 't4' })
+	];
+	const biz = inSphere('business', { people, orgs, endeavors: ends, tasks });
+	assert.deepEqual(
+		biz.people.map((p) => p.id),
+		['p2']
+	);
+	assert.deepEqual(
+		biz.orgs.map((o) => o.id),
+		['me', 'co']
+	);
+	assert.deepEqual(
+		biz.endeavors.map((e) => e.id),
+		['b2', 'e3'],
+		'not Build Family, not the done one'
+	);
+	assert.deepEqual(
+		biz.now.map((t) => t.id),
+		['t1'],
+		'Now only, and only under its endeavors'
+	);
+	const all = inSphere('all', { people, orgs, endeavors: ends, tasks });
+	assert.equal(all.now.length, 2, 'a task under no endeavor is in no sphere, even All life');
+	assert.equal(buildOf('family', ends)?.id, 'b1');
+	assert.equal(buildOf('church', ends), null);
 });

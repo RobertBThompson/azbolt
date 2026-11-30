@@ -23,6 +23,8 @@
 	import { Alert, Field, FocusNote, Row, Btn, SourceNote, EmptyLive, SphereTags } from '$lib/kit';
 	import { listPeople } from '$lib/pb.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
+	import { page } from '$app/state';
+	import { reveal } from '$lib/kit/reveal.js';
 
 	const LENSES = [
 		{ label: 'People', href: '/people', icon: 'people' },
@@ -31,6 +33,8 @@
 
 	let load = $state(listPeople());
 	let query = $state('');
+	/** The person just added, brought into view and marked. */
+	const added = page.url.searchParams.get('added') ?? '';
 
 	/**
 	 * Decision 10: the sphere in focus sets people back or out of view;
@@ -52,6 +56,7 @@
 <Screen search>
 	<LensSwitch label="Directory view" items={LENSES} at="/people" />
 	<Field label="Search people" placeholder="Name, role, sphere" bind:value={query} />
+	<Btn t="cool" href="/people/add" label="Add person" />
 
 	{#await load}
 		<Row t="cool" title="Loading people…" dot={false} />
@@ -68,7 +73,13 @@
 
 			<div class="grid">
 				{#each shown as { item: p, quiet } (p.id)}
-					<a class="person edged" class:quiet href="/people/{p.id}">
+					<a
+						class="person edged"
+						class:quiet
+						class:added={p.id === added}
+						href="/people/{p.id}"
+						use:reveal={p.id === added}
+					>
 						<span class="who">
 							<span class="nm">{p.name}</span>
 							<span class="mt">{p.meta}</span>
@@ -90,8 +101,6 @@
 			meta="Neither the backend nor the local fixtures answered."
 		/>
 	{/await}
-
-	<Btn t="cool" href="/people/add" label="Add person" />
 </Screen>
 
 <style>
@@ -105,6 +114,11 @@
 		font-weight: 500;
 	}
 
+	.person.added {
+		box-shadow:
+			0 0 0 3px color-mix(in srgb, var(--tone-cool) 55%, #ffffff),
+			var(--glass-shadow);
+	}
 	.person {
 		display: flex;
 		flex-direction: column;

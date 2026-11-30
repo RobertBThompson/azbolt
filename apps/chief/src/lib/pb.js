@@ -171,7 +171,8 @@ export async function getPerson(id) {
 
 /**
  * @param {{ first_name: string, last_name?: string, role?: string,
- *           relationship?: string, email?: string, phone?: string, notes?: string }} fields
+ *           relationship?: string, email?: string, phone?: string, notes?: string,
+ *           spheres?: string[] }} fields
  * @returns {Promise<PersonRow>}
  */
 export async function createPerson(fields) {
@@ -253,7 +254,7 @@ export async function getOrganization(id) {
 /**
  * `code` is one of the nine organization types, not a free label:
  * C, B, CO, CC, DO, DB, P, DN, CN.
- * @param {{ name: string, code: string, blurb?: string, charter?: string }} fields
+ * @param {{ name: string, code: string, blurb?: string, charter?: string, spheres?: string[] }} fields
  * @returns {Promise<OrgRow>}
  */
 export async function createOrganization(fields) {
@@ -325,7 +326,10 @@ async function orNull(read) {
 
 /* ── Spheres ────────────────────────────────────────────────────────── */
 
-/** @typedef {{ id: string, name: string, hue: string }} SphereRow */
+/** @typedef {{ id: string, name: string, hue: string, blurb: string }} SphereRow */
+
+/** @param {any} r @returns {SphereRow} */
+const sphereRow = (r) => ({ id: r.id, name: r.name, hue: r.hue ?? '', blurb: r.blurb ?? '' });
 
 /** A Chief's own spheres, in the order they were made. */
 export function listSpheres() {
@@ -334,7 +338,7 @@ export function listSpheres() {
 			const rows = await pb
 				.collection('spheres')
 				.getFullList({ sort: 'created', filter: 'archived = null && retired = false' });
-			return rows.map((r) => ({ id: r.id, name: r.name, hue: r.hue ?? '' }));
+			return rows.map(sphereRow);
 		},
 		() => [],
 		[]
@@ -343,14 +347,15 @@ export function listSpheres() {
 
 /**
  * @param {string} name
+ * @param {string} [blurb]  what the sphere is for, in a line
  * @param {string} [hue]
  * @returns {Promise<SphereRow>}
  */
-export async function writeSphere(name, hue = '') {
+export async function writeSphere(name, blurb = '', hue = '') {
 	const row = await pb
 		.collection('spheres')
-		.create({ name: name.trim(), hue, retired: false, owner: ownerId() });
-	return { id: row.id, name: row.name, hue: row.hue ?? '' };
+		.create({ name: name.trim(), blurb: blurb.trim(), hue, retired: false, owner: ownerId() });
+	return sphereRow(row);
 }
 
 /**
@@ -375,10 +380,16 @@ export async function createBuildEndeavor(sphere) {
 	);
 }
 
-/** @param {string} id @param {string} name */
-export async function renameSphere(id, name) {
-	const row = await pb.collection('spheres').update(id, { name: name.trim() });
-	return { id: row.id, name: row.name, hue: row.hue ?? '' };
+/**
+ * A sphere's name and what it is for.
+ * @param {string} id
+ * @param {{ name: string, blurb: string }} f
+ */
+export async function updateSphere(id, f) {
+	const row = await pb
+		.collection('spheres')
+		.update(id, { name: f.name.trim(), blurb: f.blurb.trim() });
+	return sphereRow(row);
 }
 
 /**
