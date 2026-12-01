@@ -4,7 +4,7 @@
  * Looking through a sphere does not cut everything else away. What is
  * in it stands at full strength; what is in a sphere it overlaps is
  * still there, quieter; what is only in spheres it does not overlap is
- * out of view. All life is every sphere at once, everything equal.
+ * out of view. All spheres is every sphere at once, everything equal.
  *
  * Each pair of spheres overlaps by half, by a quarter, or not at all,
  * and the Chief says which.
@@ -28,7 +28,7 @@ export const overlap = (a, b, overlaps) => (a === b ? 100 : (overlaps[pairKey(a,
  * spheres it is in: the strongest tie any of them has to the focus.
  *
  * A record in no sphere stands at nothing under a focus. It belongs
- * to All life only, where everything stands equal.
+ * to All spheres only, where everything stands equal.
  * @param {string[]} spheres  the spheres the record is in
  * @param {string} focus      a sphere id, or 'all'
  * @param {Overlaps} overlaps
@@ -65,7 +65,7 @@ export function throughFocus(items, spheresOf, focus, overlaps) {
 /**
  * A total as it reads through a focus: what is in the focus leads,
  * and what is in related spheres is given beside it, never added in.
- * Under All life there is one figure and nothing beside it.
+ * Under All spheres there is one figure and nothing beside it.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf

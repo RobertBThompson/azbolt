@@ -5,7 +5,7 @@
 	 * view altogether. A list that silently got shorter reads as lost
 	 * records; this is the line that says it did not.
 	 *
-	 * Under All life it says nothing, because nothing has been set back.
+	 * Under All spheres it says nothing, because nothing has been set back.
 	 */
 	/** @type {{ quiet?: number, hidden?: number, what?: string }} */
 	let { quiet = 0, hidden = 0, what = 'records' } = $props();
@@ -22,7 +22,7 @@
 			<strong>Looking through {name}.</strong>
 			{#if quiet}{quiet} from related spheres {quiet === 1 ? 'is' : 'are'} set back.{/if}
 			{#if hidden}{hidden}
-				{hidden === 1 ? `of your ${what} is` : `of your ${what} are`} out of view; All life shows {hidden ===
+				{hidden === 1 ? `of your ${what} is` : `of your ${what} are`} out of view; All spheres shows {hidden ===
 				1
 					? 'it'
 					: 'them'}.{/if}

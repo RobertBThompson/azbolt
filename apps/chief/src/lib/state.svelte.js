@@ -4,7 +4,7 @@ import { browser } from '$app/environment';
  * Active sphere. Set by the sphere switcher (SH1). 'all' is every
  * sphere at once, and the default.
  *
- * Remembered per account, because coming back to All life every time
+ * Remembered per account, because coming back to All spheres every time
  * the app reloads makes the switch feel like it did not take. It is
  * kept in this browser rather than on the server: which sphere you are
  * looking through is a property of the moment, not of the records.

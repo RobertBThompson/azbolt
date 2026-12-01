@@ -81,7 +81,7 @@
 			disabled={looking}
 		/>
 		{#if looking}
-			<p class="why">Choose All life at the top of any screen to see everything again.</p>
+			<p class="why">Choose All spheres at the top of any screen to see everything again.</p>
 		{/if}
 
 		<SectionHead label="Its Build endeavor" />

@@ -59,7 +59,8 @@
 	 * own and nothing otherwise, rather than guessing.
 	 * @param {import('$lib/pb.js').OrgRow} o
 	 */
-	const standing = (o) => (o.self ? 'You' : ORGS[o.id] ? perspective(ORGS[o.id]) : '');
+	const standing = (o) =>
+		o.self ? 'You' : o.person ? 'Person' : ORGS[o.id] ? perspective(ORGS[o.id]) : '';
 </script>
 
 <svelte:head><title>Organizations · Chief</title></svelte:head>

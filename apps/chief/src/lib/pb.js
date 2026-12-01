@@ -113,7 +113,11 @@ const fullName = (p) => [p.first_name, p.last_name].filter(Boolean).join(' ');
 /**
  * @typedef {{ id: string, first_name: string, last_name: string, name: string,
  *             role: string, relationship: string, email: string, phone: string,
- *             notes: string, spheres: string[] }} PersonRow
+ *             notes: string, spheres: string[], organization: string }} PersonRow
+ *
+ * `organization` is the person's own type C organization (decision 3):
+ * made with them, named for them, in the same spheres. It is what a jot,
+ * an asset or an endeavor is filed under when it is theirs.
  */
 
 /** @param {Record<string, any>} r @returns {PersonRow} */
@@ -128,7 +132,8 @@ function person(r) {
 		email: r.email ?? '',
 		phone: r.phone ?? '',
 		notes: r.notes ?? '',
-		spheres: Array.isArray(r.spheres) ? r.spheres : []
+		spheres: Array.isArray(r.spheres) ? r.spheres : [],
+		organization: r.organization ?? ''
 	};
 }
 
@@ -170,27 +175,115 @@ export async function getPerson(id) {
 }
 
 /**
+ * Add a person, and with them their own organization.
+ *
+ * A person is a type C organization (decision 3; Robert, 1 Dec: "I added
+ * a person, and that should have automatically added an organization").
+ * The organization is made first, named for them and in the same
+ * spheres, so a person never exists without one. If the person then
+ * fails to save, the organization is taken back out.
+ *
  * @param {{ first_name: string, last_name?: string, role?: string,
  *           relationship?: string, email?: string, phone?: string, notes?: string,
  *           spheres?: string[] }} fields
  * @returns {Promise<PersonRow>}
  */
 export async function createPerson(fields) {
-	return person(await pb.collection('people').create({ ...fields, owner: ownerId() }));
+	const name = [fields.first_name, fields.last_name].filter((s) => s?.trim()).join(' ');
+	const org = await pb.collection('organizations').create({
+		name: await freeOrgName(name),
+		code: 'C',
+		spheres: fields.spheres ?? [],
+		owner: ownerId()
+	});
+	try {
+		return person(
+			await pb.collection('people').create({ ...fields, organization: org.id, owner: ownerId() })
+		);
+	} catch (err) {
+		await pb
+			.collection('organizations')
+			.delete(org.id)
+			.catch(() => {});
+		throw err;
+	}
 }
 
 /**
+ * Change a person. Their name and spheres are their organization's too,
+ * so those follow; an older person with no organization gets one now.
  * @param {string} id
- * @param {Partial<Omit<PersonRow, 'id'|'name'>>} fields
+ * @param {Partial<Omit<PersonRow, 'id'|'name'|'organization'>>} fields
  * @returns {Promise<PersonRow>}
  */
 export async function updatePerson(id, fields) {
-	return person(await pb.collection('people').update(id, fields));
+	const row = person(await pb.collection('people').update(id, fields));
+	const renamed = 'first_name' in fields || 'last_name' in fields;
+	if (!row.organization) {
+		const org = await pb.collection('organizations').create({
+			name: await freeOrgName(row.name),
+			code: 'C',
+			spheres: row.spheres,
+			owner: ownerId()
+		});
+		return person(await pb.collection('people').update(id, { organization: org.id }));
+	}
+	/** @type {Record<string, any>} */
+	const follow = {};
+	if ('spheres' in fields) follow.spheres = row.spheres;
+	if (renamed) follow.name = await freeOrgName(row.name, row.organization);
+	if (Object.keys(follow).length)
+		await pb.collection('organizations').update(row.organization, follow);
+	return row;
 }
 
 /**
+ * Delete a person, and their organization with them when nothing is
+ * under it. One that still owns or owes something stays, and the answer
+ * says so, so nothing it holds is lost with it.
+ * @param {string} id
+ * @returns {Promise<string>} a line to show when the organization stayed
+ */
+export async function deletePerson(id) {
+	const row = await pb.collection('people').getOne(id);
+	await pb.collection('people').delete(id);
+	if (!row.organization) return '';
+	try {
+		await pb.collection('organizations').delete(row.organization);
+		return '';
+	} catch {
+		return 'Their organization still holds or owes something, so it stays under Organizations.';
+	}
+}
+
+/**
+ * A name no other organization of this account has: organization names
+ * are unique per account, and two people can share a name, or a person
+ * an organization's.
+ * @param {string} name
+ * @param {string} [except]  the organization being renamed, which may keep its own name
+ */
+async function freeOrgName(name, except = '') {
+	const base = name.trim() || 'Unnamed';
+	const taken = new Set(
+		(
+			await pb
+				.collection('organizations')
+				.getFullList({ fields: 'id,name', filter: pb.filter('name ~ {:n}', { n: base }) })
+		)
+			.filter((o) => o.id !== except)
+			.map((o) => o.name)
+	);
+	for (let n = 1; ; n++) {
+		const tryName = n === 1 ? base : `${base} ${n}`;
+		if (!taken.has(tryName)) return tryName;
+	}
+}
+
+/**
+ * `person` is set on a person's own organization: the person it is.
  * @typedef {{ id: string, name: string, code: string, charter: string,
- *             blurb: string, spheres: string[], self: boolean }} OrgRow
+ *             blurb: string, spheres: string[], self: boolean, person: string }} OrgRow
  */
 
 /** @param {Record<string, any>} r @returns {OrgRow} */
@@ -202,8 +295,19 @@ function organization(r) {
 		charter: r.charter ?? '',
 		blurb: r.blurb ?? '',
 		spheres: Array.isArray(r.spheres) ? r.spheres : [],
-		self: r.is_self === true
+		self: r.is_self === true,
+		person: ''
 	};
+}
+
+/**
+ * Mark each person's own organization with the person it is.
+ * @param {OrgRow[]} list
+ */
+async function withPeople(list) {
+	const folk = await pb.collection('people').getFullList({ fields: 'id,organization' });
+	const of = new Map(folk.filter((p) => p.organization).map((p) => [p.organization, p.id]));
+	return list.map((o) => ({ ...o, person: of.get(o.id) ?? '' }));
 }
 
 /**
@@ -225,7 +329,7 @@ export function listOrganizations() {
 			const rows = await pb
 				.collection('organizations')
 				.getFullList({ sort: 'name', filter: 'archived = null' });
-			const list = rows.map(organization);
+			const list = await withPeople(rows.map(organization));
 			return [...list.filter((o) => o.self), ...list.filter((o) => !o.self)];
 		},
 		() =>
@@ -236,7 +340,8 @@ export function listOrganizations() {
 				charter: o.charter,
 				blurb: o.blurb,
 				spheres: o.spheres,
-				self: false
+				self: false,
+				person: ''
 			})),
 		[]
 	);
@@ -248,7 +353,10 @@ export function listOrganizations() {
  */
 export async function getOrganization(id) {
 	if (!(await signedInLive())) return null;
-	return orNull(async () => organization(await pb.collection('organizations').getOne(id)));
+	return orNull(
+		async () =>
+			(await withPeople([organization(await pb.collection('organizations').getOne(id))]))[0]
+	);
 }
 
 /**
@@ -267,7 +375,16 @@ export async function createOrganization(fields) {
  * @returns {Promise<OrgRow>}
  */
 export async function updateOrganization(id, fields) {
-	return organization(await pb.collection('organizations').update(id, fields));
+	const row = organization(await pb.collection('organizations').update(id, fields));
+	/* A person's own organization: the person is in the same spheres. */
+	if ('spheres' in fields) {
+		const who = await pb
+			.collection('people')
+			.getFirstListItem(pb.filter('organization = {:o}', { o: id }))
+			.catch(() => null);
+		if (who) await pb.collection('people').update(who.id, { spheres: row.spheres });
+	}
+	return row;
 }
 
 /**
@@ -405,29 +522,37 @@ export function retireSphere(id) {
 
 /**
  * @typedef {{ id: string, text: string, created: string,
- *             organization: string, sphered: string }} JotRow
+ *             organization: string, sphere: string, sphered: string,
+ *             cleared: string, task: string }} JotRow
  */
 
+/** @param {Record<string, any>} r @returns {JotRow} */
+const jotRow = (r) => ({
+	id: r.id,
+	text: r.text,
+	created: r.created,
+	organization: r.organization ?? '',
+	sphere: r.sphere ?? '',
+	sphered: r.sphered ?? '',
+	cleared: r.cleared ?? '',
+	task: r.task ?? ''
+});
+
 /**
- * Jots still waiting to be placed, newest first.
- *
- * Only the unplaced ones: a jot filed under an organization has left
- * the queue, which is the whole of what Sphere it does.
+ * Jots still in a queue, newest first: thrown and waiting to be sphered,
+ * or sphered and waiting under Task it for what is done with them next.
+ * A jot leaves the queue when it becomes a task or is set aside
+ * (`cleared`), and is still found under the person or organization it
+ * was filed for.
  */
 export function listJots() {
 	return readOr(
 		async () => {
 			const rows = await pb.collection('jots').getFullList({
 				sort: '-created',
-				filter: 'archived = null && sphered = null'
+				filter: 'archived = null && cleared = null'
 			});
-			return rows.map((r) => ({
-				id: r.id,
-				text: r.text,
-				created: r.created,
-				organization: r.organization ?? '',
-				sphered: r.sphered ?? ''
-			}));
+			return rows.map(jotRow);
 		},
 		() => [],
 		[]
@@ -435,19 +560,49 @@ export function listJots() {
 }
 
 /**
- * Sphere a jot: file it under the organization it belongs to.
- *
- * A jot names no sphere of its own. The organization is in spheres,
- * and the jot is wherever its organization is — so renaming a sphere,
- * or moving an organization between them, never leaves a jot behind.
+ * Every jot filed under one person's or organization's name, newest
+ * first, whether still waiting or done with.
+ * @param {string} organization
+ */
+export async function jotsFor(organization) {
+	const rows = await pb.collection('jots').getFullList({
+		sort: '-created',
+		filter: pb.filter('archived = null && organization = {:o}', { o: organization })
+	});
+	return rows.map(jotRow);
+}
+
+/**
+ * Sphere a jot: the person or organization it is for, and which of its
+ * spheres (Robert, 1 Dec: "if I choose my wife, it will have church and
+ * family next"). The sphere is always one the organization is in; the
+ * screen offers only those, or puts the organization in the one chosen
+ * when it was in none. The jot then waits under Task it.
  * @param {string} id
  * @param {string} organization  an organization record id
+ * @param {string} sphere  a sphere record id
  */
-export async function sphereJot(id, organization) {
-	const row = await pb
-		.collection('jots')
-		.update(id, { organization, sphered: new Date().toISOString() });
-	return { id: row.id, text: row.text, created: row.created };
+export async function sphereJot(id, organization, sphere) {
+	return jotRow(
+		await pb
+			.collection('jots')
+			.update(id, { organization, sphere, sphered: new Date().toISOString() })
+	);
+}
+
+/**
+ * Take a sphered jot out of the queue: it became a task (`task`), or it
+ * needs none and is kept as a record. Either way it stays under the
+ * person or organization it was filed for.
+ * @param {string} id
+ * @param {string} [task]
+ */
+export async function clearJot(id, task = '') {
+	return jotRow(
+		await pb
+			.collection('jots')
+			.update(id, { cleared: new Date().toISOString(), ...(task ? { task } : {}) })
+	);
 }
 
 /**
@@ -458,13 +613,7 @@ export async function sphereJot(id, organization) {
  */
 export async function writeJot(text) {
 	const row = await pb.collection('jots').create({ text: text.trim(), owner: ownerId() });
-	return {
-		id: row.id,
-		text: row.text,
-		created: row.created,
-		organization: row.organization ?? '',
-		sphered: row.sphered ?? ''
-	};
+	return jotRow(row);
 }
 
 /* ── The asset book ─────────────────────────────────────────────────── */
@@ -956,7 +1105,7 @@ export function readWork() {
 			return {
 				tasks: tasks.map(task),
 				endeavors: endeavors.map(endeavor),
-				orgs: orgs.map(organization)
+				orgs: await withPeople(orgs.map(organization))
 			};
 		},
 		() => sampleWork(),
@@ -1026,18 +1175,6 @@ export async function createEndeavor(f) {
  */
 export async function updateEndeavor(id, f) {
 	return endeavor(await pb.collection('endeavors').update(id, f));
-}
-
-/**
- * A jot that became a task has been dealt with, and leaves the queue.
- * It goes under the task's organization when the task has one.
- * @param {string} id
- * @param {string} organization  an organization id, or '' for none yet
- */
-export function taskJot(id, organization) {
-	return pb
-		.collection('jots')
-		.update(id, { organization: organization || null, sphered: new Date().toISOString() });
 }
 
 /* ── The whole account ──────────────────────────────────────────────── */

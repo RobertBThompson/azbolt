@@ -6,11 +6,17 @@
 	 * part of the design — last contact, next contact, drift — needs a
 	 * record of contact that is not kept yet, so it is left off rather
 	 * than shown with nothing in it.
+	 *
+	 * A person is added with their name alone, so this is where the rest
+	 * is added "next or later": Edit says Add details while there are
+	 * none. Their own organization is a door below, and the jots filed
+	 * for them are listed, so a sphered jot can always be found again.
 	 */
 	import { goto } from '$app/navigation';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, SectionHead, SpherePick, Delete } from '$lib/kit';
-	import { destroy, updatePerson } from '$lib/pb.js';
+	import { Alert, Blank, Btn, Row, SectionHead, SpherePick, Delete } from '$lib/kit';
+	import { deletePerson, jotsFor, updatePerson } from '$lib/pb.js';
+	import { sphereOf } from '$lib/spheres.svelte.js';
 	import PersonForm from '../PersonForm.svelte';
 
 	/** @type {{ person: import('$lib/pb.js').PersonRow }} */
@@ -20,6 +26,13 @@
 	// svelte-ignore state_referenced_locally
 	let person = $state(first);
 	const meta = $derived([person.role, person.relationship].filter(Boolean).join(' · '));
+	const bare = $derived(
+		!person.role && !person.relationship && !person.email && !person.phone && !person.notes
+	);
+	/* Jots filed for them, read once; an older person gets an organization
+	   the first time anything about them is saved. */
+	// svelte-ignore state_referenced_locally
+	const filed = person.organization ? jotsFor(person.organization) : Promise.resolve([]);
 
 	let editing = $state(false);
 	let fields = $state(blank());
@@ -39,7 +52,7 @@
 	}
 
 	function edit() {
-		const { id: _id, name: _name, spheres: _spheres, ...rest } = person;
+		const { id: _id, name: _name, spheres: _spheres, organization: _org, ...rest } = person;
 		fields = rest;
 		fault = '';
 		editing = true;
@@ -132,13 +145,48 @@
 
 		{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 
-		<Btn t="cool" label="Edit" onclick={edit} />
+		<Btn t="cool" label={bare ? 'Add who they are and how to reach them' : 'Edit'} onclick={edit} />
+
+		<SectionHead label="Jots for {person.first_name}" />
+		{#await filed then list}
+			{#each list as j (j.id)}
+				<Row
+					title={j.text}
+					meta={[
+						j.sphere ? sphereOf(j.sphere).label : '',
+						j.task ? 'made a task' : j.cleared ? 'kept on record' : 'waiting under Task it'
+					]
+						.filter(Boolean)
+						.join(' · ')}
+					href={j.task ? `/work/tasks/${j.task}` : j.cleared ? null : `/jot/${j.id}`}
+					trailing={j.cleared && !j.task ? '' : '›'}
+				/>
+			{:else}
+				<Blank>No jot is filed for {person.first_name} yet. Sphere a jot and choose them.</Blank>
+			{/each}
+		{:catch}
+			<Blank>Their jots could not be read just now.</Blank>
+		{/await}
+
+		{#if person.organization}
+			<Row
+				title="{person.name} as an organization"
+				meta="What they own and owe, and the endeavors under them"
+				href="/organizations/{person.organization}"
+				icon="people"
+				hue="blue"
+				trailing="›"
+			/>
+		{/if}
+
 		<Delete
 			what={person.name}
-			warn="Everything kept about them goes."
+			warn="Everything kept about them goes, and their organization with them when nothing is under it."
 			ondelete={async () => {
-				await destroy('people', person.id);
-				await goto('/people', { replaceState: true });
+				const left = await deletePerson(person.id);
+				await goto(left ? `/people?note=${encodeURIComponent(left)}` : '/people', {
+					replaceState: true
+				});
 			}}
 		/>
 	{/if}

@@ -180,7 +180,8 @@ test('quick wins are small tasks by gain; the rest rank by gain per effort, none
 test('a sphere holds its people and organizations, the endeavors that reach it, and their Now tasks', () => {
 	const orgs = [
 		{ id: 'me', name: 'Me', code: 'C', spheres: ['family', 'business'], self: true },
-		{ id: 'co', name: 'Co', code: 'B', spheres: ['business'], self: false }
+		{ id: 'co', name: 'Co', code: 'B', spheres: ['business'], self: false },
+		{ id: 'p2org', name: 'Doug', code: 'C', spheres: ['business'], self: false, person: 'p2' }
 	];
 	const people = [
 		{ id: 'p1', spheres: ['family'] },
@@ -232,7 +233,7 @@ test('a sphere holds its people and organizations, the endeavors that reach it, 
 		'Now only, and only under its endeavors'
 	);
 	const all = inSphere('all', { people, orgs, endeavors: ends, tasks });
-	assert.equal(all.now.length, 2, 'a task under no endeavor is in no sphere, even All life');
+	assert.equal(all.now.length, 2, 'a task under no endeavor is in no sphere, even All spheres');
 	assert.equal(buildOf('family', ends)?.id, 'b1');
 	assert.equal(buildOf('church', ends), null);
 });

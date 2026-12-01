@@ -41,7 +41,7 @@ const EXPECTED = {
 		'archived',
 		'owner'
 	],
-	jots: ['text', 'organization', 'sphered', 'people', 'archived', 'owner'],
+	jots: ['text', 'organization', 'sphere', 'sphered', 'cleared', 'task', 'people', 'archived', 'owner'],
 	asset_categories: ['name', 'kind', 'archived', 'owner'],
 	assets: [
 		'name',

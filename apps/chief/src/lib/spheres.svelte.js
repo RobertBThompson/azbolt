@@ -107,7 +107,7 @@ export async function setOverlap(a, b, share) {
 	overlaps.ids = ids;
 }
 
-/** Whether a sphere is being looked through, rather than All life. */
+/** Whether a sphere is being looked through, rather than All spheres. */
 export const focused = () => shell.sphere !== 'all';
 
 /**
@@ -136,7 +136,7 @@ export const totalInFocus = (items, spheresOf, valueOf) =>
 	focusTotal(items, spheresOf, valueOf, shell.sphere, overlaps.map);
 
 /**
- * Every sphere that can be chosen, All life first — it is the default
+ * Every sphere that can be chosen, All spheres first — it is the default
  * rather than an empty slot, so it belongs in the list it is the
  * default of.
  * @returns {[string, Sphere][]}
@@ -144,13 +144,13 @@ export const totalInFocus = (items, spheresOf, valueOf) =>
 export function placeable() {
 	const all = /** @type {[string, Sphere]} */ ([
 		'all',
-		{ ...SPHERES.all, id: 'all', label: 'All life', custom: false }
+		{ ...SPHERES.all, id: 'all', label: 'All spheres', custom: false }
 	]);
 	if (!kept()) {
 		return /** @type {[string, Sphere][]} */ (
 			Object.entries(SPHERES).map(([id, s]) => [
 				id,
-				{ ...s, id, label: id === 'all' ? 'All life' : sentenceCase(s.name), custom: false }
+				{ ...s, id, label: id === 'all' ? 'All spheres' : sentenceCase(s.name), custom: false }
 			])
 		);
 	}
@@ -183,7 +183,7 @@ export function sphereOf(id) {
 		return {
 			...known,
 			id,
-			label: id === 'all' ? 'All life' : sentenceCase(known.name),
+			label: id === 'all' ? 'All spheres' : sentenceCase(known.name),
 			custom: false
 		};
 	return { ...derivedSphere(id), id, label: id, custom: true };

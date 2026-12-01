@@ -23,6 +23,8 @@
 		Delete
 	} from '$lib/kit';
 	import { progressOf } from '$lib/work.js';
+	import { jotsFor } from '$lib/pb.js';
+	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { open as openWork, work } from '$lib/work.svelte.js';
 	import { destroy, updateOrganization } from '$lib/pb.js';
 	import { orgType } from '$lib/orgtypes.js';
@@ -37,6 +39,10 @@
 	const type = $derived(orgType(org.code));
 
 	openWork();
+	/* Every jot filed for it, waiting or done with, so none is lost. */
+	// Read once, for the record this page was opened on.
+	// svelte-ignore state_referenced_locally
+	const filed = jotsFor(org.id);
 	const carries = $derived(
 		work.endeavors.filter((e) => e.organization === org.id && e.stage !== 'Done')
 	);
@@ -148,6 +154,37 @@
 			hue="blue"
 			trailing="›"
 		/>
+		{#if org.person}
+			<Row
+				title="{org.name} as a person"
+				meta="Who they are to you, and how to reach them"
+				href="/people/{org.person}"
+				icon="people"
+				hue="blue"
+				trailing="›"
+			/>
+		{/if}
+
+		<SectionHead label="Jots filed for it" />
+		{#await filed then list}
+			{#each list as j (j.id)}
+				<Row
+					title={j.text}
+					meta={[
+						j.sphere ? sphereOf(j.sphere).label : '',
+						j.task ? 'made a task' : j.cleared ? 'kept on record' : 'waiting under Task it'
+					]
+						.filter(Boolean)
+						.join(' · ')}
+					href={j.task ? `/work/tasks/${j.task}` : j.cleared ? null : `/jot/${j.id}`}
+					trailing={j.cleared && !j.task ? '' : '›'}
+				/>
+			{:else}
+				<Blank>No jot is filed for it yet.</Blank>
+			{/each}
+		{:catch}
+			<Blank>Its jots could not be read just now.</Blank>
+		{/await}
 
 		<SectionHead label="Standing" />
 		<dl class="standing">

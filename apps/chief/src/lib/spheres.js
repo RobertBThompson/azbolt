@@ -14,7 +14,7 @@
  * organizations inside it.
  *
  * 'all' is both every sphere at once and the absence of one. A jot that
- * has not been placed is in All life, which is why there is no separate
+ * has not been placed is in All spheres, which is why there is no separate
  * "unsphered" state anywhere in the app: the default is a real answer,
  * not a blank waiting to be filled.
  *
@@ -33,7 +33,7 @@
  * @type {Record<string, { name: string, swatch: string, blurb: string }>}
  */
 export const SPHERES = {
-	all: { name: 'ALL LIFE', swatch: 'var(--sph-all)', blurb: 'Every sphere at once' },
+	all: { name: 'ALL SPHERES', swatch: 'var(--sph-all)', blurb: 'Every sphere at once' },
 	family: { name: 'FAMILY', swatch: 'var(--sph-family)', blurb: 'The household as a whole' },
 	spouse: { name: 'SPOUSE', swatch: 'var(--sph-spouse)', blurb: 'The two of you' },
 	children: {

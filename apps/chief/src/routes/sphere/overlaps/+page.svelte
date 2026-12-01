@@ -19,7 +19,7 @@
 		[50, '50%']
 	]);
 
-	/** Every pair of spheres once, All life left out: it is all of them. */
+	/** Every pair of spheres once, All spheres left out: it is all of them. */
 	const pairs = $derived.by(() => {
 		const keys = placeable()
 			.map(([k]) => k)

@@ -64,7 +64,7 @@
 
 	<Note>
 		Looking through a sphere, what is in it stands forward, what is in a sphere it overlaps is set
-		back, and the rest is out of view. All life shows everything alike.
+		back, and the rest is out of view. All spheres shows everything alike.
 	</Note>
 </Screen>
 

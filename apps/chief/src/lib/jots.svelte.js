@@ -14,13 +14,20 @@
  *
  * Signed out, or with no server, jots live here for the session only
  * and the composer says so.
+ *
+ * Two queues, one list. A thrown jot waits under Sphere it. Sphered (a
+ * person or organization, and one of its spheres) it waits under Task
+ * it, "in a queue for action next" (Robert, 1 Dec), until it becomes a
+ * task or is set aside, and so cleared. Before, a sphered jot left the
+ * list and no screen read it again.
  */
-import { listJots, sphereJot, writeJot, destroy } from './pb.js';
+import { clearJot, listJots, sphereJot, writeJot, destroy } from './pb.js';
 
 /**
  * @typedef {{
  *   id: string, text: string, meta: string, thrown: string,
- *   state: 'kept'|'saving'|'failed', fault: string
+ *   state: 'kept'|'saving'|'failed', fault: string,
+ *   organization: string, sphere: string, sphered: boolean
  * }} Jot
  */
 
@@ -38,18 +45,31 @@ function timeOf(iso) {
 	return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
-/** @param {{ id: string, text: string, created?: string }} row @returns {Jot} */
+/**
+ * @param {{ id: string, text: string, created?: string, organization?: string,
+ *           sphere?: string, sphered?: string }} row
+ * @returns {Jot}
+ */
 function shape(row) {
 	const at = timeOf(row.created ?? '');
 	return {
 		id: row.id,
 		text: row.text,
-		meta: `Not filed yet · ${at}`,
+		meta: `Thrown ${at}`,
 		thrown: at,
 		state: 'kept',
-		fault: ''
+		fault: '',
+		organization: row.organization ?? '',
+		sphere: row.sphere ?? '',
+		sphered: !!row.sphered
 	};
 }
+
+/** Thrown and not yet sphered: the Sphere it queue. */
+export const waiting = () => jots.list.filter((j) => !j.sphered);
+
+/** Sphered and waiting for what is done next: the Task it queue. */
+export const ready = () => jots.list.filter((j) => j.sphered);
 
 /** Read the queue once, and again whenever something asks. */
 export async function load() {
@@ -101,16 +121,26 @@ async function send(tempId, body) {
 }
 
 /**
- * File a jot under an organization, which takes it out of the queue.
- *
- * Signed out there is nothing to write to, so the jot leaves the queue
- * for this session and goes with it — the same bargain the composer
- * already stated.
+ * Sphere a jot: the person or organization it is for, and one of its
+ * spheres. It moves from the Sphere it queue to the Task it queue.
  * @param {string} id
  * @param {string} organization  an organization record id
+ * @param {string} sphere  a sphere key
  */
-export async function place(id, organization) {
-	if (kept()) await sphereJot(id, organization);
+export async function place(id, organization, sphere) {
+	if (kept()) await sphereJot(id, organization, sphere);
+	const jot = jotOf(id);
+	if (jot) Object.assign(jot, { organization, sphere, sphered: true });
+}
+
+/**
+ * Take a sphered jot out of the Task it queue: it became a task, or
+ * needs none. It is still found under the person or organization.
+ * @param {string} id
+ * @param {string} [task]
+ */
+export async function clear(id, task = '') {
+	if (kept()) await clearJot(id, task);
 	jots.list = jots.list.filter((j) => j.id !== id);
 }
 

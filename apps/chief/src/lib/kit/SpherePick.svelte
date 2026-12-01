@@ -3,7 +3,7 @@
 	 * Which spheres a record belongs to, chosen from the Chief's own.
 	 *
 	 * More than one is normal: a brother who works in the business is
-	 * Family and Business. All life is not offered — it is every sphere
+	 * Family and Business. All spheres is not offered — it is every sphere
 	 * at once, so being "in" it says nothing about a record.
 	 *
 	 * A sphere it is in is filled solid with a tick, not tinted, so it
@@ -12,7 +12,33 @@
 	 */
 	/** @type {{ picked: string[], onchange: (next: string[]) => void, disabled?: boolean }} */
 	let { picked, onchange, disabled = false } = $props();
-	import { placeable, sphereOf } from '$lib/spheres.svelte.js';
+	import { addSphere, kept, placeable, sphereOf } from '$lib/spheres.svelte.js';
+
+	/*
+	 * A sphere that is not there yet is made here, in place, and chosen.
+	 * Going off to the Sphere tab to make one lost whatever was being
+	 * filled in, and did not come back (Robert, 1 Dec: "After I create a
+	 * sphere in People, I should stay in People").
+	 */
+	let adding = $state(false);
+	let fresh = $state('');
+	let making = $state(false);
+	let fault = $state('');
+	async function make() {
+		if (!fresh.trim() || making) return;
+		making = true;
+		fault = '';
+		try {
+			const id = await addSphere(fresh);
+			onchange([...picked, id]);
+			fresh = '';
+			adding = false;
+		} catch (/** @type {any} */ err) {
+			fault = err?.message || 'The server did not answer.';
+		} finally {
+			making = false;
+		}
+	}
 
 	const offered = $derived([
 		...placeable()
@@ -26,10 +52,8 @@
 		onchange(picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);
 </script>
 
-{#if offered.length === 0}
-	<p class="none">
-		No spheres yet. <a href="/sphere/new">Make your first one</a>, then come back.
-	</p>
+{#if offered.length === 0 && !kept()}
+	<p class="none">No spheres yet. Sign in to make your own.</p>
 {:else}
 	<div class="picks">
 		{#each offered as key (key)}
@@ -49,10 +73,52 @@
 				{s.name}
 			</button>
 		{/each}
+		{#if kept() && !disabled}
+			{#if adding}
+				<span class="new">
+					<input
+						aria-label="New sphere's name"
+						placeholder="New sphere"
+						bind:value={fresh}
+						onkeydown={(e) => {
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								make();
+							}
+						}}
+					/>
+					<button type="button" class="pick on" disabled={!fresh.trim() || making} onclick={make}>
+						{making ? 'Adding…' : 'Add'}
+					</button>
+				</span>
+			{:else}
+				<button type="button" class="pick more" onclick={() => (adding = true)}>+ New sphere</button
+				>
+			{/if}
+		{/if}
 	</div>
+	{#if fault}<p class="none">{fault}</p>{/if}
 {/if}
 
 <style>
+	.new {
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+	}
+	.new input {
+		min-height: 44px;
+		width: 11em;
+		padding: 0 14px;
+		border-radius: 999px;
+		border: 1px solid var(--glass-line);
+		background: #fff;
+		font: inherit;
+		font-size: 15px;
+	}
+	.pick.more {
+		border-style: dashed;
+	}
 	.picks {
 		display: flex;
 		flex-wrap: wrap;
@@ -115,9 +181,5 @@
 		font-size: 14.5px;
 		color: var(--on-field);
 		background: rgba(255, 255, 255, 0.14);
-	}
-	.none a {
-		color: inherit;
-		font-weight: 700;
 	}
 </style>

@@ -381,8 +381,8 @@ export const TASKS = {
 /**
  * Jots that have been thrown and not yet sphered.
  *
- * A fresh jot is untitled and in All life. Neither is a defect — throwing
- * is meant to cost nothing, and All life is a real placement rather than
+ * A fresh jot is untitled and in All spheres. Neither is a defect — throwing
+ * is meant to cost nothing, and All spheres is a real placement rather than
  * a blank. This is the queue Sphere It works through.
  *
  * @type {Record<string, { text: string, meta: string, thrown: string }>}
@@ -390,17 +390,17 @@ export const TASKS = {
 export const UNSPHERED = {
 	'j-2041': {
 		text: 'Call my daughter, and talk to Carmen ASAP',
-		meta: 'Untitled · all life · 6:12 PM',
+		meta: 'Not sphered yet · 6:12 PM',
 		thrown: '6:12 PM'
 	},
 	'j-2039': {
 		text: 'Check storage before Friday',
-		meta: 'Untitled · all life · 2:48 PM',
+		meta: 'Not sphered yet · 2:48 PM',
 		thrown: '2:48 PM'
 	},
 	'j-2036': {
 		text: 'Ask about the thing before it closes',
-		meta: 'Untitled · all life · yesterday',
+		meta: 'Not sphered yet · yesterday',
 		thrown: 'yesterday'
 	}
 };

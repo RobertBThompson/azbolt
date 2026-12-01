@@ -3,7 +3,9 @@
 	import { work, kept as tasksKept, open as openWork } from '$lib/work.svelte.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Blank, Expander, Icon, Row, SourceNote, StateSwitch, Stats } from '$lib/kit';
-	import { jots, kept, load, retry, throwJot } from '$lib/jots.svelte.js';
+	import { jots, kept, load, ready, retry, throwJot, waiting } from '$lib/jots.svelte.js';
+	import { page } from '$app/stores';
+	import { sphereOf } from '$lib/spheres.svelte.js';
 
 	const viewId = 'home-view';
 	let view = $state(0);
@@ -28,6 +30,16 @@
 	const date = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
 
 	const nowTasks = $derived(inOrder(work.tasks.filter((t) => t.state === 'Now')));
+	/** The jot just sphered: Task it opens on it, ringed, so it is plain where it went. */
+	const sphered = $derived($page.url.searchParams.get('sphered') ?? '');
+	/** @param {{ organization: string, sphere: string }} j */
+	const filedLine = (j) =>
+		[
+			work.orgs.find((o) => o.id === j.organization)?.name ?? '',
+			j.sphere ? sphereOf(j.sphere).label : 'no sphere chosen'
+		]
+			.filter(Boolean)
+			.join(' · ');
 	const lateTasks = $derived(inOrder(work.tasks.filter((t) => isLate(t))));
 
 	/**
@@ -76,7 +88,7 @@
 				icon="throw"
 				t="brand"
 				lead
-				lede="No title, nothing to choose — it lands in All life."
+				lede="No title, nothing to choose. Sphere it when you are ready."
 			>
 				<div class="composer">
 					{#if input === 0}
@@ -149,13 +161,13 @@
 					label="Sphere it"
 					icon="sphere"
 					t="cool"
-					count={jots.list.length}
-					lede="Organize your spheres"
+					count={waiting().length}
+					lede="Who it is for, and which sphere"
 				>
 					{#if jots.source === 'error'}
 						<SourceNote source="error" error={jots.error} onretry={load} />
 					{/if}
-					{#each jots.list as jot (jot.id)}
+					{#each waiting() as jot (jot.id)}
 						{#if jot.state === 'failed'}
 							<div class="unsaved">
 								<p class="ut">{jot.text}</p>
@@ -172,7 +184,7 @@
 							/>
 						{/if}
 					{/each}
-					{#if jots.loaded && jots.source !== 'error' && jots.list.length === 0}
+					{#if jots.loaded && jots.source !== 'error' && waiting().length === 0}
 						<Blank>Nothing waiting. A jot you throw lands here.</Blank>
 					{/if}
 				</Expander>
@@ -181,41 +193,24 @@
 					label="Task it"
 					icon="task"
 					t="warm"
-					count={tasksKept() ? nowTasks.length : 2}
-					lede="Turn into action"
+					count={ready().length}
+					lede="Sphered, waiting for what comes next"
+					open={!!sphered}
 				>
-					{#if tasksKept()}
-						<!-- What is to be done now, from the account's own tasks. -->
-						{#each nowTasks.slice(0, 4) as t (t.id)}
-							<Row
-								t={isLate(t) ? 'alert' : 'warm'}
-								href="/work/tasks/{t.id}"
-								title={t.name}
-								meta={taskLine(t, work.endeavors)}
-								trailing="›"
-							/>
-						{:else}
-							<Blank>Nothing to do now. Sphere a jot, then task it.</Blank>
-						{/each}
-						{#if nowTasks.length > 4}
-							<Row t="warm" href="/work" title="All {nowTasks.length} for now" trailing="›" />
-						{/if}
+					<!-- The queue for action next (Robert, 1 Dec): each sphered jot
+					     waits here until it is made a task or set aside. -->
+					{#each ready() as jot (jot.id)}
+						<Row
+							t="warm"
+							href="/jot/{jot.id}"
+							title={jot.text}
+							meta={filedLine(jot)}
+							trailing="›"
+							marked={jot.id === sphered}
+						/>
 					{:else}
-						<Row
-							t="warm"
-							href="/work/tasks/carmen"
-							title="Talk to Carmen"
-							meta="Business · today 3:30 PM"
-							trailing="›"
-						/>
-						<Row
-							t="warm"
-							href="/work"
-							title="Call my daughter"
-							meta="Children · tonight 7:00 PM"
-							trailing="›"
-						/>
-					{/if}
+						<Blank>Nothing waiting. Sphere a jot and it waits here for what comes next.</Blank>
+					{/each}
 				</Expander>
 			</div>
 		</div>
@@ -237,7 +232,7 @@
 		{#if tasksKept()}
 			<Stats
 				items={[
-					[String(jots.list.length), 'To sphere'],
+					[String(waiting().length), 'To sphere'],
 					[String(nowTasks.length), 'To do now'],
 					[String(lateTasks.length), 'Late']
 				]}
@@ -252,7 +247,7 @@
 				/>
 			{/each}
 		{:else}
-			<Stats items={[[String(jots.list.length), 'To sphere']]} />
+			<Stats items={[[String(waiting().length), 'To sphere']]} />
 			<Blank>Sign in and your own tasks are counted here beside your jots.</Blank>
 		{/if}
 

@@ -20,7 +20,17 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Field, FocusNote, Row, Btn, SourceNote, EmptyLive, SphereTags } from '$lib/kit';
+	import {
+		Alert,
+		Field,
+		FocusNote,
+		Row,
+		Btn,
+		SourceNote,
+		EmptyLive,
+		SphereTags,
+		Note
+	} from '$lib/kit';
 	import { listPeople } from '$lib/pb.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
 	import { page } from '$app/state';
@@ -35,6 +45,8 @@
 	let query = $state('');
 	/** The person just added, brought into view and marked. */
 	const added = page.url.searchParams.get('added') ?? '';
+	/** A line left by the screen before, such as why an organization stayed. */
+	const told = page.url.searchParams.get('note') ?? '';
 
 	/**
 	 * Decision 10: the sphere in focus sets people back or out of view;
@@ -101,6 +113,7 @@
 			meta="Neither the backend nor the local fixtures answered."
 		/>
 	{/await}
+	{#if told}<Note>{told}</Note>{/if}
 </Screen>
 
 <style>

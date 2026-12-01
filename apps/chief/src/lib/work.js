@@ -29,7 +29,7 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  *   id: string, name: string, outcome: string, organization: string, stage: string,
  *   sphere: string
  * }} Endeavor  `sphere` is the one sphere a "Build" endeavor builds, or ''.
- * @typedef {{ id: string, name: string, code: string, spheres: string[], self: boolean }} WorkOrg
+ * @typedef {{ id: string, name: string, code: string, spheres: string[], self: boolean, person?: string }} WorkOrg  `person` is set on a person's own organization.
  */
 
 /** @param {string} day YYYY-MM-DD */
@@ -155,7 +155,8 @@ export function inSphere(key, { people, orgs, endeavors, tasks }) {
 	const ids = new Set(ends.map((e) => e.id));
 	return {
 		people: people.filter((p) => holds(p.spheres ?? [])),
-		orgs: orgs.filter((o) => holds(o.spheres ?? [])),
+		/* A person's own organization is counted as the person, not twice. */
+		orgs: orgs.filter((o) => !o.person && holds(o.spheres ?? [])),
 		endeavors: ends,
 		now: inOrder(tasks.filter((t) => t.state === 'Now' && ids.has(t.endeavor)))
 	};

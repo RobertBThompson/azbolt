@@ -216,7 +216,25 @@ await write('people', {
 	last_name: 'Person',
 	spheres: sphere ? [sphere] : []
 });
-const jot = await write('jots', { text: 'A check jot', organization: org, sphered: NOON });
+const jot = await write('jots', {
+	text: 'A check jot',
+	organization: org,
+	sphere: sphere || undefined,
+	sphered: NOON
+});
+/* 1763102200: a sphered jot names one sphere, and leaves the Task it
+   queue when it is cleared. */
+if (jot) {
+	await kept('jots', jot, sphere ? { sphere } : { organization: org });
+	const cleared = await call(`/api/collections/jots/records/${jot}`, {
+		method: 'PATCH',
+		token: A.token,
+		body: JSON.stringify({ cleared: NOON })
+	});
+	if (cleared.ok && (await kept('jots', jot, { cleared: NOON })))
+		ok('jots: sphere and cleared kept (1763102200)');
+	else if (!cleared.ok) bad(`jots: could not be cleared (${cleared.status})`);
+}
 const category = await write('asset_categories', { name: `Check ${stamp}` });
 /* The fixed Money category: made once, and neither renamed nor deleted. */
 let moneyCategory = '';

@@ -76,7 +76,7 @@
 			<Select label="Stage" options={ENDEAVOR_STAGES} bind:value={stage} />
 			{#if chosen && chosen.spheres.length === 0}
 				<Blank>
-					{chosen.name} is in no sphere yet, so this and its tasks will show under All life only.
+					{chosen.name} is in no sphere yet, so this and its tasks will show under All spheres only.
 				</Blank>
 			{/if}
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}

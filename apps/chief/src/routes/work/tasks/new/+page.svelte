@@ -17,8 +17,9 @@
 	import { Alert, Banner, Btn, Note } from '$lib/kit';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { createTask, taskJot } from '$lib/pb.js';
-	import { jotOf, jots, load as loadJots } from '$lib/jots.svelte.js';
+	import { createTask } from '$lib/pb.js';
+	import { clear, jotOf } from '$lib/jots.svelte.js';
+	import { buildOf } from '$lib/work.js';
 	import { work, kept, load, endeavorOf } from '$lib/work.svelte.js';
 	import TaskFields from '$lib/work/TaskFields.svelte';
 	import { today } from '$lib/today.js';
@@ -37,7 +38,13 @@
 	let fields = $state({
 		name: jot?.text ?? '',
 		state: startState,
-		endeavor: endeavorOf(forEndeavor) ? forEndeavor : '',
+		/* A jot's task starts under the Build endeavor of the sphere it was
+		   filed in, so the task lands in that same sphere. */
+		endeavor: endeavorOf(forEndeavor)
+			? forEndeavor
+			: jot?.sphere
+				? (buildOf(jot.sphere, work.endeavors)?.id ?? '')
+				: '',
 		due: '',
 		waiting: '',
 		notes: '',
@@ -53,14 +60,17 @@
 		: forAsset
 			? `/records/assets/${forAsset}`
 			: fromJot
-				? '/'
+				? `/jot/${fromJot}`
 				: '/work';
 
+	/* A jot made a task goes back Home, to the queue it came from. */
 	/** @param {string} id @param {string} state */
 	const landing = (id, state) =>
-		back !== '/work'
-			? back
-			: `/work?${state === 'Now' ? '' : `state=${state.toLowerCase()}&`}added=${id}`;
+		fromJot
+			? '/'
+			: back !== '/work'
+				? back
+				: `/work?${state === 'Now' ? '' : `state=${state.toLowerCase()}&`}added=${id}`;
 	const ready = $derived(fields.name.trim() !== '');
 
 	/** @param {SubmitEvent} e */
@@ -75,10 +85,10 @@
 				jot && jot.state === 'kept' ? jot.id : ''
 			);
 			if (jot && jot.state === 'kept') {
-				// The jot has been dealt with. If this fails the task is still
-				// made; the jot simply stays in the queue to be sphered.
-				await taskJot(jot.id, endeavorOf(made.endeavor)?.organization ?? '').catch(() => {});
-				if (jots.loaded) await loadJots();
+				// The jot has been dealt with and leaves the Task it queue,
+				// pointing at its task. If this fails the task is still made;
+				// the jot simply stays in the queue.
+				await clear(jot.id, made.id).catch(() => {});
 			}
 			await load();
 			await goto(landing(made.id, fields.state), { replaceState: true });
@@ -112,7 +122,8 @@
 		</form>
 		{#if !work.endeavors.length}
 			<Note>
-				A task is in a sphere through its endeavor. With no endeavor it shows under All life only.
+				A task is in a sphere through its endeavor. With no endeavor it shows under All spheres
+				only.
 			</Note>
 		{/if}
 	{:else}

@@ -14,7 +14,7 @@ test('a pair overlaps the same whichever way round it is asked', () => {
 	assert.equal(overlap('church', 'business', overlaps), 0, 'not said, so none');
 });
 
-test('under All life everything stands equal, the unsphered included', () => {
+test('under All spheres everything stands equal, the unsphered included', () => {
 	assert.equal(strength([], 'all', overlaps), 100);
 	assert.equal(strength(['hobby'], 'all', overlaps), 100);
 });
@@ -26,7 +26,7 @@ test('through a focus: in it is full, overlapping is quieter, the rest is out of
 	assert.equal(
 		standingOf(strength([], 'family', overlaps)),
 		'hidden',
-		'in no sphere: All life only'
+		'in no sphere: All spheres only'
 	);
 });
 

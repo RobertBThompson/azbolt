@@ -2,13 +2,15 @@
 	/**
 	 * F1 Directory — D2 Add a person.
 	 *
-	 * Who they are, and which spheres they are in: enough to find them
-	 * and to place them. Phone, email and notes are added from their page
-	 * (screen rule: a form asks only what makes the record usable).
-	 * Saving returns to People with them in view.
+	 * Their name, and nothing else: "simple first, put it in the
+	 * database, info next or later" (Robert, 1 Dec). Saving makes them
+	 * and their own organization at once, and returns to People with them
+	 * ringed; who they are to you, their spheres and how to reach them
+	 * are added from their page.
 	 *
-	 * The spheres start with the one you are looking through, or the one
-	 * you came from (`?sphere=`), since that is where they were missed.
+	 * They are put in the sphere you are looking through, or the one you
+	 * came from (`?sphere=`), so they are in view when you land, and the
+	 * screen says so.
 	 *
 	 * Typed in, one at a time. Picking from the phone's contacts is the
 	 * faster road and is not built: when it is, it will ask for that one
@@ -17,11 +19,11 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Btn, SectionHead, SpherePick } from '$lib/kit';
+	import { Alert, Banner, Btn, Field } from '$lib/kit';
+	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { createPerson } from '$lib/pb.js';
 	import { session } from '$lib/session.svelte.js';
 	import { shell } from '$lib/state.svelte.js';
-	import PersonForm from '../PersonForm.svelte';
 
 	let fields = $state({
 		first_name: '',
@@ -34,7 +36,7 @@
 	});
 	const asked = page.url.searchParams.get('sphere') ?? '';
 	const start = asked || (shell.sphere !== 'all' ? shell.sphere : '');
-	let spheres = $state(start ? [start] : []);
+	const spheres = start ? [start] : [];
 	let busy = $state(false);
 	let fault = $state('');
 
@@ -73,9 +75,15 @@
 				add();
 			}}
 		>
-			<PersonForm bind:value={fields} brief />
-			<SectionHead label="Which spheres are they in?" t="cool" count={spheres.length} />
-			<SpherePick picked={spheres} onchange={(next) => (spheres = next)} />
+			<Field label="First name" bind:value={fields.first_name} required autocomplete="off" />
+			<Field label="Last name" bind:value={fields.last_name} autocomplete="off" />
+			<p class="hint">
+				{start
+					? `They go in ${sphereOf(start).label}, the sphere you are ${asked ? 'adding from' : 'looking through'}.`
+					: 'They go in no sphere yet.'}
+				Who they are to you, their spheres and how to reach them can be added next, from their page, or
+				later.
+			</p>
 			{#if fault}<Alert title="Not added" meta={fault} />{/if}
 			<Btn
 				t="cool"
@@ -98,5 +106,10 @@
 <style>
 	.form {
 		display: contents;
+	}
+	.hint {
+		margin: 0 4px;
+		font-size: 14px;
+		color: var(--on-field-2, rgba(255, 255, 255, 0.86));
 	}
 </style>
