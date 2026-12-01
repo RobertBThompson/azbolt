@@ -11,10 +11,11 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Blank, Btn, Chips, Note, Row, SectionHead, SourceNote, Tabs } from '$lib/kit';
+	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { LIABILITIES, ORGS, money, nextDue, ownBook } from '$lib/assets.js';
 	import { byStretch, datedTasks, dayOf } from '$lib/calendar.js';
 	import { inFocus } from '$lib/spheres.svelte.js';
-	import { spheresOf } from '$lib/work.js';
+	import { ACTION_LENSES, spheresOf } from '$lib/work.js';
 	import { work, kept, load } from '$lib/work.svelte.js';
 
 	let active = $state(0);
@@ -52,7 +53,8 @@
 
 <svelte:head><title>Calendar · Chief</title></svelte:head>
 
-<Screen back="/work" nav={false}>
+<Screen>
+	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/calendar" />
 	{#if kept()}
 		{#each stretches as s (s.label)}
 			<SectionHead label={s.label} t={s.late ? 'alert' : 'cool'} count={s.items.length} />

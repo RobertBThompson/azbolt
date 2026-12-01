@@ -127,6 +127,18 @@ export const spheresOf = (e, orgs) =>
 	e?.sphere ? [e.sphere] : (orgs.find((o) => o.id === e?.organization)?.spheres ?? []);
 
 /**
+ * The Action tab's three views, one switch on each: the tasks, the
+ * endeavors, and the dated ones by date. "By date" was a row under the
+ * task list, drawn like a task; it is a way of looking at the tasks,
+ * so it sits with the other two.
+ */
+export const ACTION_LENSES = [
+	{ label: 'Tasks', href: '/work', icon: 'task' },
+	{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' },
+	{ label: 'By date', href: '/work/calendar', icon: 'today' }
+];
+
+/**
  * What is in one sphere: the people and organizations placed in it, the
  * endeavors that reach it (through their organization, or the one sphere
  * a Build endeavor builds), and those endeavors' tasks that are Now.

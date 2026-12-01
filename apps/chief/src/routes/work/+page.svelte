@@ -28,14 +28,10 @@
 		isLate,
 		progressOf,
 		spheresOf,
-		taskLine
+		taskLine,
+		ACTION_LENSES
 	} from '$lib/work.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
-
-	const LENSES = [
-		{ label: 'Tasks', href: '/work', icon: 'task' },
-		{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' }
-	];
 
 	/* The tab is kept in the address, so coming back from a task
 	   returns to the tab it was opened from. */
@@ -118,7 +114,7 @@
 {/snippet}
 
 <Screen>
-	<LensSwitch label="Action view" items={LENSES} at="/work" />
+	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work" />
 	<Tabs items={tabs} {active} onpick={pick} />
 	<Btn
 		t="cool"
@@ -157,12 +153,5 @@
 		{/if}
 	{/each}
 
-	<Row
-		t="cool"
-		href="/work/calendar"
-		title="By date"
-		meta={kept() ? 'Dated tasks and payments due' : 'Calendar view'}
-		trailing="›"
-	/>
 	<SourceNote source={work.source} error={work.error} onretry={load} />
 </Screen>

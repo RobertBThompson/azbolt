@@ -21,14 +21,9 @@
 	} from '$lib/kit';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { ENDEAVOR_STAGES, nextOn, progressOf, spheresOf } from '$lib/work.js';
+	import { ACTION_LENSES, ENDEAVOR_STAGES, nextOn, progressOf, spheresOf } from '$lib/work.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
-
-	const LENSES = [
-		{ label: 'Tasks', href: '/work', icon: 'task' },
-		{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' }
-	];
 
 	/* The tab is kept in the address, as on Tasks, so coming back from an
 	   endeavor, or from adding one, returns to the tab it is on. */
@@ -86,7 +81,7 @@
 <svelte:head><title>Endeavors · Chief</title></svelte:head>
 
 <Screen>
-	<LensSwitch label="Action view" items={LENSES} at="/work/endeavors" />
+	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/endeavors" />
 
 	{#if view === 'empty' || none}
 		<!-- The empty state is the glossary: this is where the word
