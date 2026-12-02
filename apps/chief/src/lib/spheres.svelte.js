@@ -105,22 +105,28 @@ export const placesFor = (key) =>
 	);
 
 /**
- * A list as it reads through the current focus.
+ * A list as it reads through the current focus. `throughOf` says how a
+ * record out of view is reached one step out (sight.svelte.js), so it
+ * stays in, quiet.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
+ * @param {(item: T) => string} [throughOf]
  */
-export const inFocus = (items, spheresOf) => throughFocus(items, spheresOf, shell.sphere, tree());
+export const inFocus = (items, spheresOf, throughOf) =>
+	throughFocus(items, spheresOf, shell.sphere, tree(), throughOf);
 
 /**
- * A total as it reads through the current focus.
+ * A total as it reads through the current focus, each record counted
+ * once: in full when in view, by `shareOf` when one step out.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
  * @param {(item: T) => number} valueOf
+ * @param {(item: T) => number} [shareOf]
  */
-export const totalInFocus = (items, spheresOf, valueOf) =>
-	focusTotal(items, spheresOf, valueOf, shell.sphere, tree());
+export const totalInFocus = (items, spheresOf, valueOf, shareOf) =>
+	focusTotal(items, spheresOf, valueOf, shell.sphere, tree(), shareOf);
 
 /**
  * Every sphere that can be chosen, All spheres first — it is the default
@@ -257,5 +263,7 @@ export async function retire(id) {
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
+ * @param {(item: T) => string} [throughOf]  what one step out keeps in view
  */
-export const outOfView = (items, spheresOf) => items.length - inFocus(items, spheresOf).length;
+export const outOfView = (items, spheresOf, throughOf) =>
+	items.length - inFocus(items, spheresOf, throughOf).length;

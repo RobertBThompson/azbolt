@@ -261,5 +261,27 @@ function shape(rows) {
 		});
 	}
 
-	return { assets, links, liabilities, cash, values, orgs, categories: rows.categories, events };
+	/* Rises from tasks, for Share and work (step 6): what each added,
+	   and who did it. */
+	const rises = rows.valuations
+		.filter((v) => v.task && assets[v.asset])
+		.map((v) => ({
+			asset: v.asset,
+			task: v.task,
+			doneBy: v.done_by,
+			added: v.added,
+			day: String(v.valued_on).slice(0, 10)
+		}));
+
+	return {
+		assets,
+		links,
+		liabilities,
+		cash,
+		values,
+		orgs,
+		categories: rows.categories,
+		events,
+		rises
+	};
 }

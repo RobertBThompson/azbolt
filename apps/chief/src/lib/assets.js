@@ -1698,6 +1698,15 @@ export function transactions(now = new Date()) {
  */
 const VALUES = {};
 
+/**
+ * Rises from tasks (stakes and sight, step 5): which asset, which task,
+ * the organization that did it, what it added in cents, and the day.
+ * The samples have none.
+ * @typedef {{ asset: string, task: string, doneBy: string, added: number, day: string }} Rise
+ * @type {Rise[]}
+ */
+export const RISES = [];
+
 /** Bank accounts, cash and wallets still held. */
 export const moneyAssets = () => activeAssets().filter((a) => isMoneyCategory(a.category));
 
@@ -2174,12 +2183,14 @@ function refill(into, from) {
  *   categories: Category[],
  *   events: { asset: string, type: string, detail: string, age: number }[],
  *   cash?: Tx[],
- *   values?: Record<string, { amount: number, date: Date }[]>
+ *   values?: Record<string, { amount: number, date: Date }[]>,
+ *   rises?: Rise[]
  * }} next
  * @param {'sample'|'own'} which
  */
 function fill(next, which) {
 	OWN_CASH.splice(0, OWN_CASH.length, ...(next.cash ?? []));
+	RISES.splice(0, RISES.length, ...(next.rises ?? []));
 	refill(VALUES, next.values ?? {});
 	refill(ASSETS, next.assets);
 	refill(LIABILITIES, next.liabilities);

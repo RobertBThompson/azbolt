@@ -16,6 +16,13 @@
 	 * The Dash is its home. The Asset tab shows the same widget, smaller
 	 * and lower down, so the two can never disagree.
 	 *
+	 * Count once (stakes and sight, step 6): an asset held by an
+	 * organization in view counts in full; an organization reached one
+	 * step out through a share counts by that share, everything it holds
+	 * included, and the widget says how much of Value that is. Kid2 counts
+	 * a sixth of Household Group; Family all of Household Goodwill. Its
+	 * debts come off by the same share: owners take the losses too.
+	 *
 	 * Value that can never be cashed (goodwill: worth something, never
 	 * sold or spent) counts like any other, and the widget says how much
 	 * of Value it is (stakes and sight, step 4).
@@ -30,6 +37,7 @@
 	import { ASSETS, LIABILITIES, ORGS, effectiveValue, money } from '$lib/assets.js';
 	import { book, openBook } from '$lib/book.svelte.js';
 	import { inFocus, sphereOf, totalInFocus } from '$lib/spheres.svelte.js';
+	import { reachedWorth } from '$lib/inSight.js';
 	import { shell } from '$lib/state.svelte.js';
 
 	let opened = $state(false);
@@ -51,28 +59,34 @@
 		/** @param {{ spheres?: string[] }} a */
 		const spheresOfAsset = (a) => a.spheres ?? [];
 		/* What is in the focus counts; related spheres are not added in. */
-		const value = totalInFocus(tops, spheresOfAsset, (a) => effectiveValue(a) ?? 0).focused;
-		const never = totalInFocus(
-			tops.filter((a) => a.liquidity === 'Never cashed'),
-			spheresOfAsset,
-			(a) => effectiveValue(a) ?? 0
-		).focused;
+		/* One step out, by share, all the reached organization holds. */
+		const out = reachedWorth();
+		const value =
+			totalInFocus(tops, spheresOfAsset, (a) => effectiveValue(a) ?? 0).focused + out.value;
+		const never =
+			totalInFocus(
+				tops.filter((a) => a.liquidity === 'Never cashed'),
+				spheresOfAsset,
+				(a) => effectiveValue(a) ?? 0
+			).focused + out.never;
 		const unvalued = inFocus(tops, spheresOfAsset).filter(
 			(x) => !x.quiet && effectiveValue(x.item) === null
 		).length;
 		const loans = Object.values(LIABILITIES);
-		const owed = totalInFocus(
-			loans,
-			(l) =>
-				l.asset && ASSETS[l.asset]
-					? (ASSETS[l.asset].spheres ?? [])
-					: (ORGS[l.borrower]?.spheres ?? []),
-			(l) => l.balance
-		).focused;
+		const owed =
+			totalInFocus(
+				loans,
+				(l) =>
+					l.asset && ASSETS[l.asset]
+						? (ASSETS[l.asset].spheres ?? [])
+						: (ORGS[l.borrower]?.spheres ?? []),
+				(l) => l.balance
+			).focused + out.owed;
 		return {
 			value,
 			owed,
 			equity: value - owed,
+			byShare: out.value,
 			never,
 			unvalued,
 			any: tops.length + loans.length > 0
@@ -113,7 +127,9 @@
 			{#if !figures.any}
 				Nothing to add up yet. Name an asset on the Asset tab and give it a value.
 			{:else}
-				Read only: added up from your assets and loans.{figures.never
+				Read only: added up from your assets and loans.{figures.byShare
+					? ` ${money(figures.byShare)} of Value is a share held one step out.`
+					: ''}{figures.never
 					? ` ${money(figures.never)} of Value can never be cashed.`
 					: ''}{figures.unvalued
 					? ` ${figures.unvalued} ${figures.unvalued === 1 ? 'asset has' : 'assets have'} no value yet and ${figures.unvalued === 1 ? 'is' : 'are'} left out.`

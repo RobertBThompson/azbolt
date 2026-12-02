@@ -21,6 +21,7 @@
 	import { Tabs, Row, Btn, Blank, FocusNote, Group, SectionHead, SourceNote } from '$lib/kit';
 	import { ASSETS } from '$lib/assets.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
+	import { taskThrough } from '$lib/inSight.js';
 	import {
 		TASK_STATES,
 		byEndeavor,
@@ -58,7 +59,9 @@
 	/** @param {import('$lib/work.js').Task} t */
 	const taskSpheres = (t) => taskSpheresOf(t, work.endeavors, work.orgs);
 	const inState = $derived(inOrder(work.tasks.filter((t) => t.state === when)));
-	const list = $derived(inFocus(inState, taskSpheres));
+	/* One step out (step 6): the tasks under an endeavor of an
+	   organization owned or managed from here stay in, quiet, saying how. */
+	const list = $derived(inFocus(inState, taskSpheres, taskThrough));
 	/**
 	 * Grouped under their endeavors and sorted by organization, yours
 	 * first; within one organization a sphere's Build endeavor leads
@@ -67,11 +70,14 @@
 	 * tasks"). Tasks under no endeavor come last.
 	 */
 	const groups = $derived.by(() => {
-		const quiet = new Set(list.filter((x) => x.quiet).map((x) => x.item.id));
+		const quiet = new Map(list.filter((x) => x.quiet).map((x) => [x.item.id, x.through]));
 		const found = byEndeavor(
 			list.map((x) => x.item),
 			work.endeavors
-		).map((g) => ({ ...g, rows: g.tasks.map((t) => ({ t, quiet: quiet.has(t.id) })) }));
+		).map((g) => ({
+			...g,
+			rows: g.tasks.map((t) => ({ t, quiet: quiet.has(t.id), through: quiet.get(t.id) ?? '' }))
+		}));
 		if (when === 'Now') {
 			const shown = new Set(found.map((g) => g.endeavor?.id));
 			const builds = inFocus(
@@ -126,7 +132,8 @@
 		TASK_STATES.map((s) => {
 			const n = inFocus(
 				work.tasks.filter((t) => t.state === s),
-				taskSpheres
+				taskSpheres,
+				taskThrough
 			).length;
 			return s === 'Done' || !n ? s : `${s} ${n}`;
 		})
@@ -142,12 +149,16 @@
 
 <svelte:head><title>Work · Chief</title></svelte:head>
 
-{#snippet task(/** @type {import('$lib/work.js').Task} */ t, /** @type {boolean} */ quiet)}
+{#snippet task(
+	/** @type {import('$lib/work.js').Task} */ t,
+	/** @type {boolean} */ quiet,
+	/** @type {string} */ through
+)}
 	<Row
 		t={isLate(t) ? 'alert' : 'cool'}
 		href="/work/tasks/{t.id}"
 		title={t.name}
-		meta={line(t)}
+		meta={quiet && through ? `${through} · ${line(t)}` : line(t)}
 		trailing="›"
 		{quiet}
 		marked={t.id === added}
@@ -167,7 +178,7 @@
 	<FocusNote
 		what="tasks here"
 		quiet={list.filter((x) => x.quiet).length}
-		hidden={outOfView(inState, taskSpheres)}
+		hidden={outOfView(inState, taskSpheres, taskThrough)}
 	/>
 	{#each groups as g (g.endeavor?.id ?? '')}
 		{#if g.endeavor}
@@ -179,8 +190,8 @@
 				hue="blue"
 				href="/work/endeavors/{g.endeavor.id}"
 			>
-				{#each g.rows as { t, quiet } (t.id)}
-					{@render task(t, quiet)}
+				{#each g.rows as { t, quiet, through } (t.id)}
+					{@render task(t, quiet, through)}
 				{:else}
 					<Row
 						t="cool"
@@ -193,8 +204,8 @@
 			</Group>
 		{:else}
 			<SectionHead label="Not part of an endeavor" count={g.rows.length} />
-			{#each g.rows as { t, quiet } (t.id)}
-				{@render task(t, quiet)}
+			{#each g.rows as { t, quiet, through } (t.id)}
+				{@render task(t, quiet, through)}
 			{/each}
 		{/if}
 	{:else}
