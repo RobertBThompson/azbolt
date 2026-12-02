@@ -122,6 +122,7 @@ const EXPECTED = {
 		'organization',
 		'stage',
 		'sphere',
+		'general',
 		'from_plan',
 		'archived',
 		'owner'
@@ -159,6 +160,7 @@ const EXPECTED = {
 		'done_on',
 		'endeavor',
 		'organization',
+		'done_by',
 		'from_jot',
 		'notes',
 		'asset',

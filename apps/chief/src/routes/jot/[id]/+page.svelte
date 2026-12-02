@@ -3,15 +3,15 @@
 	 * F2 Capture — Task It: a sphered jot, turned into action.
 	 *
 	 * UX Level 2 (Robert, "UX Levels", 2 Dec): "A title (the throw's words,
-	 * once, editable) and a stage: Now, Soon, or Later. That is the whole
-	 * form. The organization and Sphere already chosen come along as chips
-	 * that can be removed." Due dates, assets, effort and the rest are
-	 * Level 3, on the task itself once it exists.
+	 * once, editable) and a stage: Now, Soon, or Later." Due dates, assets,
+	 * effort and the rest are Level 3, on the task itself once it exists.
 	 *
-	 * The organization chip ties the task to whoever the jot was filed for
-	 * (`tasks.organization`): "I tie tasks and assets to the Person Org."
-	 * The sphere chip puts it under that sphere's Build endeavor, made then
-	 * if the sphere has none, so the task shows in that sphere.
+	 * Owner and doer (stakes and sight, step 2): the task is the work of
+	 * whoever the jot was filed for, and goes under that organization's
+	 * General endeavor, made then if need be. It is done by you unless
+	 * someone else is named. So "Ask Anna about Sunday dinner" is Anna's,
+	 * done by you, and shows in her spheres. Both can be changed here; the
+	 * endeavor can be changed on the task.
 	 *
 	 * Making the task clears the jot from the queue, pointing at the task,
 	 * and goes back Home with the task ringed at the head of Task it. Or
@@ -23,11 +23,22 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Blank, Btn, Delete, Field, Note, SectionHead, Seg, Ties } from '$lib/kit';
+	import {
+		Alert,
+		Banner,
+		Blank,
+		Btn,
+		Delete,
+		Field,
+		Note,
+		SectionHead,
+		Seg,
+		Select
+	} from '$lib/kit';
 	import { clear, drop, jotOf, kept } from '$lib/jots.svelte.js';
-	import { sphereOf, spheres } from '$lib/spheres.svelte.js';
-	import { createBuildEndeavor, createTask } from '$lib/pb.js';
-	import { buildOf } from '$lib/work.js';
+	import { sphereOf } from '$lib/spheres.svelte.js';
+	import { createTask, generalEndeavorFor } from '$lib/pb.js';
+	import { generalOf } from '$lib/work.js';
 	import { work, kept as tasksKept, load as loadWork } from '$lib/work.svelte.js';
 
 	let { data } = $props();
@@ -40,38 +51,35 @@
 	});
 	const org = $derived(data.orgs.data.find((o) => o.id === jot.organization) ?? null);
 	const whose = $derived(org ? (org.self ? 'You' : org.name) : '');
-	const build = $derived(jot.sphere ? buildOf(jot.sphere, work.endeavors) : null);
 
 	const WHEN = ['Now', 'Soon', 'Later'];
 	let title = $state(jot.text);
 	let when = $state(0);
-	let tieOrg = $state(true);
-	let tieSphere = $state(true);
-	const ties = $derived(
-		[
-			org ? { key: 'org', label: whose, on: tieOrg } : null,
-			jot.sphere
-				? {
-						key: 'sphere',
-						label: build?.name ?? `Build ${sphereOf(jot.sphere).label}`,
-						on: tieSphere
-					}
-				: null
-		].filter((x) => x !== null)
+	/* Whose work it is: everyone, you first. */
+	const owners = $derived(
+		[...work.orgs]
+			.sort((a, b) => Number(b.self) - Number(a.self) || a.name.localeCompare(b.name))
+			.map((o) => ({ value: o.id, label: o.self ? 'You' : o.name }))
 	);
-	/** @param {string} key */
-	const toggle = (key) => (key === 'org' ? (tieOrg = !tieOrg) : (tieSphere = !tieSphere));
+	/* Who does it: you, the empty choice, or anyone else. */
+	const doers = $derived(
+		work.orgs
+			.filter((o) => !o.self)
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((o) => ({ value: o.id, label: o.name }))
+	);
+	// svelte-ignore state_referenced_locally
+	let owner = $state(
+		work.orgs.some((o) => o.id === jot.organization)
+			? jot.organization
+			: (work.orgs.find((o) => o.self)?.id ?? '')
+	);
+	let doneBy = $state('');
+	const ownerOrg = $derived(work.orgs.find((o) => o.id === owner) ?? null);
+	const under = $derived(generalOf(owner, work.endeavors));
 
 	let busy = $state(false);
 	let fault = $state('');
-
-	/** The Build endeavor of the jot's sphere, made now if it has none. */
-	async function endeavorFor() {
-		if (!jot.sphere || !tieSphere) return '';
-		if (build) return build.id;
-		const row = spheres.list.find((s) => s.id === jot.sphere);
-		return row ? ((await createBuildEndeavor(row))?.id ?? '') : '';
-	}
 
 	/** @param {SubmitEvent} e */
 	async function taskIt(e) {
@@ -80,15 +88,8 @@
 		busy = true;
 		fault = '';
 		try {
-			const made = await createTask(
-				{
-					name: title,
-					state: WHEN[when],
-					endeavor: await endeavorFor(),
-					organization: tieOrg ? jot.organization : ''
-				},
-				id
-			);
+			const endeavor = under?.id ?? (await generalEndeavorFor(owner)).id;
+			const made = await createTask({ name: title, state: WHEN[when], endeavor, doneBy }, id);
 			// The jot leaves the queue, pointing at its task. If this fails
 			// the task is still made; the jot simply stays in the queue.
 			await clear(id, made.id).catch(() => {});
@@ -130,9 +131,8 @@
 		<form onsubmit={taskIt}>
 			<Field label="Task" placeholder="What needs to happen" bind:value={title} required />
 			<Seg t="warm" label="When" items={WHEN} bind:active={when} />
-			{#if ties.length}
-				<Ties t="warm" label="Tied to" items={ties} ontoggle={toggle} />
-			{/if}
+			<Select label="Whose it is" options={owners} bind:value={owner} placeholder="Choose" />
+			<Select label="Done by" options={doers} bind:value={doneBy} placeholder="You" />
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 			<Btn
 				t="warm"
@@ -141,7 +141,11 @@
 				disabled={!title.trim() || busy}
 			/>
 		</form>
-		<Note>Due date, asset and the rest are added on the task itself, when you want them.</Note>
+		<Note>
+			It goes under {ownerOrg?.self ? 'your' : `${ownerOrg?.name ?? 'their'}’s`} General endeavor{under
+				? ''
+				: ', made with it'}. Due date, asset and another endeavor are set on the task itself.
+		</Note>
 	{:else}
 		<Banner
 			t="warm"

@@ -21,7 +21,9 @@ import {
 	rankWork,
 	spheresOf,
 	taskLine,
-	taskSpheresOf
+	taskSpheresOf,
+	doerOf,
+	generalOf
 } from './work.js';
 
 const now = new Date(2026, 10, 14);
@@ -242,48 +244,57 @@ test('a sphere holds its people and organizations, the endeavors that reach it, 
 	assert.equal(buildOf('church', ends), null);
 });
 
-test('a task reaches a sphere through who it is for when it is under no endeavor', () => {
+test('a task shows where its owner is, and where whoever does it is', () => {
+	/* Robert's example: Household Group owns Down Stairs; Child2 sweeps. */
 	const orgs = [
 		{ id: 'me', name: 'Me', code: 'C', spheres: ['family', 'business'], self: true },
-		{
-			id: 'anna',
-			name: 'Anna',
-			code: 'C',
-			spheres: ['family', 'church'],
-			self: false,
-			person: 'p1'
-		}
+		{ id: 'hg', name: 'Household Group', code: 'CO', spheres: ['family'], self: false },
+		{ id: 'c2', name: 'Child2', code: 'C', spheres: ['kid2'], self: false, person: 'p2' }
 	];
 	const ends = [
+		{ id: 'down', name: 'Down Stairs', outcome: '', organization: 'hg', stage: 'Now', sphere: '' },
 		{
-			id: 'b1',
-			name: 'Build Family',
+			id: 'gen',
+			name: 'General',
 			outcome: '',
-			organization: 'me',
+			organization: 'hg',
 			stage: 'Now',
-			sphere: 'family'
+			sphere: '',
+			general: true
 		}
 	];
-	const under = task({ id: 't1', endeavor: 'b1', organization: 'anna' });
-	const loose = task({ id: 't2', organization: 'anna' });
-	assert.deepEqual(taskSpheresOf(under, ends, orgs), ['family'], 'its endeavor decides');
-	assert.deepEqual(taskSpheresOf(loose, ends, orgs), ['family', 'church'], 'else who it is for');
-	assert.deepEqual(taskSpheresOf(task({ id: 't3' }), ends, orgs), []);
-	const church = inSphere('church', { people: [], orgs, endeavors: ends, tasks: [under, loose] });
+	const sweep = task({ id: 'sweep', endeavor: 'down', doneBy: 'c2' });
+	const mine = task({ id: 'mine', endeavor: 'down', doneBy: 'me' });
+	const bare = task({ id: 'bare', endeavor: 'down' });
+	assert.deepEqual(taskSpheresOf(sweep, ends, orgs), ['family', 'kid2'], 'owner and doer');
+	assert.deepEqual(taskSpheresOf(bare, ends, orgs), ['family'], 'done by you: the owner only');
 	assert.deepEqual(
-		church.now.map((t) => t.id),
-		['t2']
+		taskSpheresOf(mine, ends, orgs),
+		['family'],
+		'naming yourself adds none of your spheres'
+	);
+	assert.equal(doerOf(sweep, orgs)?.name, 'Child2');
+	assert.equal(doerOf(mine, orgs), null);
+	assert.equal(doerOf(bare, orgs), null);
+	const kid2 = inSphere('kid2', { people: [], orgs, endeavors: ends, tasks: [sweep, bare] });
+	assert.deepEqual(
+		kid2.now.map((t) => t.id),
+		['sweep'],
+		"her chore shows in Kid2, though Household Group's endeavor does not"
+	);
+	assert.deepEqual(kid2.endeavors, []);
+	assert.deepEqual(
+		openTasksOf('c2', [sweep, bare], ends).map((t) => t.id),
+		['sweep'],
+		'Child2 carries the one she is doing'
 	);
 	assert.deepEqual(
-		openTasksOf('anna', [under, loose], ends).map((t) => t.id),
-		['t1', 't2'],
-		'both are tied to her'
+		openTasksOf('hg', [sweep, bare], ends).map((t) => t.id),
+		['sweep', 'bare'],
+		'Household Group owns both'
 	);
-	assert.deepEqual(
-		openTasksOf('me', [under, loose], ends).map((t) => t.id),
-		['t1'],
-		'the one under your Build endeavor is yours too'
-	);
+	assert.equal(generalOf('hg', ends)?.id, 'gen');
+	assert.equal(generalOf('c2', ends), null);
 });
 
 test('endeavors move in the same four words as tasks', () => {

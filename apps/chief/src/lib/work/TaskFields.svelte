@@ -12,24 +12,28 @@
 	 * effort. The gain is typed in dollars and kept in cents.
 	 *
 	 * Adding (`brief`) is UX Level 2 (Robert, "UX Levels", 2 Dec): the
-	 * task, when (Now, Soon or Later), and the endeavor it is part of. An
-	 * asset or a person it is for shows only when the screen it was added
-	 * from already named one. Due date, who it is for, the asset, effort,
-	 * gain, waiting on and notes are Level 3, on the task's own page.
+	 * task, when (Now, Soon or Later), the endeavor it is part of, and who
+	 * is doing it. An asset shows only when the screen it was added from
+	 * already named one. Due date, the asset, effort, gain, waiting on and
+	 * notes are Level 3, on the task's own page.
 	 *
-	 * Who it is for is an organization, most often a person's own: "I tie
-	 * tasks and assets to the Person Org."
+	 * Owner and doer (stakes and sight, step 2): the task belongs to its
+	 * endeavor's organization, and is done by you unless another
+	 * organization is named, Child2 doing a chore for Household Group.
+	 * Left with no endeavor, it goes under the owner's General endeavor,
+	 * made then if need be: `general` says whose, for the empty choice.
 	 */
 	/**
 	 * @type {{
 	 *   value: {
 	 *     name: string, state: string, endeavor: string, due: string, waiting: string, notes: string,
-	 *     asset: string, effort: string, gain: number, organization?: string
+	 *     asset: string, effort: string, gain: number, doneBy?: string
 	 *   },
-	 *   brief?: boolean
+	 *   brief?: boolean,
+	 *   general?: string
 	 * }}
 	 */
-	let { value = $bindable(), brief = false } = $props();
+	let { value = $bindable(), brief = false, general = 'yours' } = $props();
 	import { Field, Note, Select } from '$lib/kit';
 	import { ASSETS, FOCUS_QUESTION, stateOf } from '$lib/assets.js';
 	import { readAmount } from '$lib/amount.js';
@@ -45,15 +49,13 @@
 			}))
 	);
 
-	/* Who a task can be for: you first, then everyone else by name. */
-	const forWhom = $derived(
-		[...work.orgs]
-			.sort((a, b) => Number(b.self) - Number(a.self) || a.name.localeCompare(b.name))
-			.map((o) => ({ value: o.id, label: o.self ? `${o.name} · you` : o.name }))
+	/* Who can do it: you, the empty choice, then everyone else by name. */
+	const doers = $derived(
+		work.orgs
+			.filter((o) => !o.self)
+			.sort((a, b) => a.name.localeCompare(b.name))
+			.map((o) => ({ value: o.id, label: o.name }))
 	);
-	/* Arriving with someone named, the choice is shown even when adding. */
-	// svelte-ignore state_referenced_locally
-	const namedFor = !!value.organization;
 
 	/* Assets still held, and the one already named even if it has since been let go. */
 	const assets = Object.entries(ASSETS)
@@ -82,16 +84,14 @@
 	label="Endeavor"
 	options={endeavors}
 	bind:value={value.endeavor}
-	placeholder={endeavors.length ? 'Not part of one' : 'No endeavors yet'}
+	placeholder="General, {general}"
 />
-{#if !brief || namedFor}
-	<Select
-		label="Who it is for"
-		options={forWhom}
-		bind:value={() => value.organization ?? '', (v) => (value.organization = v)}
-		placeholder="Nobody in particular"
-	/>
-{/if}
+<Select
+	label="Done by"
+	options={doers}
+	bind:value={() => value.doneBy ?? '', (v) => (value.doneBy = v)}
+	placeholder="You"
+/>
 {#if !brief || value.asset}
 	<Select
 		label="Asset it works on"

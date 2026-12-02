@@ -1,5 +1,5 @@
 import { createPocketBase, pocketBaseReachable } from '@azbolt/lib/pocketbase';
-import { buildName, sampleWork } from './work.js';
+import { sampleWork } from './work.js';
 import { sampleRules } from './rules.js';
 import { PEOPLE, ORGS } from './data.js';
 
@@ -499,22 +499,34 @@ export async function writeSphere(name, blurb = '', hue = '', parent = '') {
 }
 
 /**
- * The endeavor a sphere is built by, made with the sphere (Robert,
- * 19 Nov). It belongs to the Chief's own organization and builds this
- * one sphere, which is the only sphere it shows in. The Chief can
- * rename it, move its tasks, or delete it like any other.
- * @param {SphereRow} sphere
+ * An organization's General endeavor: its default, where a task for it
+ * goes when no other endeavor is named (stakes and sight, step 2). Made
+ * the first time it is needed, and only once: an existing one is found
+ * on the server first. With no organization given, it is your own.
+ * @param {string} [orgId]
+ * @returns {Promise<import('./work.js').Endeavor>}
  */
-export async function createBuildEndeavor(sphere) {
-	const me = await selfOrganization();
-	if (!me) return null;
+export async function generalEndeavorFor(orgId = '') {
+	const org = orgId || (await selfOrganization())?.id;
+	if (!org) throw new Error('There is no organization to put it under yet.');
+	try {
+		return endeavor(
+			await pb
+				.collection('endeavors')
+				.getFirstListItem(
+					pb.filter('organization = {:org} && general = true && archived = null', { org })
+				)
+		);
+	} catch (/** @type {any} */ err) {
+		if (err?.status !== 404) throw err;
+	}
 	return endeavor(
 		await pb.collection('endeavors').create({
-			name: buildName(sphere.name),
+			name: 'General',
 			outcome: '',
-			organization: me.id,
+			organization: org,
 			stage: 'Now',
-			sphere: sphere.id,
+			general: true,
 			owner: ownerId()
 		})
 	);
@@ -1099,7 +1111,7 @@ function task(r) {
 		asset: r.asset ?? '',
 		effort: r.effort ?? '',
 		gain: r.gain ?? 0,
-		organization: r.organization ?? ''
+		doneBy: r.done_by ?? ''
 	};
 }
 
@@ -1119,7 +1131,8 @@ function endeavor(r) {
 		organization: r.organization ?? '',
 		stage: STAGE_WAS[r.stage] ?? (r.stage || 'Now'),
 		sphere: r.sphere ?? '',
-		fromPlan: r.from_plan ?? ''
+		fromPlan: r.from_plan ?? '',
+		general: !!r.general
 	};
 }
 
@@ -1371,7 +1384,7 @@ function taskBody(f) {
 		body.gain = Math.max(0, Math.round(f.gain || 0));
 		body.currency = 'USD';
 	}
-	if (f.organization !== undefined) body.organization = f.organization || null;
+	if (f.doneBy !== undefined) body.done_by = f.doneBy || null;
 	return body;
 }
 

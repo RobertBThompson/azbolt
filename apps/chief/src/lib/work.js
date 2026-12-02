@@ -26,18 +26,21 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  * @typedef {{
  *   id: string, name: string, state: string, waiting: string,
  *   due: string, doneOn: string, endeavor: string, notes: string,
- *   asset: string, effort: string, gain: number, organization?: string
+ *   asset: string, effort: string, gain: number, doneBy?: string
  * }} Task  `due` and `doneOn` are YYYY-MM-DD, or '' for none. `asset`
  *   is what the task works on, or ''. `effort` is one of EFFORTS, or ''.
  *   `gain` is what it should add, in cents; 0 is none given.
- *   `organization` is who the task is for, most often a person's own
- *   organization ("I tie tasks and assets to the Person Org"), or '' when
- *   it is simply its endeavor's.
+ *   The task belongs to its endeavor's organization, the owner. `doneBy`
+ *   is the organization carrying it out, or '' for you (stakes and
+ *   sight, step 2: "Credit goes to the owner, and the work shows up in
+ *   the doer's sphere").
  * @typedef {{
  *   id: string, name: string, outcome: string, organization: string, stage: string,
- *   sphere: string, fromPlan?: string
+ *   sphere: string, fromPlan?: string, general?: boolean
  * }} Endeavor  `sphere` is the one sphere a "Build" endeavor builds, or ''.
  *   `fromPlan` is the business plan it was pushed from, if any.
+ *   `general` marks an organization's default endeavor, "General", made
+ *   the first time a task for that organization needs one.
  * @typedef {{ id: string, name: string, code: string, spheres: string[], self: boolean, person?: string }} WorkOrg  `person` is set on a person's own organization.
  */
 
@@ -136,18 +139,39 @@ export const spheresOf = (e, orgs) =>
 	e?.sphere ? [e.sphere] : (orgs.find((o) => o.id === e?.organization)?.spheres ?? []);
 
 /**
- * The spheres a task is in: its endeavor's. A task under no endeavor is
- * in the spheres of whoever it is for, so a task tied only to a person
- * still shows where that person is.
+ * Who is doing a task, when it is not you: the organization, or null.
+ * @param {Task} t
+ * @param {WorkOrg[]} orgs
+ */
+export function doerOf(t, orgs) {
+	if (!t.doneBy) return null;
+	const o = orgs.find((x) => x.id === t.doneBy);
+	return o && !o.self ? o : null;
+}
+
+/**
+ * The spheres a task is in: its owner's, through its endeavor, and the
+ * spheres of whoever is doing it. A task you do yourself adds none of
+ * yours: you are in most spheres, and your own work would otherwise show
+ * in all of them.
  * @param {Task} t
  * @param {Endeavor[]} endeavors
  * @param {WorkOrg[]} orgs
  */
 export function taskSpheresOf(t, endeavors, orgs) {
 	const e = t.endeavor ? endeavors.find((x) => x.id === t.endeavor) : null;
-	if (e) return spheresOf(e, orgs);
-	return t.organization ? (orgs.find((o) => o.id === t.organization)?.spheres ?? []) : [];
+	const owner = e ? spheresOf(e, orgs) : [];
+	const doer = doerOf(t, orgs)?.spheres ?? [];
+	return doer.length ? [...new Set([...owner, ...doer])] : owner;
 }
+
+/**
+ * An organization's General endeavor, if it has one yet.
+ * @param {string} orgId
+ * @param {Endeavor[]} endeavors
+ */
+export const generalOf = (orgId, endeavors) =>
+	endeavors.find((e) => e.general && e.organization === orgId) ?? null;
 
 /**
  * The Action tab's three views, one switch on each: the tasks, the
@@ -190,20 +214,20 @@ export function inSphere(key, { people, orgs, endeavors, tasks }, inside = [key]
 		orgs: orgs.filter((o) => !o.person && holds(o.spheres ?? [])),
 		endeavors: ends,
 		now: inOrder(
-			tasks.filter(
-				(t) =>
-					t.state === 'Now' &&
-					(ids.has(t.endeavor) ||
-						(!t.endeavor && !!t.organization && holds(taskSpheresOf(t, endeavors, orgs))))
-			)
+			tasks.filter((t) => {
+				if (t.state !== 'Now') return false;
+				if (ids.has(t.endeavor)) return true;
+				/* Someone else doing it brings it into their spheres too. */
+				const doer = doerOf(t, orgs);
+				return !!doer && holds(doer.spheres ?? []);
+			})
 		)
 	};
 }
 
 /**
  * The open tasks an organization carries: those under the endeavors it
- * is the organization of, and those tied to it as who they are for
- * ("I tie tasks and assets to the Person Org"). What the stamp on its
+ * owns, and those it is doing for someone else. What the stamp on its
  * card counts.
  * @param {string} orgId
  * @param {Task[]} tasks
@@ -212,7 +236,7 @@ export function inSphere(key, { people, orgs, endeavors, tasks }, inside = [key]
 export function openTasksOf(orgId, tasks, endeavors) {
 	const ids = new Set(endeavors.filter((e) => e.organization === orgId).map((e) => e.id));
 	return inOrder(
-		tasks.filter((t) => t.state !== 'Done' && (ids.has(t.endeavor) || t.organization === orgId))
+		tasks.filter((t) => t.state !== 'Done' && (ids.has(t.endeavor) || t.doneBy === orgId))
 	);
 }
 

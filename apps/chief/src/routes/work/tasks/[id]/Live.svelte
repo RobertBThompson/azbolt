@@ -8,8 +8,8 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Btn, Chips, PageHead, Row, Seg, SphereTags, Delete } from '$lib/kit';
 	import { goto } from '$app/navigation';
-	import { destroy, updateTask } from '$lib/pb.js';
-	import { isLate, spheresOf, taskLine } from '$lib/work.js';
+	import { destroy, generalEndeavorFor, updateTask } from '$lib/pb.js';
+	import { doerOf, isLate, taskLine, taskSpheresOf } from '$lib/work.js';
 	import { work, load, taskOf, endeavorOf, orgOf } from '$lib/work.svelte.js';
 	import TaskFields from '$lib/work/TaskFields.svelte';
 	import { today } from '$lib/today.js';
@@ -25,8 +25,8 @@
 	const task = $derived(taskOf(id) ?? first);
 	const e = $derived(endeavorOf(task.endeavor));
 	const org = $derived(e ? orgOf(e.organization) : null);
-	/** Who the task is for, if anyone: an organization, most often a person's own. */
-	const whom = $derived(task.organization ? orgOf(task.organization) : null);
+	/** Who is doing it, when it is not you (stakes and sight, step 2). */
+	const doer = $derived(doerOf(task, work.orgs));
 
 	let editing = $state(false);
 	let fields = $state({
@@ -39,7 +39,7 @@
 		asset: '',
 		effort: '',
 		gain: 0,
-		organization: ''
+		doneBy: ''
 	});
 	let busy = $state(false);
 	let fault = $state('');
@@ -56,7 +56,7 @@
 
 	function edit() {
 		const { id: _id, doneOn: _done, ...rest } = task;
-		fields = { ...rest, organization: rest.organization ?? '' };
+		fields = { ...rest, doneBy: rest.doneBy ?? '' };
 		fault = '';
 		editing = true;
 	}
@@ -77,10 +77,12 @@
 		busy = false;
 	}
 
+	/* Left with no endeavor, it goes under its owner's General one. */
 	const save = () =>
-		run(() =>
+		run(async () =>
 			updateTask(id, {
 				...fields,
+				endeavor: fields.endeavor || (await generalEndeavorFor(org?.id ?? '')).id,
 				// Done is dated the day it was marked, and undated if reopened.
 				doneOn: fields.state === 'Done' ? task.doneOn || today() : ''
 			})
@@ -107,7 +109,7 @@
 				save();
 			}}
 		>
-			<TaskFields bind:value={fields} />
+			<TaskFields bind:value={fields} general={org && !org.self ? `for ${org.name}` : 'yours'} />
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 			<Btn
 				t="cool"
@@ -120,7 +122,7 @@
 	{:else}
 		<PageHead eyebrow="Task" title={task.name} meta={taskLine(task, [])} />
 		{#if tags.length}<Chips t="cool" items={tags} active={-1} />{/if}
-		{#if org}<SphereTags keys={spheresOf(e, work.orgs)} />{/if}
+		{#if org || doer}<SphereTags keys={taskSpheresOf(task, work.endeavors, work.orgs)} />{/if}
 		{#if task.state !== 'Done'}
 			<Seg
 				t="cool"
@@ -133,25 +135,26 @@
 		{/if}
 
 		{#if e}
-			<Row
-				t="cool"
-				href="/work/endeavors/{e.id}"
-				title="Endeavor"
-				meta="{e.name} · {org?.name ?? 'no organization'}"
-				trailing="›"
-			/>
+			<Row t="cool" href="/work/endeavors/{e.id}" title="Endeavor" meta={e.name} trailing="›" />
 		{:else}
 			<Row t="cool" title="Endeavor" meta="Not part of one, so it is in no sphere yet" />
 		{/if}
-		{#if whom}
+		{#if org}
 			<Row
 				t="cool"
-				href={whom.person ? `/people/${whom.person}` : `/organizations/${whom.id}`}
-				title="For"
-				meta={whom.self ? 'You' : whom.name}
+				href={org.person ? `/people/${org.person}` : `/organizations/${org.id}`}
+				title="Whose it is"
+				meta={org.self ? 'Yours' : `${org.name}: the credit goes to them`}
 				trailing="›"
 			/>
 		{/if}
+		<Row
+			t="cool"
+			href={doer ? (doer.person ? `/people/${doer.person}` : `/organizations/${doer.id}`) : null}
+			title="Done by"
+			meta={doer ? doer.name : 'You'}
+			trailing={doer ? '›' : ''}
+		/>
 		{#if task.asset && ASSETS[task.asset]}
 			<Row
 				t="warm"

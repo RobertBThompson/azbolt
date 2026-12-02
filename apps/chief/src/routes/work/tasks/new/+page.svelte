@@ -10,17 +10,20 @@
 	 * the person or organization, or the jot it came from.
 	 *
 	 * A task goes up to an endeavor and no further. The endeavor's
-	 * organization is what puts it in a sphere, so nothing here asks for
-	 * one.
+	 * organization owns it and puts it in a sphere. Left with no endeavor,
+	 * it goes under the owner's General endeavor, made then if need be
+	 * (stakes and sight, step 2): the organization it was added for, the
+	 * one a jot was filed for, or yours. Done by is you unless another
+	 * organization is named.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, Note } from '$lib/kit';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { createTask } from '$lib/pb.js';
 	import { clear, jotOf } from '$lib/jots.svelte.js';
-	import { buildOf } from '$lib/work.js';
-	import { work, kept, load, endeavorOf } from '$lib/work.svelte.js';
+	import { createTask, generalEndeavorFor } from '$lib/pb.js';
+	import { generalOf } from '$lib/work.js';
+	import { work, kept, load, endeavorOf, orgOf } from '$lib/work.svelte.js';
 	import TaskFields from '$lib/work/TaskFields.svelte';
 	import { today } from '$lib/today.js';
 	import { ASSETS } from '$lib/assets.js';
@@ -30,9 +33,15 @@
 	const forEndeavor = $page.url.searchParams.get('endeavor') ?? '';
 	/* Arriving from an asset's own page, the task is for that asset. */
 	const forAsset = $page.url.searchParams.get('asset') ?? '';
-	/* From an organization's or a person's page, the task is for them. */
+	/* From an organization's or a person's page, the task is theirs. */
 	const forOrg = $page.url.searchParams.get('organization') ?? '';
-	const forWhom = work.orgs.some((o) => o.id === forOrg) ? forOrg : (jot?.organization ?? '');
+	/* Whose General endeavor an empty choice means: theirs, the jot's, or yours. */
+	const owner = orgOf(forOrg)
+		? forOrg
+		: orgOf(jot?.organization ?? '')
+			? (jot?.organization ?? '')
+			: '';
+	const ownerName = owner ? (orgOf(owner)?.self ? 'yours' : `for ${orgOf(owner)?.name}`) : 'yours';
 	/* From the Soon or Later tab, it starts there. */
 	const askedState = $page.url.searchParams.get('state') ?? '';
 	const startState =
@@ -41,20 +50,18 @@
 	let fields = $state({
 		name: jot?.text ?? '',
 		state: startState,
-		/* A jot's task starts under the Build endeavor of the sphere it was
-		   filed in, so the task lands in that same sphere. */
+		/* Under the endeavor it was added from, or the owner's General if
+		   it has one already; otherwise General is made on saving. */
 		endeavor: endeavorOf(forEndeavor)
 			? forEndeavor
-			: jot?.sphere
-				? (buildOf(jot.sphere, work.endeavors)?.id ?? '')
-				: '',
+			: (generalOf(owner || (work.orgs.find((o) => o.self)?.id ?? ''), work.endeavors)?.id ?? ''),
 		due: '',
 		waiting: '',
 		notes: '',
 		asset: ASSETS[forAsset] ? forAsset : '',
 		effort: '',
 		gain: 0,
-		organization: forWhom
+		doneBy: ''
 	});
 	let busy = $state(false);
 	let fault = $state('');
@@ -69,7 +76,7 @@
 		? `/work/endeavors/${forEndeavor}`
 		: forAsset
 			? `/records/assets/${forAsset}`
-			: forOrg && forWhom === forOrg
+			: forOrg && owner === forOrg
 				? backTo(forOrg)
 				: fromJot
 					? `/jot/${fromJot}`
@@ -92,8 +99,9 @@
 		busy = true;
 		fault = '';
 		try {
+			const endeavor = fields.endeavor || (await generalEndeavorFor(owner)).id;
 			const made = await createTask(
-				{ ...fields, doneOn: fields.state === 'Done' ? today() : '' },
+				{ ...fields, endeavor, doneOn: fields.state === 'Done' ? today() : '' },
 				jot && jot.state === 'kept' ? jot.id : ''
 			);
 			if (jot && jot.state === 'kept') {
@@ -123,7 +131,7 @@
 			/>
 		{/if}
 		<form onsubmit={create}>
-			<TaskFields bind:value={fields} brief />
+			<TaskFields bind:value={fields} brief general={ownerName} />
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 			<Btn
 				t="cool"
@@ -132,12 +140,10 @@
 				disabled={!ready || busy}
 			/>
 		</form>
-		{#if !work.endeavors.length}
-			<Note>
-				A task is in a sphere through its endeavor. With no endeavor it shows under All spheres
-				only.
-			</Note>
-		{/if}
+		<Note>
+			A task belongs to its endeavor's organization and shows in its spheres, and in the spheres of
+			whoever is doing it.
+		</Note>
 	{:else}
 		<Banner
 			t="cool"

@@ -482,6 +482,25 @@ const task = await write('tasks', {
 });
 await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
 
+/* 1763102700: a General endeavor, and a task done by another organization. */
+{
+	const general = await write('endeavors', {
+		name: 'General',
+		outcome: '',
+		organization: org,
+		stage: 'Now',
+		general: true
+	});
+	await kept('endeavors', general, { general: true });
+	const doing = await write('tasks', {
+		name: 'Check done by',
+		state: 'Now',
+		endeavor: general,
+		done_by: org
+	});
+	await kept('tasks', doing, { endeavor: general, done_by: org });
+}
+
 /* 1763102500: a plan in two points, and an endeavor pushed from it. */
 const plan = await write('plans', {
 	sphere,

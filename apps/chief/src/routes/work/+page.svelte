@@ -30,6 +30,7 @@
 		spheresOf,
 		taskLine,
 		taskSpheresOf,
+		doerOf,
 		ACTION_LENSES
 	} from '$lib/work.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
@@ -103,7 +104,13 @@
 	/** Under its endeavor, a task's line need not name the endeavor again; it names the asset.
 	 * @param {import('$lib/work.js').Task} t */
 	const line = (t) =>
-		[taskLine(t, []), t.asset ? ASSETS[t.asset]?.name : ''].filter(Boolean).join(' · ');
+		[
+			doerOf(t, work.orgs) ? `Done by ${doerOf(t, work.orgs)?.name}` : '',
+			taskLine(t, []),
+			t.asset ? ASSETS[t.asset]?.name : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
 
 	/** @param {import('$lib/work.js').Endeavor} e */
 	const caption = (e) => {

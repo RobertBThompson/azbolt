@@ -52,10 +52,13 @@
 	/** The task just made from a jot, shown ringed at the head of Task it. */
 	const tasked = $derived(work.tasks.find((t) => t.id === $page.url.searchParams.get('tasked')));
 	/** @param {import('$lib/work.js').Task} t */
-	const taskedLine = (t) =>
-		['Made a task', t.state, work.endeavors.find((e) => e.id === t.endeavor)?.name ?? '']
-			.filter(Boolean)
-			.join(' · ');
+	const taskedLine = (t) => {
+		const e = work.endeavors.find((x) => x.id === t.endeavor);
+		const o = e ? work.orgs.find((x) => x.id === e.organization) : null;
+		/* "General" alone does not say whose: name them. */
+		const under = e?.general && o ? `General, ${o.self ? 'yours' : o.name}` : (e?.name ?? '');
+		return ['Made a task', t.state, under].filter(Boolean).join(' · ');
+	};
 	/** @param {{ organization: string, sphere: string }} j */
 	const filedLine = (j) =>
 		[
