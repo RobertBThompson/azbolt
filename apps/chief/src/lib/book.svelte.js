@@ -9,6 +9,7 @@
  */
 import { controllingOrgs, openOwnBook, openSampleBook, SHARE_UNITS } from './assets.js';
 import { pb, readBook } from './pb.js';
+import { countLine } from './counts.js';
 
 const DAY = 86_400_000;
 
@@ -95,14 +96,24 @@ function shape(rows) {
 			valuation: r.valuation === 'parts' ? 'parts' : 'whole',
 			letGo: !!r.let_go,
 			state: r.let_go ? 'Done' : r.state || 'Now',
-			fixed: !!r.fixed
+			fixed: !!r.fixed,
+			/* Counted in its own unit: the count is the last value written
+			   as one, or else its quantity (step 4). */
+			countUnit: r.count_unit ?? '',
+			rate: r.rate || null,
+			count: r.count_unit ? (latest?.count_unit ? latest.count : (r.quantity ?? 0)) : null
 		};
 		for (const v of [...history].reverse()) {
+			const said = [
+				v.count_unit && v.count !== null ? countLine(v.count, v.count_unit) : '',
+				dollarsOf(v.amount),
+				v.note
+			].filter(Boolean);
 			events.push({
 				asset: r.id,
 				ref: { collection: 'valuations', id: v.id },
 				type: 'Re-valued',
-				detail: v.note ? `${dollarsOf(v.amount)} · ${v.note}` : dollarsOf(v.amount),
+				detail: said.join(' · '),
 				age: daysSince(v.valued_on)
 			});
 		}

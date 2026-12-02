@@ -695,7 +695,9 @@ const STARTING_CATEGORIES = [
 /**
  * @typedef {{ id: string, name: string, kind?: string }} CategoryRow
  * @typedef {{ id: string, asset: string, amount: number, currency: string,
- *             valued_on: string, note: string }} ValuationRow
+ *             valued_on: string, note: string, count: number|null,
+ *             count_unit: string }} ValuationRow  `count` is null unless the
+ *   value was written as a count, in `count_unit`.
  * @typedef {{ id: string, holder: { cls: 'organization'|'asset', id: string },
  *             held: { cls: 'organization'|'asset', id: string },
  *             role: 'Owner'|'Manager'|'Guarantor', units: number|null,
@@ -744,7 +746,9 @@ export function readBook() {
 					amount: v.amount ?? 0,
 					currency: v.currency || 'USD',
 					valued_on: v.valued_on,
-					note: v.note ?? ''
+					note: v.note ?? '',
+					count: v.count_unit ? (v.count ?? 0) : null,
+					count_unit: v.count_unit ?? ''
 				})),
 				ownerships: ownerships.map(ownership),
 				liabilities,
@@ -896,8 +900,10 @@ export function updateAsset(id, fields) {
  * @param {number} cents
  * @param {string} day  YYYY-MM-DD
  * @param {string} [note]
+ * @param {{ count: number, unit: string }|null} [counted]  when the value
+ *   was written as a count: how many, and of what
  */
-export function addValuation(asset, cents, day, note = '') {
+export function addValuation(asset, cents, day, note = '', counted = null) {
 	return pb.collection('valuations').create({
 		asset,
 		amount: cents,
@@ -906,6 +912,7 @@ export function addValuation(asset, cents, day, note = '') {
 		// Chief is likely to read it from.
 		valued_on: `${day} 12:00:00.000Z`,
 		note: note.trim(),
+		...(counted ? { count: counted.count, count_unit: counted.unit } : {}),
 		owner: ownerId()
 	});
 }

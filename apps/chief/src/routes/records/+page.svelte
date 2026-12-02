@@ -74,6 +74,7 @@
 		worthByOrganization
 	} from '$lib/assets.js';
 	import Worth from '$lib/report/Worth.svelte';
+	import { countLine } from '$lib/counts.js';
 	import { inFocus } from '$lib/spheres.svelte.js';
 	import { work } from '$lib/work.svelte.js';
 	import { dateOf, rankWork, taskSpheresOf } from '$lib/work.js';
@@ -131,7 +132,7 @@
 	/** @param {string} id */
 	const openOn = (id) => work.tasks.filter((t) => t.asset === id && t.state !== 'Done').length;
 
-	/** Who it belongs to, and the work waiting on it. @param {AssetRow} a */
+	/** Who it belongs to, its count if it is counted, and the work waiting on it. @param {AssetRow} a */
 	const assetLine = (a) => {
 		const owners = controllingOrgs(a.id)
 			.map((o) => ORGS[o]?.name)
@@ -139,6 +140,7 @@
 		const open = openOn(a.id);
 		return [
 			owners.length ? owners.join(', ') : 'No owner yet',
+			a.countUnit ? countLine(a.count ?? 0, a.countUnit) : '',
 			open ? count(open, 'open task') : ''
 		]
 			.filter(Boolean)

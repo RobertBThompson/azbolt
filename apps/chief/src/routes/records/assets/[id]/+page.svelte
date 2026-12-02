@@ -18,6 +18,9 @@
 	 *
 	 * The one fixed money account cannot be deleted or let go; it says so
 	 * where the delete would be.
+	 *
+	 * An asset counted in its own unit (step 4) says its count beside its
+	 * value: "6 tokens · $600".
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import {
@@ -42,6 +45,7 @@
 	import { goto } from '$app/navigation';
 	import { reopenBook } from '$lib/book.svelte.js';
 	import { destroy, updateAsset } from '$lib/pb.js';
+	import { countLine, countedLine } from '$lib/counts.js';
 	import {
 		ASSETS,
 		LIABILITIES,
@@ -167,7 +171,9 @@
 		{ label: 'Tangibility', value: a.tangibility },
 		{ label: 'Liquidity', value: a.liquidity },
 		{ label: 'Inventory', value: a.inventory },
-		{ label: 'Quantity', value: String(a.quantity) }
+		a.countUnit
+			? { label: 'Count', value: countedLine(a) }
+			: { label: 'Quantity', value: String(a.quantity) }
 	]);
 </script>
 
@@ -222,7 +228,9 @@
 			? `${valuedLine(a).replace('reviewed', 'read')} · ${moved < 0 ? 'down' : 'up'} ${money(Math.abs(moved))} since the reading before`
 			: isMoney
 				? valuedLine(a).replace('reviewed', 'read')
-				: valuedLine(a)}
+				: a.countUnit
+					? `${countLine(a.count ?? 0, a.countUnit)} · ${valuedLine(a)}`
+					: valuedLine(a)}
 		trailing={a.value === null ? '⚠' : '›'}
 	/>
 	{#if isMoney && ownBook() && !a.letGo}
@@ -300,6 +308,13 @@
 	<SectionHead label="Attributes" t="warm" />
 	<Facts items={facts} />
 	<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
+	{#if ownBook() && !a.letGo && !isMoney}
+		<Btn
+			primary={false}
+			href="/records/assets/{id}/count"
+			label={a.countUnit ? 'Change its count or rate' : 'Count it in its own unit'}
+		/>
+	{/if}
 
 	<SectionHead label="Owed against it" t="warm" count={owed.length} />
 	{#each owed as l (l.id)}

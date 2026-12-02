@@ -16,6 +16,10 @@
 	 * The Dash is its home. The Asset tab shows the same widget, smaller
 	 * and lower down, so the two can never disagree.
 	 *
+	 * Value that can never be cashed (goodwill: worth something, never
+	 * sold or spent) counts like any other, and the widget says how much
+	 * of Value it is (stakes and sight, step 4).
+	 *
 	 * The book is read when the widget first shows, so Home is not kept
 	 * waiting for it.
 	 *
@@ -48,6 +52,11 @@
 		const spheresOfAsset = (a) => a.spheres ?? [];
 		/* What is in the focus counts; related spheres are not added in. */
 		const value = totalInFocus(tops, spheresOfAsset, (a) => effectiveValue(a) ?? 0).focused;
+		const never = totalInFocus(
+			tops.filter((a) => a.liquidity === 'Never cashed'),
+			spheresOfAsset,
+			(a) => effectiveValue(a) ?? 0
+		).focused;
 		const unvalued = inFocus(tops, spheresOfAsset).filter(
 			(x) => !x.quiet && effectiveValue(x.item) === null
 		).length;
@@ -60,7 +69,14 @@
 					: (ORGS[l.borrower]?.spheres ?? []),
 			(l) => l.balance
 		).focused;
-		return { value, owed, equity: value - owed, unvalued, any: tops.length + loans.length > 0 };
+		return {
+			value,
+			owed,
+			equity: value - owed,
+			never,
+			unvalued,
+			any: tops.length + loans.length > 0
+		};
 	});
 
 	const where = $derived(shell.sphere === 'all' ? 'All spheres' : sphereOf(shell.sphere).label);
@@ -97,7 +113,9 @@
 			{#if !figures.any}
 				Nothing to add up yet. Name an asset on the Asset tab and give it a value.
 			{:else}
-				Read only: added up from your assets and loans.{figures.unvalued
+				Read only: added up from your assets and loans.{figures.never
+					? ` ${money(figures.never)} of Value can never be cashed.`
+					: ''}{figures.unvalued
 					? ` ${figures.unvalued} ${figures.unvalued === 1 ? 'asset has' : 'assets have'} no value yet and ${figures.unvalued === 1 ? 'is' : 'are'} left out.`
 					: ''}
 			{/if}

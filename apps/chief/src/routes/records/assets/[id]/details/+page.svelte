@@ -31,14 +31,16 @@
 	let quantity = $state(String(a.quantity));
 	let notes = $state(a.notes);
 	let tangible = $state(a.tangibility === 'Tangible' ? 0 : 1);
-	let liquid = $state(a.liquidity === 'Liquid' ? 0 : 1);
+	const LIQUIDITY = /** @type {const} */ (['Liquid', 'Not liquid', 'Never cashed']);
+	let liquid = $state(Math.max(0, LIQUIDITY.indexOf(a.liquidity)));
 	let inventory = $state(a.inventory === 'Inventory' ? 0 : 1);
 
 	let busy = $state(false);
 	let fault = $state('');
 
 	const count = $derived(Number(quantity));
-	const badCount = $derived(!Number.isFinite(count) || count <= 0);
+	/* A counted asset's count is changed with its value, not here. */
+	const badCount = $derived(!a.countUnit && (!Number.isFinite(count) || count <= 0));
 
 	async function save() {
 		if (!name.trim() || badCount || busy) return;
@@ -54,10 +56,10 @@
 				blurb: blurb.trim(),
 				rights,
 				period: period.trim(),
-				quantity: count,
+				...(a.countUnit ? {} : { quantity: count }),
 				notes: notes.trim(),
 				tangibility: tangible === 0 ? 'Tangible' : 'Intangible',
-				liquidity: liquid === 0 ? 'Liquid' : 'Not liquid',
+				liquidity: LIQUIDITY[liquid],
 				inventory: inventory === 0 ? 'Inventory' : 'Not inventory'
 			});
 			await reopenBook();
@@ -98,6 +100,7 @@
 		bind:tangible
 		bind:liquid
 		bind:inventory
+		counted={a.countUnit ?? ''}
 	/>
 	{#if own}
 		{#if badCount}<Alert title="Quantity has to be a number above zero" />{/if}

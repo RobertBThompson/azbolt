@@ -224,16 +224,21 @@ export const categoryName = (id) =>
  *   value: number|null, valuedDaysAgo: number|null,
  *   quantity: number, rights: string, period: string,
  *   tangibility: 'Tangible'|'Intangible',
- *   liquidity: 'Liquid'|'Not liquid',
+ *   liquidity: 'Liquid'|'Not liquid'|'Never cashed',
  *   inventory: 'Inventory'|'Not inventory',
  *   notes: string, spheres: string[], claims: Claim[],
  *   endeavors: string[], storage: string,
  *   units?: number, parent?: string|null,
  *   valuation?: 'whole'|'parts',
  *   movement?: string, letGo?: boolean,
- *   state?: string, fixed?: boolean
+ *   state?: string, fixed?: boolean,
+ *   countUnit?: string, rate?: number|null, count?: number|null
  * }} Asset  `state` is one of ASSET_STATES. `fixed` marks the one money
  *   account a book always has, which cannot be deleted or let go.
+ *   `countUnit`, `rate` and `count`: counted in its own unit, with what
+ *   one is worth in cents, and how many there are now (counts.js).
+ *   `liquidity` 'Never cashed' is worth something but never sold or
+ *   spent (goodwill).
  */
 
 /**

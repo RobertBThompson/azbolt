@@ -73,10 +73,12 @@ const EXPECTED = {
 		'state',
 		'fixed',
 		'from_plan',
+		'count_unit',
+		'rate',
 		'archived',
 		'owner'
 	],
-	valuations: ['asset', 'amount', 'currency', 'valued_on', 'note', 'owner'],
+	valuations: ['asset', 'amount', 'currency', 'valued_on', 'note', 'count', 'count_unit', 'owner'],
 	ownerships: [
 		'holder_org',
 		'holder_asset',

@@ -482,8 +482,43 @@ const task = await write('tasks', {
 });
 await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
 
+/* 1763102900: an asset counted in tokens at a rate, never cashed, and a
+   value written as a count. Deleted again, so `made` is put back to the
+   records that stay for B's reading check below. */
+{
+	const stays = { assets: made.assets, valuations: made.valuations };
+	const goodwill = await write('assets', {
+		name: 'Check goodwill',
+		category,
+		quantity: 5,
+		count_unit: 'token',
+		rate: 10000,
+		liquidity: 'Never cashed',
+		tangibility: 'Intangible'
+	});
+	await kept('assets', goodwill, { count_unit: 'token', rate: 10000, liquidity: 'Never cashed' });
+	if (goodwill) {
+		const counted = await write('valuations', {
+			asset: goodwill,
+			amount: 50000,
+			currency: 'USD',
+			valued_on: NOON,
+			note: '',
+			count: 5,
+			count_unit: 'token'
+		});
+		await kept('valuations', counted, { count: 5, count_unit: 'token' });
+		await call(`/api/collections/assets/records/${goodwill}`, {
+			method: 'DELETE',
+			token: A.token
+		});
+	}
+	Object.assign(made, stays);
+}
+
 /* 1763102800: an organization split into shares, owned and managed by others. */
 {
+	const stays = { ownerships: made.ownerships };
 	const group = await call('/api/collections/organizations/records', {
 		method: 'POST',
 		token: A.token,
@@ -520,6 +555,7 @@ await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization:
 			token: A.token
 		});
 	}
+	Object.assign(made, stays);
 }
 
 /* 1763102700: a General endeavor, and a task done by another organization. */
