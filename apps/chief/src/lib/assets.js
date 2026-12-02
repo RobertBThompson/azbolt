@@ -232,13 +232,15 @@ export const categoryName = (id) =>
  *   valuation?: 'whole'|'parts',
  *   movement?: string, letGo?: boolean,
  *   state?: string, fixed?: boolean,
- *   countUnit?: string, rate?: number|null, count?: number|null
+ *   countUnit?: string, rate?: number|null, count?: number|null,
+ *   riseWhenDone?: boolean
  * }} Asset  `state` is one of ASSET_STATES. `fixed` marks the one money
  *   account a book always has, which cannot be deleted or let go.
  *   `countUnit`, `rate` and `count`: counted in its own unit, with what
  *   one is worth in cents, and how many there are now (counts.js).
  *   `liquidity` 'Never cashed' is worth something but never sold or
- *   spent (goodwill).
+ *   spent (goodwill). `riseWhenDone`: a task's rise is added as soon as
+ *   the task is done, without waiting for the Chief's OK (rises.js).
  */
 
 /**
@@ -2085,7 +2087,8 @@ const EVENTS = [
 ];
 
 /**
- * @typedef {{ asset: string, name: string, type: string, detail: string, date: Date, when: string , ref?: { collection: string, id: string } }} AssetEvent
+ * @typedef {{ asset: string, name: string, type: string, detail: string, date: Date, when: string , ref?: { collection: string, id: string, task?: string } }} AssetEvent
+ *   `ref.task`: the value is a task's rise (stakes and sight, step 5).
  */
 
 /**
@@ -2107,7 +2110,7 @@ export function events(assetId = null, now = new Date()) {
 				date,
 				when: dayLabel(date, now),
 				/* The record behind the line, when it is the account's own. */
-				ref: /** @type {{ collection: string, id: string }|undefined} */ (
+				ref: /** @type {{ collection: string, id: string, task?: string }|undefined} */ (
 					/** @type {any} */ (e).ref
 				)
 			};

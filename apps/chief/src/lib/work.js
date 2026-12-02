@@ -26,7 +26,8 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  * @typedef {{
  *   id: string, name: string, state: string, waiting: string,
  *   due: string, doneOn: string, endeavor: string, notes: string,
- *   asset: string, effort: string, gain: number, doneBy?: string
+ *   asset: string, effort: string, gain: number, doneBy?: string,
+ *   gainCount?: number, rise?: ''|'Waiting'|'Added'|'Declined'
  * }} Task  `due` and `doneOn` are YYYY-MM-DD, or '' for none. `asset`
  *   is what the task works on, or ''. `effort` is one of EFFORTS, or ''.
  *   `gain` is what it should add, in cents; 0 is none given.
@@ -34,6 +35,9 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  *   is the organization carrying it out, or '' for you (stakes and
  *   sight, step 2: "Credit goes to the owner, and the work shows up in
  *   the doer's sphere").
+ *   `gainCount` is what it adds to a counted asset, in its unit, and
+ *   `rise` where that stands once it is done: waiting for the Chief's
+ *   OK, added, or declined (stakes and sight, step 5, rises.js).
  * @typedef {{
  *   id: string, name: string, outcome: string, organization: string, stage: string,
  *   sphere: string, fromPlan?: string, general?: boolean

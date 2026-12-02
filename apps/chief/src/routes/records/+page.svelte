@@ -131,6 +131,9 @@
 
 	/** @param {string} id */
 	const openOn = (id) => work.tasks.filter((t) => t.asset === id && t.state !== 'Done').length;
+	/** Rises waiting for the OK on it (step 5). @param {string} id */
+	const risesOn = (id) =>
+		work.tasks.filter((t) => t.asset === id && t.state === 'Done' && t.rise === 'Waiting').length;
 
 	/** Who it belongs to, its count if it is counted, and the work waiting on it. @param {AssetRow} a */
 	const assetLine = (a) => {
@@ -141,7 +144,8 @@
 		return [
 			owners.length ? owners.join(', ') : 'No owner yet',
 			a.countUnit ? countLine(a.count ?? 0, a.countUnit) : '',
-			open ? count(open, 'open task') : ''
+			open ? count(open, 'open task') : '',
+			risesOn(a.id) ? count(risesOn(a.id), 'rise waiting', 'rises waiting') : ''
 		]
 			.filter(Boolean)
 			.join(' · ');

@@ -696,8 +696,10 @@ const STARTING_CATEGORIES = [
  * @typedef {{ id: string, name: string, kind?: string }} CategoryRow
  * @typedef {{ id: string, asset: string, amount: number, currency: string,
  *             valued_on: string, note: string, count: number|null,
- *             count_unit: string }} ValuationRow  `count` is null unless the
- *   value was written as a count, in `count_unit`.
+ *             count_unit: string, task: string, done_by: string,
+ *             added: number }} ValuationRow  `count` is null unless the
+ *   value was written as a count, in `count_unit`. `task`, `done_by` and
+ *   `added`: a rise from a task, who did it, and what it added (step 5).
  * @typedef {{ id: string, holder: { cls: 'organization'|'asset', id: string },
  *             held: { cls: 'organization'|'asset', id: string },
  *             role: 'Owner'|'Manager'|'Guarantor', units: number|null,
@@ -748,7 +750,10 @@ export function readBook() {
 					valued_on: v.valued_on,
 					note: v.note ?? '',
 					count: v.count_unit ? (v.count ?? 0) : null,
-					count_unit: v.count_unit ?? ''
+					count_unit: v.count_unit ?? '',
+					task: v.task ?? '',
+					done_by: v.done_by ?? '',
+					added: v.added ?? 0
 				})),
 				ownerships: ownerships.map(ownership),
 				liabilities,
@@ -900,10 +905,12 @@ export function updateAsset(id, fields) {
  * @param {number} cents
  * @param {string} day  YYYY-MM-DD
  * @param {string} [note]
- * @param {{ count: number, unit: string }|null} [counted]  when the value
- *   was written as a count: how many, and of what
+ * @param {{ count?: number, unit?: string, task?: string, doneBy?: string, added?: number }|null} [more]
+ *   when the value was written as a count: how many, and of what; when
+ *   it is a task's rise: the task, the organization that did it, and
+ *   what it added in cents
  */
-export function addValuation(asset, cents, day, note = '', counted = null) {
+export function addValuation(asset, cents, day, note = '', more = null) {
 	return pb.collection('valuations').create({
 		asset,
 		amount: cents,
@@ -912,7 +919,10 @@ export function addValuation(asset, cents, day, note = '', counted = null) {
 		// Chief is likely to read it from.
 		valued_on: `${day} 12:00:00.000Z`,
 		note: note.trim(),
-		...(counted ? { count: counted.count, count_unit: counted.unit } : {}),
+		...(more?.unit ? { count: more.count ?? 0, count_unit: more.unit } : {}),
+		...(more?.task
+			? { task: more.task, done_by: more.doneBy || null, added: more.added ?? 0 }
+			: {}),
 		owner: ownerId()
 	});
 }
@@ -1129,7 +1139,9 @@ function task(r) {
 		asset: r.asset ?? '',
 		effort: r.effort ?? '',
 		gain: r.gain ?? 0,
-		doneBy: r.done_by ?? ''
+		doneBy: r.done_by ?? '',
+		gainCount: r.gain_count ?? 0,
+		rise: r.rise ?? ''
 	};
 }
 
@@ -1403,6 +1415,8 @@ function taskBody(f) {
 		body.currency = 'USD';
 	}
 	if (f.doneBy !== undefined) body.done_by = f.doneBy || null;
+	if (f.gainCount !== undefined) body.gain_count = Math.max(0, f.gainCount || 0);
+	if (f.rise !== undefined) body.rise = f.rise || null;
 	return body;
 }
 
@@ -1424,6 +1438,27 @@ export async function createTask(fields, fromJot = '') {
 /** @param {string} id @param {Partial<import('./work.js').Task>} fields */
 export async function updateTask(id, fields) {
 	return task(await pb.collection('tasks').update(id, taskBody(fields)));
+}
+
+/**
+ * Add a task's rise to its asset (stakes and sight, step 5): the new
+ * value, logged with the task, who did it and what it added; the new
+ * count when the asset is counted; and the task marked Added.
+ * @param {{ id: string, name: string }} t
+ * @param {string} asset
+ * @param {import('./rises.js').Rise} rise
+ * @param {string} doneBy  the organization that did it
+ * @param {string} day  YYYY-MM-DD
+ */
+export async function addRise(t, asset, rise, doneBy, day) {
+	await addValuation(asset, rise.amount, day, t.name, {
+		...(rise.unit ? { count: rise.count ?? 0, unit: rise.unit } : {}),
+		task: t.id,
+		doneBy,
+		added: rise.added
+	});
+	if (rise.unit) await updateAsset(asset, { quantity: rise.count });
+	await pb.collection('tasks').update(t.id, { rise: 'Added' });
 }
 
 /** @param {{ name: string, outcome: string, organization: string, stage: string }} f */

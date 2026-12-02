@@ -75,10 +75,23 @@ const EXPECTED = {
 		'from_plan',
 		'count_unit',
 		'rate',
+		'rise_when_done',
 		'archived',
 		'owner'
 	],
-	valuations: ['asset', 'amount', 'currency', 'valued_on', 'note', 'count', 'count_unit', 'owner'],
+	valuations: [
+		'asset',
+		'amount',
+		'currency',
+		'valued_on',
+		'note',
+		'count',
+		'count_unit',
+		'task',
+		'done_by',
+		'added',
+		'owner'
+	],
 	ownerships: [
 		'holder_org',
 		'holder_asset',
@@ -170,6 +183,8 @@ const EXPECTED = {
 		'asset',
 		'effort',
 		'gain',
+		'gain_count',
+		'rise',
 		'currency',
 		'archived',
 		'owner'

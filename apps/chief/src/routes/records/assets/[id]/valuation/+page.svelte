@@ -27,7 +27,8 @@
 	} from '$lib/assets.js';
 	import { readAmount } from '$lib/amount.js';
 	import { reopenBook } from '$lib/book.svelte.js';
-	import { addValuation, destroy, updateAsset } from '$lib/pb.js';
+	import { addValuation, destroy, updateAsset, updateTask } from '$lib/pb.js';
+	import { load as loadWork } from '$lib/work.svelte.js';
 	import { countLine, isRated, plural, rateLine, readCount, worthOf } from '$lib/counts.js';
 	import { today } from '$lib/today.js';
 
@@ -46,9 +47,15 @@
 		return events(id).filter((e) => e.type === 'Re-valued');
 	});
 
-	/** @param {{ collection: string, id: string }} ref */
+	/* A task's rise taken off again: the task stays done, and its rise
+	   reads "not added" (step 5). */
+	/** @param {{ collection: string, id: string, task?: string }} ref */
 	async function removeValue(ref) {
 		await destroy(ref.collection, ref.id);
+		if (ref.task) {
+			await updateTask(ref.task, { rise: 'Declined' });
+			await loadWork();
+		}
 		await reopenBook();
 		reads += 1;
 	}
@@ -184,11 +191,14 @@
 			{#if fixing && r.ref}
 				<Delete
 					what="this value"
-					warn={i === 0 && reviews.length > 1
-						? 'The value before it becomes the current one.'
-						: i === 0
-							? 'The asset is left with no value, and out of the totals until it has one.'
-							: 'It is an earlier value; the current one does not change.'}
+					warn={(r.ref?.task
+						? 'It came from a task; the task stays done and its rise reads not added. '
+						: '') +
+						(i === 0 && reviews.length > 1
+							? 'The value before it becomes the current one.'
+							: i === 0
+								? 'The asset is left with no value, and out of the totals until it has one.'
+								: 'It is an earlier value; the current one does not change.')}
 					label="Delete the value above"
 					ondelete={() => removeValue(/** @type {NonNullable<typeof r.ref>} */ (r.ref))}
 				/>

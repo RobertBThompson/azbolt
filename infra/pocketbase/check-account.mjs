@@ -486,7 +486,7 @@ await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization:
    value written as a count. Deleted again, so `made` is put back to the
    records that stay for B's reading check below. */
 {
-	const stays = { assets: made.assets, valuations: made.valuations };
+	const stays = { assets: made.assets, valuations: made.valuations, tasks: made.tasks };
 	const goodwill = await write('assets', {
 		name: 'Check goodwill',
 		category,
@@ -498,6 +498,39 @@ await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization:
 	});
 	await kept('assets', goodwill, { count_unit: 'token', rate: 10000, liquidity: 'Never cashed' });
 	if (goodwill) {
+		/* 1763103000: a task that adds a token, waiting for the OK, and the
+		   value it added once it was, with the task and who did it. */
+		await call(`/api/collections/assets/records/${goodwill}`, {
+			method: 'PATCH',
+			token: A.token,
+			body: JSON.stringify({ rise_when_done: true })
+		});
+		await kept('assets', goodwill, { rise_when_done: true });
+		const chore = await write('tasks', {
+			name: 'Check sweep the kitchen',
+			state: 'Done',
+			asset: goodwill,
+			gain: 10000,
+			gain_count: 1,
+			rise: 'Waiting',
+			done_by: org
+		});
+		await kept('tasks', chore, { gain_count: 1, rise: 'Waiting' });
+		const rose = await write('valuations', {
+			asset: goodwill,
+			amount: 60000,
+			currency: 'USD',
+			valued_on: NOON,
+			note: 'Check sweep the kitchen',
+			count: 6,
+			count_unit: 'token',
+			task: chore,
+			done_by: org,
+			added: 10000
+		});
+		await kept('valuations', rose, { task: chore, done_by: org, added: 10000 });
+		if (chore)
+			await call(`/api/collections/tasks/records/${chore}`, { method: 'DELETE', token: A.token });
 		const counted = await write('valuations', {
 			asset: goodwill,
 			amount: 50000,

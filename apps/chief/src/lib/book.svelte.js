@@ -13,8 +13,13 @@ import { countLine } from './counts.js';
 
 const DAY = 86_400_000;
 
-/** @type {{ source: import('./pb.js').Source, error: string }} */
-export const book = $state({ source: 'fixture', error: '' });
+/**
+ * `reads` counts the times the book was read, so a screen that stays
+ * open while something in it changes can follow: the records are
+ * replaced in place, which nothing watching them would notice.
+ * @type {{ source: import('./pb.js').Source, error: string, reads: number }}
+ */
+export const book = $state({ source: 'fixture', error: '', reads: 0 });
 
 /** Which account the open book belongs to, so a sign-in reopens it. */
 let openFor = '';
@@ -36,6 +41,7 @@ export async function reopenBook() {
 	else openSampleBook();
 	book.source = source;
 	book.error = error ?? '';
+	book.reads += 1;
 	openFor = who;
 	opened = true;
 }
@@ -68,7 +74,7 @@ function shape(rows) {
 
 	/** @type {Record<string, import('./assets.js').Asset>} */
 	const assets = {};
-	/** @type {{ asset: string, type: string, detail: string, age: number, ref?: { collection: string, id: string } }[]} */
+	/** @type {{ asset: string, type: string, detail: string, age: number, ref?: { collection: string, id: string, task?: string } }[]} */
 	const events = [];
 	for (const r of rows.assets) {
 		const history = byAsset[r.id] ?? [];
@@ -99,19 +105,23 @@ function shape(rows) {
 			fixed: !!r.fixed,
 			/* Counted in its own unit: the count is the last value written
 			   as one, or else its quantity (step 4). */
+			riseWhenDone: !!r.rise_when_done,
 			countUnit: r.count_unit ?? '',
 			rate: r.rate || null,
 			count: r.count_unit ? (latest?.count_unit ? latest.count : (r.quantity ?? 0)) : null
 		};
 		for (const v of [...history].reverse()) {
+			/* A task's rise says the task and who did it (step 5). */
+			const by = v.task ? rows.organizations.find((o) => o.id === v.done_by) : null;
 			const said = [
 				v.count_unit && v.count !== null ? countLine(v.count, v.count_unit) : '',
 				dollarsOf(v.amount),
-				v.note
+				v.note,
+				v.task ? (by ? (by.self ? 'done by you' : `done by ${by.name}`) : '') : ''
 			].filter(Boolean);
 			events.push({
 				asset: r.id,
-				ref: { collection: 'valuations', id: v.id },
+				ref: { collection: 'valuations', id: v.id, ...(v.task ? { task: v.task } : {}) },
 				type: 'Re-valued',
 				detail: said.join(' · '),
 				age: daysSince(v.valued_on)

@@ -21,6 +21,10 @@
 	 *
 	 * An asset counted in its own unit (step 4) says its count beside its
 	 * value: "6 tokens · $600".
+	 *
+	 * Rises (step 5): a task done that adds to it waits here for the
+	 * Chief's OK — "Add it" or "Not this time" — unless the asset is set to
+	 * rise when done. The switch shows once a task says it adds to it.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import {
@@ -43,9 +47,12 @@
 	import { ORGS } from '$lib/assets.js';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
-	import { reopenBook } from '$lib/book.svelte.js';
+	import { book, reopenBook } from '$lib/book.svelte.js';
 	import { destroy, updateAsset } from '$lib/pb.js';
 	import { countLine, countedLine } from '$lib/counts.js';
+	import { adds, addsLine, riseOf } from '$lib/rises.js';
+	import { confirmRise, declineRise, doerIdOf } from '$lib/rising.js';
+	import { load as loadWork, orgOf } from '$lib/work.svelte.js';
 	import {
 		ASSETS,
 		LIABILITIES,
@@ -70,18 +77,20 @@
 	} from '$lib/assets.js';
 
 	const id = $derived($page.params.id ?? '');
-	const a = $derived(ASSETS[id]);
-	const why = $derived(attention(id));
+	/* Read again when the book is: a rise added here changes it without
+	   leaving the page. */
+	const a = $derived.by(() => (void book.reads, ASSETS[id]));
+	const why = $derived.by(() => (void book.reads, attention(id)));
 	const marks = $derived(statuses(a));
-	const owners = $derived(ownersOf({ cls: 'asset', id }));
-	const owed = $derived(owedAgainst(id));
-	const history = $derived(events(id));
+	const owners = $derived.by(() => (void book.reads, ownersOf({ cls: 'asset', id })));
+	const owed = $derived.by(() => (void book.reads, owedAgainst(id)));
+	const history = $derived.by(() => (void book.reads, events(id)));
 
 	/* A money account's value is its balance. Under it: the lines that
 	   go through it. Any other asset shows the lines that are for it —
 	   its own and those on what is owed against it. */
 	const isMoney = $derived(isMoneyCategory(a.category));
-	const readings = $derived(valuesOf(id));
+	const readings = $derived.by(() => (void book.reads, valuesOf(id)));
 	const moved = $derived(
 		readings.length > 1
 			? readings[readings.length - 1].amount - readings[readings.length - 2].amount
@@ -149,6 +158,49 @@
 			(x, y) => Number(x.state === 'Done') - Number(y.state === 'Done')
 		)
 	);
+
+	/* Rises waiting for the OK, and the switch to add them when done. */
+	const waiting = $derived(
+		work.tasks.filter((t) => t.asset === id && t.state === 'Done' && t.rise === 'Waiting')
+	);
+	const rises = $derived(tasks.some((t) => adds(t, a)) || !!a.riseWhenDone);
+	const RISING = ['Wait for my OK', 'Rise when done'];
+	// svelte-ignore state_referenced_locally
+	let rising = $state(a.riseWhenDone ? 1 : 0);
+	/** @param {number} i */
+	async function riseWhen(i) {
+		fault = '';
+		try {
+			await updateAsset(id, { rise_when_done: i === 1 });
+			await reopenBook();
+		} catch (/** @type {any} */ err) {
+			rising = a.riseWhenDone ? 1 : 0;
+			fault = err?.message || 'The server did not answer.';
+		}
+	}
+	/** @param {import('$lib/work.js').Task} t */
+	const byWhom = (t) => {
+		const o = orgOf(doerIdOf(t));
+		return !o || o.self ? 'done by you' : `done by ${o.name}`;
+	};
+	/** @param {import('$lib/work.js').Task} t */
+	const cannot = (t) => {
+		const r = riseOf(t, a);
+		return 'problem' in r ? r.problem : '';
+	};
+	let deciding = $state('');
+	/** @param {import('$lib/work.js').Task} t @param {boolean} yes */
+	async function decide(t, yes) {
+		deciding = t.id;
+		fault = '';
+		try {
+			await (yes ? confirmRise(t) : declineRise(t));
+			await loadWork();
+		} catch (/** @type {any} */ err) {
+			fault = err?.message || 'The server did not answer.';
+		}
+		deciding = '';
+	}
 
 	/* Letting go is a date on the record, so undoing a mistaken one is
 	   clearing it. The line in the timeline stays: it did get recorded. */
@@ -237,6 +289,38 @@
 		<Btn t="warm" href="/records/assets/{id}/valuation?update" label="Update balance" />
 	{/if}
 
+	{#if waiting.length}
+		<SectionHead label="Rises waiting for your OK" t="warm" count={waiting.length} />
+		{#if fault}<Alert title="Not saved" meta={fault} />{/if}
+		{#each waiting as t (t.id)}
+			<Row
+				t="warm"
+				href="/work/tasks/{t.id}"
+				title={t.name}
+				meta="{addsLine(t, a)} · {byWhom(t)}"
+				trailing="›"
+			/>
+			{#if cannot(t)}
+				<Note>{cannot(t)}</Note>
+			{:else if ownBook()}
+				<div class="pair">
+					<Btn
+						t="warm"
+						label={deciding === t.id ? 'Saving…' : 'Add it'}
+						onclick={() => decide(t, true)}
+						disabled={!!deciding}
+					/>
+					<Btn
+						primary={false}
+						label="Not this time"
+						onclick={() => decide(t, false)}
+						disabled={!!deciding}
+					/>
+				</div>
+			{/if}
+		{/each}
+	{/if}
+
 	<SectionHead label="Work on it" t="cool" count={tasks.filter((t) => t.state !== 'Done').length} />
 	{#each tasks as t (t.id)}
 		<Row
@@ -246,7 +330,13 @@
 			meta={[
 				t.state,
 				t.effort ? `${t.effort.toLowerCase()} effort` : '',
-				t.gain ? `should add ${money(t.gain)}` : ''
+				adds(t, a)
+					? `adds ${addsLine(t, a).slice(1)}`
+					: t.gain
+						? `should add ${money(t.gain)}`
+						: '',
+				t.state === 'Done' && t.rise === 'Added' ? 'added' : '',
+				t.state === 'Done' && t.rise === 'Declined' ? 'not added' : ''
 			]
 				.filter(Boolean)
 				.join(' · ')}
@@ -258,6 +348,16 @@
 	{/each}
 	{#if ownBook() && !a.letGo}
 		<Btn t="cool" primary={false} href="/work/tasks/new?asset={id}" label="Add a task for it" />
+	{/if}
+	{#if rises && !a.letGo}
+		<Seg
+			t="warm"
+			label="When a task that adds to it is done"
+			items={RISING}
+			bind:active={rising}
+			onpick={riseWhen}
+			disabled={!ownBook()}
+		/>
 	{/if}
 
 	<SectionHead
@@ -361,3 +461,11 @@
 		/>
 	{/if}
 </Screen>
+
+<style>
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+</style>

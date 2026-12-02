@@ -4,6 +4,10 @@
 	 *
 	 * Read first, with the one thing most often done to a task — marking
 	 * it done — a single tap away. Everything else is behind Edit.
+	 *
+	 * A task that adds to its asset (step 5) says what it adds; once it is
+	 * done, where its rise stands: waiting for your OK on the asset, added,
+	 * or not added.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Btn, Chips, PageHead, Row, Seg, SphereTags, Delete } from '$lib/kit';
@@ -14,6 +18,8 @@
 	import TaskFields from '$lib/work/TaskFields.svelte';
 	import { today } from '$lib/today.js';
 	import { ASSETS, FOCUS_QUESTION, money } from '$lib/assets.js';
+	import { adds, addsLine, riseState } from '$lib/rises.js';
+	import { reopenFields, settleRise } from '$lib/rising.js';
 
 	/** @type {{ id: string }} */
 	let { id } = $props();
@@ -39,7 +45,8 @@
 		asset: '',
 		effort: '',
 		gain: 0,
-		doneBy: ''
+		doneBy: '',
+		gainCount: 0
 	});
 	let busy = $state(false);
 	let fault = $state('');
@@ -56,7 +63,7 @@
 
 	function edit() {
 		const { id: _id, doneOn: _done, ...rest } = task;
-		fields = { ...rest, doneBy: rest.doneBy ?? '' };
+		fields = { ...rest, doneBy: rest.doneBy ?? '', gainCount: rest.gainCount ?? 0 };
 		fault = '';
 		editing = true;
 	}
@@ -77,18 +84,31 @@
 		busy = false;
 	}
 
-	/* Left with no endeavor, it goes under its owner's General one. */
+	/* Left with no endeavor, it goes under its owner's General one.
+	   Marked done here as well as with the button, its rise follows. */
 	const save = () =>
-		run(async () =>
-			updateTask(id, {
+		run(async () => {
+			const finished = fields.state === 'Done' && task.state !== 'Done';
+			const reopened = fields.state !== 'Done' && task.state === 'Done';
+			const saved = await updateTask(id, {
 				...fields,
+				...(reopened ? reopenFields(task) : {}),
 				endeavor: fields.endeavor || (await generalEndeavorFor(org?.id ?? '')).id,
 				// Done is dated the day it was marked, and undated if reopened.
 				doneOn: fields.state === 'Done' ? task.doneOn || today() : ''
-			})
-		);
-	const done = () => run(() => updateTask(id, { state: 'Done', doneOn: today() }));
-	const reopen = () => run(() => updateTask(id, { state: 'Now', doneOn: '' }));
+			});
+			if (finished) await settleRise(saved);
+		});
+	const done = () =>
+		run(async () => settleRise(await updateTask(id, { state: 'Done', doneOn: today() })));
+	const reopen = () =>
+		run(() => updateTask(id, { state: 'Now', doneOn: '', ...reopenFields(task) }));
+
+	/* What it adds to its asset, and where that stands once it is done. */
+	const asset = $derived(task.asset ? ASSETS[task.asset] : null);
+	const rising = $derived(
+		asset && task.state === 'Done' ? riseState(task.rise ?? '', asset.name) : ''
+	);
 
 	const STANDING = ['Now', 'Soon', 'Later'];
 	let standing = $state(0);
@@ -163,9 +183,22 @@
 				meta={[
 					ASSETS[task.asset].name,
 					task.effort ? `${task.effort.toLowerCase()} effort` : 'effort not given',
-					task.gain ? `should add ${money(task.gain)}` : 'gain not given'
+					adds(task, ASSETS[task.asset])
+						? `adds ${addsLine(task, ASSETS[task.asset]).slice(1)}`
+						: task.gain
+							? `should add ${money(task.gain)}`
+							: 'gain not given'
 				].join(' · ')}
 				trailing="›"
+			/>
+		{/if}
+		{#if rising}
+			<Row
+				t="warm"
+				href="/records/assets/{task.asset}"
+				title="Its rise"
+				meta={rising}
+				trailing={task.rise === 'Waiting' ? '⚠' : '›'}
 			/>
 		{/if}
 		{#if task.notes}<p class="notes">{task.notes}</p>{/if}
