@@ -29,6 +29,18 @@
 	import { assetsHeldBy } from '$lib/assets.js';
 	import { openBook } from '$lib/book.svelte.js';
 	import { openTasksOf, progressOf, taskLine } from '$lib/work.js';
+	import { LINKS, ORGS } from '$lib/assets.js';
+	import { book } from '$lib/book.svelte.js';
+	import {
+		USUAL_SHARES,
+		holdingsOf,
+		managersOfOrg,
+		ownersOfOrg,
+		shareLine,
+		sharesOf,
+		whoDecides
+	} from '$lib/partners.js';
+	import { page } from '$app/state';
 	import { needsAction, ruleLine } from '$lib/rules.js';
 	import { jotsFor } from '$lib/pb.js';
 	import { sphereOf } from '$lib/spheres.svelte.js';
@@ -56,8 +68,36 @@
 	);
 	const open = $derived(openTasksOf(org.id, work.tasks, work.endeavors));
 	/* What it holds, once the asset book is open. */
+	let bookOpen = $state(false);
 	// svelte-ignore state_referenced_locally
-	const held = openBook().then(() => assetsHeldBy(org.id).length);
+	const held = openBook().then(() => {
+		bookOpen = true;
+		return assetsHeldBy(org.id).length;
+	});
+
+	/* Owners and managers (stakes and sight, step 3), once the book is open. */
+	const links = $derived(bookOpen ? (void book.source, [...LINKS]) : []);
+	const owners = $derived(ownersOfOrg(org.id, links));
+	const managers = $derived(managersOfOrg(org.id, links));
+	const holdings = $derived(holdingsOf(org.id, links));
+	const people = $derived(new Set(work.orgs.filter((o) => o.person || o.self).map((o) => o.id)));
+	const decides = $derived(whoDecides(org.id, links, people));
+	const units = $derived(org.units || USUAL_SHARES);
+	const shareHeld = $derived(owners.reduce((n, l) => n + (l.units ?? 0), 0));
+	/** The link just added, ringed. */
+	const added = $derived(page.url.searchParams.get('added') ?? '');
+	/** @param {string} id */
+	const nameOf = (id) => {
+		const o = work.orgs.find((x) => x.id === id);
+		return o ? (o.self ? `${o.name} (you)` : o.name) : 'An organization';
+	};
+	/** @param {string} id */
+	const endeavorName = (id) => work.endeavors.find((e) => e.id === id)?.name ?? 'one endeavor';
+	/** Where a link's other end is read: a person's page, or the organization's. @param {string} id */
+	const hrefOf = (id) => {
+		const o = work.orgs.find((x) => x.id === id);
+		return o?.person ? `/people/${o.person}` : `/organizations/${id}`;
+	};
 	/* A person's own organization is spoken of as them, not "it". */
 	const it = $derived(org.self ? 'you' : org.person ? 'them' : 'it');
 	/** The two layers of a person's card, when this is a person's own. */
@@ -169,6 +209,77 @@
 			count={org.spheres.length}
 		/>
 		<SpherePick picked={org.spheres} onchange={place} />
+
+		<!-- Who decides, and who owns it (stakes and sight, step 3). A person,
+		     and you, decide for themselves and are owned by nobody. -->
+		{#if bookOpen && !org.person && !org.self}
+			{#if !decides.living}
+				<Alert
+					title="Nobody decides for this"
+					meta={decides.none
+						? 'No manager is recorded. Add who decides for it: control ends in a person.'
+						: 'Its managers do not lead to a living person. Add a person who decides.'}
+				/>
+			{/if}
+			<SectionHead label="Who decides" count={managers.length} />
+			{#each managers as l (l.id)}
+				<Row
+					title={nameOf(l.owner.id)}
+					meta={l.endeavor
+						? `Manages ${endeavorName(l.endeavor)} only`
+						: 'Manages the whole organization'}
+					href="/records/ownership/{l.id}"
+					trailing="›"
+					marked={l.id === added}
+				/>
+			{/each}
+			<Btn
+				t="cool"
+				primary={!managers.length}
+				label="Add a manager"
+				href="/organizations/{org.id}/partners/add?role=Manager"
+			/>
+
+			<SectionHead label="Who owns it" count={owners.length} />
+			{#each owners as l (l.id)}
+				<Row
+					title={nameOf(l.owner.id)}
+					meta={shareLine(l.units, units)}
+					href="/records/ownership/{l.id}"
+					trailing="›"
+					marked={l.id === added}
+				/>
+			{/each}
+			{#if owners.length}
+				<p class="why">
+					Split into {units === USUAL_SHARES ? 'the usual 10,000 shares' : `${units} shares`}; {shareHeld ===
+					units
+						? 'all of them held'
+						: `${shareHeld} held, ${units - shareHeld} not`}.
+				</p>
+			{/if}
+			<Btn
+				t="cool"
+				primary={false}
+				label="Add an owner"
+				href="/organizations/{org.id}/partners/add?role=Owner"
+			/>
+		{/if}
+		{#if bookOpen && holdings.length}
+			<SectionHead label="Owns part of, or manages" count={holdings.length} />
+			{#each holdings as l (l.id)}
+				<Row
+					title={nameOf(l.owned.id)}
+					meta={l.role === 'Owner'
+						? `Owns ${shareLine(l.units, sharesOf(l.owned.id, ORGS))}`
+						: l.endeavor
+							? `Manages ${endeavorName(l.endeavor)} only`
+							: 'Manages it'}
+					href={hrefOf(l.owned.id)}
+					trailing="›"
+				/>
+			{/each}
+		{/if}
 
 		<div id="work"></div>
 		<SectionHead label="Open tasks" count={open.length} />
@@ -288,6 +399,12 @@
 </Screen>
 
 <style>
+	.why {
+		margin: -4px 4px 0;
+		font-size: 14px;
+		line-height: 1.4;
+		color: var(--label-ink, rgba(255, 255, 255, 0.86));
+	}
 	.form {
 		display: contents;
 	}

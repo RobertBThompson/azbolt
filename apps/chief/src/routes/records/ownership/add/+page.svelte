@@ -73,7 +73,9 @@
 
 	/** How many units the owned thing is divided into, and how many are spoken for. */
 	const total = $derived(
-		owned.startsWith('asset:') ? (ASSETS[node(owned).id]?.units ?? SHARE_UNITS) : SHARE_UNITS
+		owned.startsWith('asset:')
+			? (ASSETS[node(owned).id]?.units ?? SHARE_UNITS)
+			: ORGS[node(owned).id]?.units || SHARE_UNITS
 	);
 	const taken = $derived(
 		owned === ''

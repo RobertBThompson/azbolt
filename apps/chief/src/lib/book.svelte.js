@@ -173,7 +173,8 @@ function shape(rows) {
 			disposable: a?.liquidity === 'Liquid' && o.role === 'Owner' ? worth : null,
 			since: monthOf(o.since),
 			day: o.since.slice(0, 10),
-			claims: 0
+			claims: 0,
+			endeavor: o.endeavor ?? ''
 		});
 	}
 

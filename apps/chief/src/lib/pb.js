@@ -291,7 +291,9 @@ async function freeOrgName(name, except = '') {
 /**
  * `person` is set on a person's own organization: the person it is.
  * @typedef {{ id: string, name: string, code: string, charter: string,
- *             blurb: string, spheres: string[], self: boolean, person: string }} OrgRow
+ *             blurb: string, spheres: string[], self: boolean, person: string,
+ *             units: number }} OrgRow  `units` is how many shares it is split
+ *   into, or 0 for the usual 10,000.
  */
 
 /** @param {Record<string, any>} r @returns {OrgRow} */
@@ -304,7 +306,8 @@ function organization(r) {
 		blurb: r.blurb ?? '',
 		spheres: Array.isArray(r.spheres) ? r.spheres : [],
 		self: r.is_self === true,
-		person: ''
+		person: '',
+		units: r.units ?? 0
 	};
 }
 
@@ -349,7 +352,8 @@ export function listOrganizations() {
 				blurb: o.blurb,
 				spheres: o.spheres,
 				self: false,
-				person: ''
+				person: '',
+				units: 0
 			})),
 		[]
 	);
@@ -379,7 +383,7 @@ export async function createOrganization(fields) {
 
 /**
  * @param {string} id
- * @param {{ name?: string, code?: string, blurb?: string, charter?: string, spheres?: string[] }} fields
+ * @param {{ name?: string, code?: string, blurb?: string, charter?: string, spheres?: string[], units?: number }} fields
  * @returns {Promise<OrgRow>}
  */
 export async function updateOrganization(id, fields) {
@@ -695,7 +699,7 @@ const STARTING_CATEGORIES = [
  * @typedef {{ id: string, holder: { cls: 'organization'|'asset', id: string },
  *             held: { cls: 'organization'|'asset', id: string },
  *             role: 'Owner'|'Manager'|'Guarantor', units: number|null,
- *             since: string }} OwnershipRow
+ *             since: string, endeavor: string }} OwnershipRow
  * @typedef {{
  *   categories: CategoryRow[],
  *   assets: Record<string, any>[],
@@ -918,7 +922,8 @@ function ownership(r) {
 		// Only an owner holds a share. Zero units on anyone else is the
 		// number field's way of saying none.
 		units: r.role === 'Owner' ? (r.units ?? 0) : null,
-		since: r.since || r.created || ''
+		since: r.since || r.created || '',
+		endeavor: r.endeavor ?? ''
 	};
 }
 
@@ -928,9 +933,10 @@ function ownership(r) {
  * @param {'Owner'|'Manager'|'Guarantor'} role
  * @param {number|null} units  the share, for an owner
  * @param {string} day  YYYY-MM-DD it began
+ * @param {string} [endeavor]  for a manager of one endeavor only
  * @returns {Promise<string>} the new link's id
  */
-export async function createOwnership(holder, held, role, units, day) {
+export async function createOwnership(holder, held, role, units, day, endeavor = '') {
 	const row = await pb.collection('ownerships').create({
 		holder_org: holder.cls === 'organization' ? holder.id : null,
 		holder_asset: holder.cls === 'asset' ? holder.id : null,
@@ -939,6 +945,7 @@ export async function createOwnership(holder, held, role, units, day) {
 		role,
 		units: role === 'Owner' ? (units ?? 0) : 0,
 		since: `${day} 12:00:00.000Z`,
+		...(role === 'Manager' && endeavor ? { endeavor } : {}),
 		owner: ownerId()
 	});
 	return row.id;

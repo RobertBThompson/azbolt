@@ -13,6 +13,7 @@
 	import {
 		ASSETS,
 		LINKS,
+		ORGS,
 		OWNER_TYPES,
 		SHARE_UNITS,
 		linkOf,
@@ -37,7 +38,11 @@
 	let busy = $state(false);
 	let fault = $state('');
 
-	const total = l.owned.cls === 'asset' ? (ASSETS[l.owned.id]?.units ?? SHARE_UNITS) : SHARE_UNITS;
+	/* Out of the asset's own units, or the organization's own shares. */
+	const total =
+		l.owned.cls === 'asset'
+			? (ASSETS[l.owned.id]?.units ?? SHARE_UNITS)
+			: ORGS[l.owned.id]?.units || SHARE_UNITS;
 	/* What everyone else holds of it. */
 	const others = LINKS.filter(
 		(o) =>

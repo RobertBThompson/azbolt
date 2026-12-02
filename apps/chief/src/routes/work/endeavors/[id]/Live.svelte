@@ -35,6 +35,15 @@
 		taskLine
 	} from '$lib/work.js';
 	import { work, load, endeavorOf, orgOf } from '$lib/work.svelte.js';
+	import { LINKS } from '$lib/assets.js';
+	import { book, openBook } from '$lib/book.svelte.js';
+
+	/* Who leads this one endeavor, where a manager is narrowed to it
+	   (stakes and sight, step 3). Read once the book is open. */
+	let bookOpen = $state(false);
+	openBook()
+		.catch(() => {})
+		.finally(() => (bookOpen = true));
 
 	/** @type {{ id: string }} */
 	let { id } = $props();
@@ -43,6 +52,14 @@
 	const first = /** @type {import('$lib/work.js').Endeavor} */ (endeavorOf(id));
 	const e = $derived(endeavorOf(id) ?? first);
 	const org = $derived(orgOf(e.organization));
+	const leads = $derived(
+		bookOpen
+			? (void book.source,
+				LINKS.filter(
+					(l) => l.role === 'Manager' && l.endeavor === id && l.owner.cls === 'organization'
+				))
+			: []
+	);
 	const mine = $derived(work.tasks.filter((t) => t.endeavor === id));
 	const open = $derived(
 		TASK_STATES.filter((s) => s !== 'Done').flatMap((s) =>
@@ -132,6 +149,17 @@
 				trailing="↗"
 			/>
 		{/if}
+		{#each leads as l (l.id)}
+			<Row
+				t="cool"
+				href={orgOf(l.owner.id)?.person
+					? `/people/${orgOf(l.owner.id)?.person}`
+					: `/organizations/${l.owner.id}`}
+				title="Led by"
+				meta="{orgOf(l.owner.id)?.name ?? 'An organization'}: decides for this endeavor"
+				trailing="›"
+			/>
+		{/each}
 		{#if e.fromPlan}
 			<Row
 				t="warm"

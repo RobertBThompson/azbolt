@@ -25,6 +25,7 @@ const EXPECTED = {
 		'spheres',
 		'controlled_by',
 		'is_self',
+		'units',
 		'archived',
 		'owner'
 	],
@@ -84,6 +85,7 @@ const EXPECTED = {
 		'role',
 		'units',
 		'since',
+		'endeavor',
 		'archived',
 		'owner'
 	],

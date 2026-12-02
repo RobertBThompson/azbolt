@@ -713,8 +713,9 @@ export function categorySummary() {
  *   id: string, owner: Node, owned: Node, role: OwnerType,
  *   units: number|null, startValue: number|null, currentValue: number|null,
  *   disposable: number|null, since: string, claims: number,
- *   day?: string
- * }} Link
+ *   day?: string, endeavor?: string
+ * }} Link  A Manager link with `endeavor` manages that one endeavor of the
+ *   organization, not the whole of it (stakes and sight, step 3).
  */
 
 /** The roles a link can carry. Owner and Manager are the two in the schema. */
@@ -917,7 +918,8 @@ export const amountOrAsk = (cents) =>
  */
 export function sharePercent(l, assets = ASSETS) {
 	if (l.units === null) return null;
-	const total = (l.owned.cls === 'asset' ? assets[l.owned.id]?.units : SHARE_UNITS) ?? SHARE_UNITS;
+	const total =
+		(l.owned.cls === 'asset' ? assets[l.owned.id]?.units : ORGS[l.owned.id]?.units) || SHARE_UNITS;
 	if (!total) return null;
 	return Number(((l.units / total) * 100).toFixed(2));
 }
@@ -1329,6 +1331,14 @@ export function assetsHeldBy(orgId, book = sample) {
 }
 
 /**
+ * How many shares an organization is split into: its own number
+ * (Household Group: 6), or the usual 10,000.
+ * @param {string} orgId
+ * @param {{ orgs: Record<string, any> }} book
+ */
+const orgShares = (orgId, book) => book.orgs[orgId]?.units || SHARE_UNITS;
+
+/**
  * What one organization is worth.
  *
  * Decision 2: each organization has its own figure, counted from the
@@ -1359,7 +1369,8 @@ export function netWorthOf(orgId, book = sample, open = new Set()) {
 			if (v === null || l.units === null) continue;
 			total += Math.round(v * (l.units / (a.units ?? SHARE_UNITS)));
 		} else {
-			const share = l.units === null ? 1 : l.units / SHARE_UNITS;
+			/* A share of an organization is out of its own number of shares. */
+			const share = l.units === null ? 1 : l.units / orgShares(l.owned.id, book);
 			total += Math.round(netWorthOf(l.owned.id, book, open) * share);
 		}
 	}
@@ -1436,7 +1447,7 @@ export function worthByOrganization(book = sample) {
 					value += Math.round(v * (l.units / (a.units ?? SHARE_UNITS)));
 				}
 			} else {
-				const share = l.units === null ? 1 : l.units / SHARE_UNITS;
+				const share = l.units === null ? 1 : l.units / orgShares(l.owned.id, book);
 				held += Math.round(netWorthOf(l.owned.id, book) * share);
 			}
 		}

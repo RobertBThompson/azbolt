@@ -482,6 +482,46 @@ const task = await write('tasks', {
 });
 await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
 
+/* 1763102800: an organization split into shares, owned and managed by others. */
+{
+	const group = await call('/api/collections/organizations/records', {
+		method: 'POST',
+		token: A.token,
+		body: JSON.stringify({ name: `Check group ${Date.now()}`, units: 6, owner: A.id })
+	});
+	if (!group.ok) bad(`organizations: units refused ${group.status} ${JSON.stringify(group.body)}`);
+	else {
+		await kept('organizations', group.body.id, { units: 6 });
+		const share = await write('ownerships', {
+			holder_org: org,
+			held_org: group.body.id,
+			role: 'Owner',
+			units: 1,
+			since: NOON
+		});
+		await kept('ownerships', share, { held_org: group.body.id, units: 1 });
+		const lead = await write('ownerships', {
+			holder_org: org,
+			held_org: group.body.id,
+			role: 'Manager',
+			units: 0,
+			endeavor,
+			since: NOON
+		});
+		await kept('ownerships', lead, { endeavor });
+		for (const id of [share, lead])
+			if (id)
+				await call(`/api/collections/ownerships/records/${id}`, {
+					method: 'DELETE',
+					token: A.token
+				});
+		await call(`/api/collections/organizations/records/${group.body.id}`, {
+			method: 'DELETE',
+			token: A.token
+		});
+	}
+}
+
 /* 1763102700: a General endeavor, and a task done by another organization. */
 {
 	const general = await write('endeavors', {
