@@ -163,6 +163,18 @@ export function inSphere(key, { people, orgs, endeavors, tasks }) {
 }
 
 /**
+ * The open tasks an organization carries: those under the endeavors it
+ * is the organization of. What the stamp on its card counts.
+ * @param {string} orgId
+ * @param {Task[]} tasks
+ * @param {Endeavor[]} endeavors
+ */
+export function openTasksOf(orgId, tasks, endeavors) {
+	const ids = new Set(endeavors.filter((e) => e.organization === orgId).map((e) => e.id));
+	return inOrder(tasks.filter((t) => t.state !== 'Done' && ids.has(t.endeavor)));
+}
+
+/**
  * A sphere's own Build endeavor, if it still has one.
  * @param {string} key
  * @param {Endeavor[]} endeavors

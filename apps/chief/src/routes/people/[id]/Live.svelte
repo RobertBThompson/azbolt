@@ -7,16 +7,21 @@
 	 * record of contact that is not kept yet, so it is left off rather
 	 * than shown with nothing in it.
 	 *
-	 * A person is added with their name alone, so this is where the rest
-	 * is added "next or later": Edit says Add details while there are
-	 * none. Their own organization is a door below, and the jots filed
-	 * for them are listed, so a sphered jot can always be found again.
+	 * The personal layer of a person's card (Robert, 2 Dec: "the layer
+	 * below is a Facebook/Texting personal layer"): who they are to you,
+	 * how to reach them in one tap, and notes. Their organization, the
+	 * layer above, holds their spheres, work, assets and jots; a switch at
+	 * the top moves between the two. A person is added with their name
+	 * alone, so this is where the rest is added "next or later".
+	 *
+	 * Someone with no organization yet (kept before every person had one)
+	 * keeps the spheres here, and gets one the first time they are saved.
 	 */
 	import { goto } from '$app/navigation';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Blank, Btn, Row, SectionHead, SpherePick, Delete } from '$lib/kit';
-	import { deletePerson, jotsFor, updatePerson } from '$lib/pb.js';
-	import { sphereOf } from '$lib/spheres.svelte.js';
+	import { Alert, Btn, Icon, SectionHead, SpherePick, Delete } from '$lib/kit';
+	import LensSwitch from '$lib/shell/LensSwitch.svelte';
+	import { deletePerson, updatePerson } from '$lib/pb.js';
 	import PersonForm from '../PersonForm.svelte';
 
 	/** @type {{ person: import('$lib/pb.js').PersonRow }} */
@@ -29,10 +34,15 @@
 	const bare = $derived(
 		!person.role && !person.relationship && !person.email && !person.phone && !person.notes
 	);
-	/* Jots filed for them, read once; an older person gets an organization
-	   the first time anything about them is saved. */
-	// svelte-ignore state_referenced_locally
-	const filed = person.organization ? jotsFor(person.organization) : Promise.resolve([]);
+	/** The two layers of their card. */
+	const layers = $derived(
+		person.organization
+			? [
+					{ label: 'Organization', href: `/organizations/${person.organization}`, icon: 'sphere' },
+					{ label: 'Personal', href: `/people/${person.id}`, icon: 'user' }
+				]
+			: []
+	);
 
 	let editing = $state(false);
 	let fields = $state(blank());
@@ -97,6 +107,9 @@
 <svelte:head><title>{person.name} · Chief</title></svelte:head>
 
 <Screen back="/people">
+	{#if layers.length && !editing}
+		<LensSwitch label="Layer" replace items={layers} at="/people/{person.id}" />
+	{/if}
 	{#if editing}
 		<form
 			class="form"
@@ -121,11 +134,22 @@
 			{#if meta}<p>{meta}</p>{/if}
 		</header>
 
-		<SectionHead label="Which spheres are they in?" t="cool" count={person.spheres.length} />
-		<SpherePick picked={person.spheres} onchange={place} />
+		{#if !person.organization}
+			<SectionHead label="Which spheres are they in?" t="cool" count={person.spheres.length} />
+			<SpherePick picked={person.spheres} onchange={place} />
+		{/if}
 
-		<SectionHead label="Contact" />
+		<SectionHead label="Reach {person.first_name}" />
 		{#if person.email || person.phone}
+			<div class="reach">
+				{#if person.phone}
+					<a class="way" href="tel:{person.phone}"><Icon name="phone" />Call</a>
+					<a class="way" href="sms:{person.phone}"><Icon name="message" />Text</a>
+				{/if}
+				{#if person.email}
+					<a class="way" href="mailto:{person.email}"><Icon name="mail" />Email</a>
+				{/if}
+			</div>
 			<ul class="contact">
 				{#if person.phone}
 					<li><span class="k">Phone</span><a href="tel:{person.phone}">{person.phone}</a></li>
@@ -147,38 +171,6 @@
 
 		<Btn t="cool" label={bare ? 'Add who they are and how to reach them' : 'Edit'} onclick={edit} />
 
-		<SectionHead label="Jots for {person.first_name}" />
-		{#await filed then list}
-			{#each list as j (j.id)}
-				<Row
-					title={j.text}
-					meta={[
-						j.sphere ? sphereOf(j.sphere).label : '',
-						j.task ? 'made a task' : j.cleared ? 'kept on record' : 'waiting under Task it'
-					]
-						.filter(Boolean)
-						.join(' · ')}
-					href={j.task ? `/work/tasks/${j.task}` : j.cleared ? null : `/jot/${j.id}`}
-					trailing={j.cleared && !j.task ? '' : '›'}
-				/>
-			{:else}
-				<Blank>No jot is filed for {person.first_name} yet. Sphere a jot and choose them.</Blank>
-			{/each}
-		{:catch}
-			<Blank>Their jots could not be read just now.</Blank>
-		{/await}
-
-		{#if person.organization}
-			<Row
-				title="{person.name} as an organization"
-				meta="What they own and owe, and the endeavors under them"
-				href="/organizations/{person.organization}"
-				icon="people"
-				hue="blue"
-				trailing="›"
-			/>
-		{/if}
-
 		<Delete
 			what={person.name}
 			warn="Everything kept about them goes, and their organization with them when nothing is under it."
@@ -195,6 +187,27 @@
 <style>
 	.form {
 		display: contents;
+	}
+	.reach {
+		display: flex;
+		gap: 8px;
+	}
+	.way {
+		flex: 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		min-height: var(--tap-min, 44px);
+		border-radius: 999px;
+		border: 1px solid var(--glass-line);
+		background: #fff;
+		color: var(--tone-cool);
+		font-family: var(--font-label);
+		font-weight: 800;
+		font-size: 15px;
+		text-decoration: none;
+		box-shadow: 0 4px 10px -5px rgba(30, 20, 90, 0.45);
 	}
 	.who {
 		padding: 2px 2px 0;

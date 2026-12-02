@@ -50,7 +50,9 @@
 		try {
 			const made = await createPerson({ ...trimmed(fields), spheres });
 			/* Back where they were added from, with them in view. */
-			await goto(asked ? back : `/people?added=${made.id}`, { replaceState: true });
+			await goto(asked ? back : `/people?added=${made.organization || made.id}`, {
+				replaceState: true
+			});
 		} catch (/** @type {any} */ err) {
 			fault = err?.message || 'The server did not answer.';
 			busy = false;

@@ -1313,6 +1313,22 @@ export const assetValue = (book = sample) =>
 	);
 
 /**
+ * The assets an organization holds a share in, or manages, that are
+ * still held: what the stamp on its card counts.
+ * @param {string} orgId
+ * @param {{ links: Link[], assets: Record<string, Asset> }} [book]
+ */
+export function assetsHeldBy(orgId, book = sample) {
+	const ids = new Set();
+	for (const l of book.links) {
+		if (l.owner.cls !== 'organization' || l.owner.id !== orgId || l.owned.cls !== 'asset') continue;
+		const a = book.assets[l.owned.id];
+		if (a && !a.letGo) ids.add(l.owned.id);
+	}
+	return [...ids];
+}
+
+/**
  * What one organization is worth.
  *
  * Decision 2: each organization has its own figure, counted from the

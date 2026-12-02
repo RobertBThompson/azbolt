@@ -44,7 +44,7 @@
 
 <svelte:head><title>{org.name} · Chief</title></svelte:head>
 
-<Screen back="/organizations" nav={false}>
+<Screen back="/people" nav={false}>
 	<header class="head">
 		<div class="line">
 			<TypeBadge code={org.code} />
@@ -140,7 +140,7 @@
 		trailing="›"
 	/>
 
-	<Btn primary={false} href="/organizations" label="Back to organizations" />
+	<Btn primary={false} href="/people?show=organizations" label="Back to organizations" />
 </Screen>
 
 <style>

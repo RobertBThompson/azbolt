@@ -23,6 +23,8 @@
 		if (href === '/sphere') {
 			return path.startsWith('/sphere') || path === '/notes' || path === '/documents';
 		}
+		// Organizations are on the People tab: every card there is one.
+		if (href === '/people') return path.startsWith('/people') || path.startsWith('/organizations');
 		return path === href || path.startsWith(href + '/');
 	}
 </script>

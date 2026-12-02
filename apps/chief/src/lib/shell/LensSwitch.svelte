@@ -11,15 +11,28 @@
 	 * route. The branch decides which lens is current and says so.
 	 */
 	import { Icon } from '$lib/kit';
+	import { goto } from '$app/navigation';
 
 	/**
+	 * `replace` swaps the view in place rather than adding a step to the
+	 * history: for two views of one record (a person's organization and
+	 * personal layers), so back leaves the record instead of bouncing
+	 * between its views.
 	 * @type {{
 	 *   label: string,
 	 *   items: { label: string, href: string, icon: string }[],
-	 *   at: string
+	 *   at: string,
+	 *   replace?: boolean
 	 * }}
 	 */
-	let { label, items, at } = $props();
+	let { label, items, at, replace = false } = $props();
+
+	/** @param {MouseEvent} e @param {string} href */
+	function go(e, href) {
+		if (!replace || e.metaKey || e.ctrlKey || e.shiftKey) return;
+		e.preventDefault();
+		goto(href, { replaceState: true });
+	}
 </script>
 
 <nav class="track" class:many={items.length > 2} aria-label={label}>
@@ -28,6 +41,7 @@
 			href={item.href}
 			class:on={at === item.href}
 			aria-current={at === item.href ? 'page' : undefined}
+			onclick={(e) => go(e, item.href)}
 		>
 			<Icon name={item.icon} size={16} />
 			{item.label}

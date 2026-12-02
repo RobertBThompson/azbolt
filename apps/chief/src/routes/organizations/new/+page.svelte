@@ -38,7 +38,7 @@
 				charter: charter.trim(),
 				spheres
 			});
-			await goto(`/organizations?added=${made.id}`, { replaceState: true });
+			await goto(`/people?added=${made.id}`, { replaceState: true });
 		} catch (/** @type {any} */ err) {
 			fault = err?.response?.data?.name
 				? 'You already have an organization with that name.'
@@ -50,7 +50,7 @@
 
 <svelte:head><title>Add organization · Chief</title></svelte:head>
 
-<Screen back="/organizations">
+<Screen back="/people">
 	{#if session.signedIn}
 		<form
 			class="form"

@@ -2,8 +2,11 @@
 	/**
 	 * One of the account's own organizations.
 	 *
-	 * Shows only what is kept: its type, what it is for, the spheres it
-	 * works in, the endeavors it carries and a door to what it owns.
+	 * The top layer of a card on the People tab (Robert, 2 Dec: "the top
+	 * layer is a LinkedIn type layer"): its type, what it is for, the
+	 * spheres it works in, its open tasks, the endeavors it carries, what
+	 * it holds, and the jots filed for it. A person's own organization has
+	 * a switch to the layer below, the person behind it.
 	 * Members, rights and stewardship appear in the sample view because
 	 * they are designed; they are left off here until there are records
 	 * behind them, rather than drawn empty.
@@ -22,7 +25,10 @@
 		TypeBadge,
 		Delete
 	} from '$lib/kit';
-	import { progressOf } from '$lib/work.js';
+	import LensSwitch from '$lib/shell/LensSwitch.svelte';
+	import { assetsHeldBy } from '$lib/assets.js';
+	import { openBook } from '$lib/book.svelte.js';
+	import { openTasksOf, progressOf, taskLine } from '$lib/work.js';
 	import { jotsFor } from '$lib/pb.js';
 	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { open as openWork, work } from '$lib/work.svelte.js';
@@ -45,6 +51,21 @@
 	const filed = jotsFor(org.id);
 	const carries = $derived(
 		work.endeavors.filter((e) => e.organization === org.id && e.stage !== 'Done')
+	);
+	const open = $derived(openTasksOf(org.id, work.tasks, work.endeavors));
+	/* What it holds, once the asset book is open. */
+	// svelte-ignore state_referenced_locally
+	const held = openBook().then(() => assetsHeldBy(org.id).length);
+	/* A person's own organization is spoken of as them, not "it". */
+	const it = $derived(org.self ? 'you' : org.person ? 'them' : 'it');
+	/** The two layers of a person's card, when this is a person's own. */
+	const layers = $derived(
+		org.person
+			? [
+					{ label: 'Organization', href: `/organizations/${org.id}`, icon: 'sphere' },
+					{ label: 'Personal', href: `/people/${org.person}`, icon: 'user' }
+				]
+			: []
 	);
 	/** @param {string} id */
 	function endeavorLine(id) {
@@ -106,7 +127,10 @@
 
 <svelte:head><title>{org.name} · Chief</title></svelte:head>
 
-<Screen back="/organizations">
+<Screen back="/people">
+	{#if layers.length}
+		<LensSwitch label="Layer" replace items={layers} at="/organizations/{org.id}" />
+	{/if}
 	{#if editing}
 		<form
 			class="form"
@@ -137,35 +161,46 @@
 			{#if org.charter}<p class="charter">{org.charter}</p>{/if}
 		</header>
 
-		<SectionHead label="Which spheres does it work in?" t="cool" count={org.spheres.length} />
+		<SectionHead
+			label={org.person ? 'Which spheres are they in?' : 'Which spheres does it work in?'}
+			t="cool"
+			count={org.spheres.length}
+		/>
 		<SpherePick picked={org.spheres} onchange={place} />
+
+		<div id="work"></div>
+		<SectionHead label="Open tasks" count={open.length} />
+		{#each open as t (t.id)}
+			<Row
+				title={t.name}
+				meta={taskLine(t, work.endeavors)}
+				href="/work/tasks/{t.id}"
+				trailing="›"
+			/>
+		{:else}
+			<Blank>No open task is under {it}.</Blank>
+		{/each}
 
 		<SectionHead label="Endeavors it carries" count={carries.length} />
 		{#each carries as e (e.id)}
 			<Row title={e.name} meta={endeavorLine(e.id)} href="/work/endeavors/{e.id}" trailing="›" />
 		{:else}
-			<Blank>No endeavor is under {org.self ? 'you' : 'it'} yet.</Blank>
+			<Blank>No endeavor is under {it} yet.</Blank>
 		{/each}
-		<Row
-			title="What it owns"
-			meta="Its shares in assets, and its net worth"
-			href="/records/ownership?org={org.id}"
-			icon="sphere"
-			hue="blue"
-			trailing="›"
-		/>
-		{#if org.person}
+		{#await held then count}
 			<Row
-				title="{org.name} as a person"
-				meta="Who they are to you, and how to reach them"
-				href="/people/{org.person}"
-				icon="people"
+				title={org.person ? 'What they hold' : org.self ? 'What you hold' : 'What it holds'}
+				meta={count
+					? `${count} asset${count === 1 ? '' : 's'}, its shares and its net worth`
+					: 'No assets yet: its shares and net worth'}
+				href="/records/ownership?org={org.id}"
+				icon="asset"
 				hue="blue"
 				trailing="›"
 			/>
-		{/if}
+		{/await}
 
-		<SectionHead label="Jots filed for it" />
+		<SectionHead label="Jots filed for {it}" />
 		{#await filed then list}
 			{#each list as j (j.id)}
 				<Row
@@ -180,7 +215,7 @@
 					trailing={j.cleared && !j.task ? '' : '›'}
 				/>
 			{:else}
-				<Blank>No jot is filed for it yet.</Blank>
+				<Blank>No jot is filed for {it} yet.</Blank>
 			{/each}
 		{:catch}
 			<Blank>Its jots could not be read just now.</Blank>
@@ -207,7 +242,7 @@
 				warn="Its ownership links go with it."
 				ondelete={async () => {
 					await destroy('organizations', org.id);
-					await goto('/organizations', { replaceState: true });
+					await goto('/people', { replaceState: true });
 				}}
 			/>
 		{/if}

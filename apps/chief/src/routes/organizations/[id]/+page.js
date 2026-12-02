@@ -13,6 +13,6 @@ export async function load({ params }) {
 	if (ORGS[id]) return { live: null };
 	if (!spheres.loaded) await loadSpheres();
 	const live = await getOrganization(id);
-	mustExist(live, 'organization', '/organizations', 'All organizations');
+	mustExist(live, 'organization', '/people', 'People and organizations');
 	return { live };
 }

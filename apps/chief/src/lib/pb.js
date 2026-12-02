@@ -148,7 +148,11 @@ export function listPeople() {
 				id: r.id,
 				name: fullName(r),
 				meta: [r.role, r.relationship].filter(Boolean).join(' · '),
-				spheres: Array.isArray(r.spheres) ? r.spheres : []
+				spheres: Array.isArray(r.spheres) ? r.spheres : [],
+				/* For the card: their organization, and the ways to reach them. */
+				organization: r.organization ?? '',
+				phone: r.phone ?? '',
+				email: r.email ?? ''
 			}));
 		},
 		() =>
@@ -156,7 +160,10 @@ export function listPeople() {
 				id,
 				name: p.name,
 				meta: `${p.role} · ${p.next}`,
-				spheres: p.spheres
+				spheres: p.spheres,
+				organization: '',
+				phone: '',
+				email: ''
 			})),
 		[]
 	);
