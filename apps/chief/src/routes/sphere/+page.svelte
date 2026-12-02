@@ -8,9 +8,14 @@
 	 *
 	 * Headline: the sphere you are looking through and what it is for.
 	 * Main action: add a sphere. Content: each sphere, with what it is
-	 * for and what is in it, opening its own page; then how they overlap;
-	 * then the other places this tab holds, as tiles. The note on what a
-	 * sphere is goes at the foot.
+	 * for and what is in it, opening its own page, drawn as a tree with
+	 * each sphere's branches under it (Robert, 2 Dec: Family with Kid1–
+	 * Kid4 inside); then the other places this tab holds, as tiles. The
+	 * note on what a sphere is goes at the foot.
+	 *
+	 * What a sphere holds counts its branches too, as looking through it
+	 * does. The 50% / 25% overlaps are retired: an organization in two
+	 * spheres shows in both, and that is the overlap.
 	 *
 	 * Choosing which sphere to look through is the switcher at the top of
 	 * every screen. This tab is where spheres are made, read and changed.
@@ -19,7 +24,7 @@
 	import { Blank, Btn, Lead, Note, Row, SectionHead, SourceNote, Tiles } from '$lib/kit';
 	import { page } from '$app/state';
 	import { listPeople } from '$lib/pb.js';
-	import { kept, load, overlaps, placeable, sphereOf, spheres } from '$lib/spheres.svelte.js';
+	import { branchesWithin, kept, load, placeable, sphereOf, spheres } from '$lib/spheres.svelte.js';
 	import { shell } from '$lib/state.svelte.js';
 	import { inSphere } from '$lib/work.js';
 	import { work } from '$lib/work.svelte.js';
@@ -39,12 +44,16 @@
 	 * @param {any[]} folk
 	 */
 	function holds(key, folk) {
-		const c = inSphere(key, {
-			people: folk,
-			orgs: work.orgs,
-			endeavors: work.endeavors,
-			tasks: work.tasks
-		});
+		const c = inSphere(
+			key,
+			{
+				people: folk,
+				orgs: work.orgs,
+				endeavors: work.endeavors,
+				tasks: work.tasks
+			},
+			branchesWithin(key)
+		);
 		const parts = [
 			c.people.length && n(c.people.length, 'person', 'people'),
 			c.orgs.length && n(c.orgs.length, 'organization'),
@@ -52,22 +61,6 @@
 		].filter(Boolean);
 		return parts.length ? parts.join(' · ') : 'Nothing in it yet';
 	}
-
-	const pairs = $derived(Object.values(overlaps.map));
-	const overlapLine = $derived(
-		mine.length < 2
-			? 'Once there are two spheres'
-			: pairs.length
-				? [
-						pairs.filter((s) => s === 50).length &&
-							n(pairs.filter((s) => s === 50).length, 'pair') + ' by half',
-						pairs.filter((s) => s === 25).length &&
-							n(pairs.filter((s) => s === 25).length, 'pair') + ' by a quarter'
-					]
-						.filter(Boolean)
-						.join(' · ')
-				: 'None set: each sphere stands alone'
-	);
 
 	const PLACES = [
 		{
@@ -108,25 +101,29 @@
 	<SectionHead label="Your spheres" count={mine.length} />
 	{#await people}
 		{#each mine as [key, s] (key)}
-			<Row
-				title={s.name}
-				meta={s.blurb}
-				swatch={s.swatch}
-				href="/sphere/{key}"
-				trailing="›"
-				marked={key === added}
-			/>
+			<div class="branch" style="--depth:{s.depth}">
+				<Row
+					title={s.name}
+					meta={s.blurb}
+					swatch={s.swatch}
+					href="/sphere/{key}"
+					trailing="›"
+					marked={key === added}
+				/>
+			</div>
 		{/each}
 	{:then { data }}
 		{#each mine as [key, s] (key)}
-			<Row
-				title={s.name}
-				meta={[s.blurb, holds(key, data)].filter(Boolean).join(' — ')}
-				swatch={s.swatch}
-				href="/sphere/{key}"
-				trailing="›"
-				marked={key === added}
-			/>
+			<div class="branch" style="--depth:{s.depth}">
+				<Row
+					title={s.name}
+					meta={[s.blurb, holds(key, data)].filter(Boolean).join(' — ')}
+					swatch={s.swatch}
+					href="/sphere/{key}"
+					trailing="›"
+					marked={key === added}
+				/>
+			</div>
 		{:else}
 			<Blank
 				>No spheres yet. Add the areas your life is divided into: Family, Business, Church.</Blank
@@ -134,26 +131,20 @@
 		{/each}
 	{/await}
 
-	<Row
-		title="How they overlap"
-		meta={overlapLine}
-		href={mine.length >= 2 ? '/sphere/overlaps' : null}
-		icon="sphere"
-		hue="blue"
-		trailing="›"
-	/>
-
 	<Tiles label="Also under Sphere" items={PLACES} />
 
 	<Note>
-		A sphere is an area of your life, named for what it is for. Spheres overlap and compete for the
-		same hours; choosing between them is the Chief's own question. Only people and organizations are
-		placed in a sphere. Everything else is wherever its organization is. To look through a sphere,
-		choose it at the top of any screen.
+		A sphere is how you look at your life, named for what it is for. Only people and organizations
+		are placed in a sphere; everything else is wherever its organization is. A sphere can sit inside
+		another as a branch, and looking through it takes in its branches. An organization in two
+		spheres shows in both. To look through a sphere, choose it at the top of any screen.
 	</Note>
 </Screen>
 
 <style>
+	.branch {
+		margin-left: calc(var(--depth, 0) * 22px);
+	}
 	.why {
 		margin: -4px 4px 0;
 		font-size: 14px;

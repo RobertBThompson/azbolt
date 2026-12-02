@@ -187,6 +187,19 @@ if (sphere && sphere2.ok) {
 	const [a, b] = [sphere, sphere2.body.id].sort();
 	await write('sphere_overlaps', { a, b, share: '50' });
 } else bad('second sphere: could not make one to overlap');
+/* 1763102600: a sphere can sit inside another, as a branch. */
+if (sphere && sphere2.ok) {
+	const branched = await call(`/api/collections/spheres/records/${sphere2.body.id}`, {
+		method: 'PATCH',
+		token: A.token,
+		body: JSON.stringify({ parent: sphere })
+	});
+	branched.ok && branched.body?.parent === sphere
+		? ok('spheres: a branch keeps its parent (1763102600)')
+		: bad(
+				'spheres: parent not kept. A migration has not applied: restart PocketBase after the pull.'
+			);
+}
 const org = await write('organizations', {
 	name: `Check me ${stamp}`,
 	code: 'C',

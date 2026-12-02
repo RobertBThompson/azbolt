@@ -29,7 +29,7 @@ class Session {
 			   account, so signing in as someone else does not leave you
 			   in theirs. */
 			rememberSphereFor(this.user?.id ?? null);
-			/* A different account has different spheres and overlaps. */
+			/* A different account has different spheres. */
 			loadSpheres();
 		});
 	}

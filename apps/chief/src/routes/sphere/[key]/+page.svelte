@@ -14,13 +14,29 @@
 	 * but never needing to be filled in. Changing its name and purpose,
 	 * and deleting it, come last, as on every record's page; deleting says
 	 * first what is in it.
+	 *
+	 * Branches (Robert, 2 Dec: "Sub Spheres just become Spheres and you
+	 * can branch these"): the sphere it sits inside, if any, is a link
+	 * under the headline, and its own branches are listed with "Add a
+	 * branch". Who is placed in it is this sphere's own; what is going on
+	 * (Now, endeavors, rules) takes in its branches, as looking through
+	 * it does. Deleting it moves its branches up a level.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Blank, Btn, Delete, Lead, Row, SectionHead } from '$lib/kit';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { listPeople, listPlans } from '$lib/pb.js';
-	import { kept, placeable, retire, sphereOf, spheres } from '$lib/spheres.svelte.js';
+	import {
+		branchesOf,
+		branchesWithin,
+		kept,
+		lineageOf,
+		placeable,
+		retire,
+		sphereOf,
+		spheres
+	} from '$lib/spheres.svelte.js';
 	import { setSphere, shell } from '$lib/state.svelte.js';
 	import { buildOf, inSphere, progressOf, taskLine } from '$lib/work.js';
 	import { orgType } from '$lib/orgtypes.js';
@@ -46,12 +62,29 @@
 			c.people.length && n(c.people.length, 'person', 'people'),
 			c.orgs.length && n(c.orgs.length, 'organization')
 		].filter(Boolean);
-		return parts.length ? `${parts.join(' and ')} stop being in it.` : 'Nothing is placed in it.';
+		const moving = branches.length
+			? ` ${branches.map(([, b]) => b.label).join(', ')} ${branches.length === 1 ? 'moves' : 'move'} up a level.`
+			: '';
+		return (
+			(parts.length ? `${parts.join(' and ')} stop being in it.` : 'Nothing is placed in it.') +
+			moving
+		);
 	});
 
-	/** @param {any[]} folk */
+	/** Who is placed in this sphere itself. @param {any[]} folk */
 	const contents = (folk) =>
 		inSphere(key, { people: folk, orgs: work.orgs, endeavors: work.endeavors, tasks: work.tasks });
+	/** What is going on in it, its branches included. @param {any[]} folk */
+	const reach = (folk) =>
+		inSphere(
+			key,
+			{ people: folk, orgs: work.orgs, endeavors: work.endeavors, tasks: work.tasks },
+			branchesWithin(key)
+		);
+
+	/** The sphere it sits inside, and its own branches. */
+	const above = $derived(lineageOf(key)[0] ?? '');
+	const branches = $derived(branchesOf(key));
 
 	/** @type {import('$lib/plans.js').Plan[]} */
 	let plans = $state([]);
@@ -62,9 +95,12 @@
 	});
 	const plansHere = $derived(plans.filter((pl) => pl.sphere === key));
 
-	const rulesHere = $derived(
-		rulesInOrder(work.rules.filter((rl) => ruleSpheres(rl, work.orgs).includes(key)))
-	);
+	const rulesHere = $derived.by(() => {
+		const inside = branchesWithin(key);
+		return rulesInOrder(
+			work.rules.filter((rl) => ruleSpheres(rl, work.orgs).some((k) => inside.has(k)))
+		);
+	});
 
 	/** @param {number} n @param {string} one @param {string} [many] */
 	const n = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -94,19 +130,28 @@
 		{#await people}
 			<Lead
 				figure={s.name}
-				label={s.blurb || 'What is it for? Say so under Change name and purpose.'}
+				label={s.blurb || 'What is it for? Say so under Change name, purpose or place.'}
 			/>
 		{:then { data }}
-			{@const c = contents(data)}
+			{@const c = reach(data)}
 			<Lead
 				figure={s.name}
-				label={s.blurb || 'What is it for? Say so under Change name and purpose.'}
+				label={s.blurb || 'What is it for? Say so under Change name, purpose or place.'}
 				meta="{n(c.people.length, 'person', 'people')} · {n(c.orgs.length, 'organization')} · {n(
 					c.endeavors.length,
 					'endeavor'
-				)}"
+				)}{branches.length ? ', its branches included' : ''}"
 			/>
 		{/await}
+		{#if above}
+			<Row
+				title="Inside {sphereOf(above).label}"
+				meta="A branch: looking through {sphereOf(above).label} takes this in"
+				swatch={sphereOf(above).swatch}
+				href="/sphere/{above}"
+				trailing="›"
+			/>
+		{/if}
 
 		<Btn
 			t="cool"
@@ -121,8 +166,28 @@
 		{#await people}
 			<Row title="Reading what is in it…" dot={false} />
 		{:then { data }}
-			{@const c = contents(data)}
+			{@const c = { ...reach(data), people: contents(data).people, orgs: contents(data).orgs }}
 			{@const others = c.endeavors.filter((e) => e.id !== build?.id)}
+			{#if branches.length || kept()}
+				<SectionHead label="Branches" count={branches.length} />
+				{#each branches as [bk, b] (bk)}
+					<Row
+						title={b.name}
+						meta={b.blurb || `Inside ${s.label}`}
+						swatch={b.swatch}
+						href="/sphere/{bk}"
+						trailing="›"
+						marked={bk === added}
+					/>
+				{/each}
+				{#if kept()}
+					<Btn
+						primary={false}
+						label="Add a branch to {s.label}"
+						href="/sphere/new?parent={encodeURIComponent(key)}"
+					/>
+				{/if}
+			{/if}
 
 			<SectionHead label="Organizations" count={c.orgs.length} />
 			{#each c.orgs as o (o.id)}
@@ -223,7 +288,7 @@
 
 		<SectionHead label="This sphere" />
 		<Btn
-			label="Change name and purpose"
+			label="Change name, purpose or place"
 			primary={false}
 			href={kept() ? `/sphere/${key}/edit` : null}
 			disabled={!kept()}

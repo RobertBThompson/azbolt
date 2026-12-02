@@ -6,7 +6,7 @@ import { session } from '$lib/session.svelte.js';
 import { load as loadSpheres, spheres } from '$lib/spheres.svelte.js';
 
 /**
- * The spheres, and how they overlap, are read before any screen is
+ * The spheres, and how they branch, are read before any screen is
  * built: which sphere is in focus decides what every list shows, so a
  * list drawn without them would be drawn wrong and then jump.
  */

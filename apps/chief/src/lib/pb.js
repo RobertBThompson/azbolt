@@ -451,10 +451,19 @@ async function orNull(read) {
 
 /* ── Spheres ────────────────────────────────────────────────────────── */
 
-/** @typedef {{ id: string, name: string, hue: string, blurb: string }} SphereRow */
+/**
+ * `parent` is the sphere it sits inside as a branch, or '' at the top.
+ * @typedef {{ id: string, name: string, hue: string, blurb: string, parent: string }} SphereRow
+ */
 
 /** @param {any} r @returns {SphereRow} */
-const sphereRow = (r) => ({ id: r.id, name: r.name, hue: r.hue ?? '', blurb: r.blurb ?? '' });
+const sphereRow = (r) => ({
+	id: r.id,
+	name: r.name,
+	hue: r.hue ?? '',
+	blurb: r.blurb ?? '',
+	parent: r.parent ?? ''
+});
 
 /** A Chief's own spheres, in the order they were made. */
 export function listSpheres() {
@@ -474,12 +483,18 @@ export function listSpheres() {
  * @param {string} name
  * @param {string} [blurb]  what the sphere is for, in a line
  * @param {string} [hue]
+ * @param {string} [parent]  the sphere it sits inside, as a branch
  * @returns {Promise<SphereRow>}
  */
-export async function writeSphere(name, blurb = '', hue = '') {
-	const row = await pb
-		.collection('spheres')
-		.create({ name: name.trim(), blurb: blurb.trim(), hue, retired: false, owner: ownerId() });
+export async function writeSphere(name, blurb = '', hue = '', parent = '') {
+	const row = await pb.collection('spheres').create({
+		name: name.trim(),
+		blurb: blurb.trim(),
+		hue,
+		retired: false,
+		...(parent ? { parent } : {}),
+		owner: ownerId()
+	});
 	return sphereRow(row);
 }
 
@@ -506,20 +521,23 @@ export async function createBuildEndeavor(sphere) {
 }
 
 /**
- * A sphere's name and what it is for.
+ * A sphere's name, what it is for, and, when given, what it sits inside
+ * ('' for the top).
  * @param {string} id
- * @param {{ name: string, blurb: string }} f
+ * @param {{ name: string, blurb: string, parent?: string }} f
  */
 export async function updateSphere(id, f) {
-	const row = await pb
-		.collection('spheres')
-		.update(id, { name: f.name.trim(), blurb: f.blurb.trim() });
+	const row = await pb.collection('spheres').update(id, {
+		name: f.name.trim(),
+		blurb: f.blurb.trim(),
+		...(f.parent !== undefined ? { parent: f.parent || null } : {})
+	});
 	return sphereRow(row);
 }
 
 /**
  * Delete a sphere. People and organizations that were in it simply
- * stop being in it; its overlaps go with it.
+ * stop being in it; its branches have already moved up (spheres.svelte.js).
  * @param {string} id
  */
 export function retireSphere(id) {
@@ -1513,50 +1531,6 @@ export function requestPasswordReset(/** @type {string} */ email) {
 }
 
 /* ── How spheres overlap ────────────────────────────────────────────── */
-
-/**
- * Every pair of spheres that overlaps, keyed for lookup. Read with the
- * spheres themselves; a pair that is not here does not overlap.
- * @returns {Promise<{ overlaps: Record<string, number>, ids: Record<string, string> }>}
- */
-export async function listOverlaps() {
-	const rows = await pb.collection('sphere_overlaps').getFullList();
-	/** @type {Record<string, number>} */
-	const overlaps = {};
-	/** @type {Record<string, string>} */
-	const ids = {};
-	for (const r of rows) {
-		const key = r.a < r.b ? `${r.a}|${r.b}` : `${r.b}|${r.a}`;
-		overlaps[key] = Number(r.share);
-		ids[key] = r.id;
-	}
-	return { overlaps, ids };
-}
-
-/**
- * Say how much two spheres overlap: 50, 25, or 0 for not at all. None
- * is the absence of a record, so setting it removes one — this is a
- * setting, not a record with a history.
- * @param {string} a @param {string} b
- * @param {number} share
- * @param {string} [existing]  the pair's record id, when it has one
- * @returns {Promise<string>} the pair's record id, or '' for none
- */
-export async function writeOverlap(a, b, share, existing = '') {
-	const [lo, hi] = a < b ? [a, b] : [b, a];
-	if (!share) {
-		if (existing) await pb.collection('sphere_overlaps').delete(existing);
-		return '';
-	}
-	if (existing) {
-		await pb.collection('sphere_overlaps').update(existing, { share: String(share) });
-		return existing;
-	}
-	const row = await pb
-		.collection('sphere_overlaps')
-		.create({ a: lo, b: hi, share: String(share), owner: ownerId() });
-	return row.id;
-}
 
 /* ── Claims ─────────────────────────────────────────────────────────── */
 

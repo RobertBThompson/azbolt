@@ -1,99 +1,131 @@
 /**
- * Decision 10: a sphere is a focus, not a filter.
+ * Looking through a sphere: a sphere is your sight, not a container.
  *
- * Looking through a sphere does not cut everything else away. What is
- * in it stands at full strength; what is in a sphere it overlaps is
- * still there, quieter; what is only in spheres it does not overlap is
- * out of view. All spheres is every sphere at once, everything equal.
+ * Robert, 2 Dec 2026: "the sphere for me is my sight." Picking one
+ * filters the app to what its organizations own, run and do. A sphere
+ * can sit inside another as a branch ("Sub Spheres just become Spheres
+ * and you can branch these"), and looking through a sphere takes in its
+ * branches, all the way down: Family includes Kid1–Kid4. All spheres
+ * shows everything.
  *
- * Each pair of spheres overlaps by half, by a quarter, or not at all,
- * and the Chief says which.
+ * Overlap needs no setting. An organization placed in two spheres shows
+ * in both; that is the overlap ("If you have an organization under both,
+ * it will be its own overlapping when the filter is selected"). The 50% /
+ * 25% overlaps of decision 10 are retired.
+ *
+ * `quiet` stays on what a list gives back: it marks what is seen only
+ * through something else, set back rather than left out. Nothing is
+ * quiet yet; one step of share or control (build step 6) will be.
  */
-
-/** @typedef {Record<string, number>} Overlaps  keyed by pairKey; 25 or 50 */
-/** @typedef {'full'|'related'|'hidden'} Standing */
-
-/** One key for a pair, whichever way round it is asked. @param {string} a @param {string} b */
-export const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
 /**
- * How much two spheres overlap, as a percentage: 100 for a sphere and
- * itself, otherwise 50, 25 or 0.
- * @param {string} a @param {string} b @param {Overlaps} overlaps
+ * Which sphere each branch sits inside: branch id → parent id.
+ * @typedef {Record<string, string>} Tree
  */
-export const overlap = (a, b, overlaps) => (a === b ? 100 : (overlaps[pairKey(a, b)] ?? 0));
 
 /**
- * How strongly a record stands when looking through `focus`, from the
- * spheres it is in: the strongest tie any of them has to the focus.
- *
- * A record in no sphere stands at nothing under a focus. It belongs
- * to All spheres only, where everything stands equal.
- * @param {string[]} spheres  the spheres the record is in
- * @param {string} focus      a sphere id, or 'all'
- * @param {Overlaps} overlaps
- * @returns {number} 100, 50, 25 or 0
+ * A sphere and every branch under it, however deep. A tree that loops
+ * (which the app refuses to save) still ends: a sphere is visited once.
+ * @param {string} focus
+ * @param {Tree} tree
+ * @returns {Set<string>}
  */
-export function strength(spheres, focus, overlaps) {
-	if (focus === 'all') return 100;
-	return spheres.reduce((most, s) => Math.max(most, overlap(s, focus, overlaps)), 0);
+export function within(focus, tree) {
+	const seen = new Set([focus]);
+	let grew = true;
+	while (grew) {
+		grew = false;
+		for (const [child, parent] of Object.entries(tree)) {
+			if (seen.has(parent) && !seen.has(child)) {
+				seen.add(child);
+				grew = true;
+			}
+		}
+	}
+	return seen;
 }
 
-/** @param {number} percent @returns {Standing} */
-export const standingOf = (percent) =>
-	percent >= 100 ? 'full' : percent > 0 ? 'related' : 'hidden';
+/**
+ * The spheres a sphere sits inside, nearest first: Kid2 → Family.
+ * @param {string} key
+ * @param {Tree} tree
+ * @returns {string[]}
+ */
+export function lineage(key, tree) {
+	/** @type {string[]} */
+	const up = [];
+	let at = tree[key];
+	while (at && !up.includes(at) && at !== key) {
+		up.push(at);
+		at = tree[at];
+	}
+	return up;
+}
 
 /**
- * A list as it reads through a focus: the hidden left out, what is in
- * the focus first, then the related — closest first — each in the
- * order it came in.
+ * The spheres a sphere may be moved inside: any but itself and its own
+ * branches, which would make a loop.
+ * @param {string} key
+ * @param {string[]} all  every sphere's id
+ * @param {Tree} tree
+ */
+export function canSitInside(key, all, tree) {
+	const below = within(key, tree);
+	return all.filter((k) => !below.has(k));
+}
+
+/**
+ * Whether a record is in view, from the spheres it is in: 100 when any
+ * of them is the focus or one of its branches, otherwise 0. A record in
+ * no sphere is in view under All spheres only.
+ * @param {string[]} spheres  the spheres the record is in
+ * @param {string} focus      a sphere id, or 'all'
+ * @param {Tree} tree
+ * @returns {number} 100 or 0
+ */
+export function strength(spheres, focus, tree) {
+	if (focus === 'all') return 100;
+	const seen = within(focus, tree);
+	return spheres.some((s) => seen.has(s)) ? 100 : 0;
+}
+
+/**
+ * A list as it reads through a focus: what is out of view left out, the
+ * rest in the order it came in.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
  * @param {string} focus
- * @param {Overlaps} overlaps
+ * @param {Tree} tree
  * @returns {{ item: T, strength: number, quiet: boolean }[]}
  */
-export function throughFocus(items, spheresOf, focus, overlaps) {
+export function throughFocus(items, spheresOf, focus, tree) {
+	if (focus === 'all') return items.map((item) => ({ item, strength: 100, quiet: false }));
+	const seen = within(focus, tree);
 	return items
-		.map((item, at) => ({ item, at, strength: strength(spheresOf(item), focus, overlaps) }))
-		.filter((x) => x.strength > 0)
-		.sort((x, y) => y.strength - x.strength || x.at - y.at)
-		.map(({ item, strength: s }) => ({ item, strength: s, quiet: s < 100 }));
+		.filter((item) => spheresOf(item).some((s) => seen.has(s)))
+		.map((item) => ({ item, strength: 100, quiet: false }));
 }
 
 /**
- * A total as it reads through a focus: what is in the focus leads,
- * and what is in related spheres is given beside it, never added in.
- * Under All spheres there is one figure and nothing beside it.
+ * A total as it reads through a focus. `related` stays for what will be
+ * seen only through something else; it is 0 until then.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
  * @param {(item: T) => number} valueOf
  * @param {string} focus
- * @param {Overlaps} overlaps
+ * @param {Tree} tree
  */
-export function focusTotal(items, spheresOf, valueOf, focus, overlaps) {
+export function focusTotal(items, spheresOf, valueOf, focus, tree) {
 	let focused = 0;
-	let related = 0;
-	for (const item of items) {
-		const s = strength(spheresOf(item), focus, overlaps);
-		if (s >= 100) focused += valueOf(item);
-		else if (s > 0) related += valueOf(item);
-	}
-	return { focused, related };
+	for (const { item } of throughFocus(items, spheresOf, focus, tree)) focused += valueOf(item);
+	return { focused, related: 0 };
 }
 
 /**
- * The stand-in spheres' overlaps, so the samples show the idea. A
- * Chief's own are theirs to set.
- * @type {Overlaps}
+ * The stand-in spheres' branches, so the samples show the idea:
+ * Children sits inside Family.
+ * @type {Tree}
  */
-export const SAMPLE_OVERLAPS = {
-	[pairKey('family', 'spouse')]: 50,
-	[pairKey('family', 'children')]: 50,
-	[pairKey('spouse', 'children')]: 50,
-	[pairKey('family', 'church')]: 25,
-	[pairKey('career', 'business')]: 50,
-	[pairKey('business', 'family')]: 25
-};
+export const SAMPLE_TREE = { children: 'family' };

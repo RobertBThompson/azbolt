@@ -169,13 +169,19 @@ export const ACTION_LENSES = [
  * a Build endeavor builds), and those endeavors' tasks that are Now.
  * Records reach a sphere only by that road (the sphere rule), so a task
  * under no endeavor is in none. 'all' holds everything.
+ *
+ * `inside` is every sphere counted as this one: the sphere and its
+ * branches, so Family takes in Kid1–Kid4 (stakes and sight, 2 Dec). Give
+ * just the sphere itself for what is placed in it directly.
  * @template {{ spheres?: string[] }} P
  * @param {string} key
  * @param {{ people: P[], orgs: WorkOrg[], endeavors: Endeavor[], tasks: Task[] }} book
+ * @param {Iterable<string>} [inside]
  */
-export function inSphere(key, { people, orgs, endeavors, tasks }) {
+export function inSphere(key, { people, orgs, endeavors, tasks }, inside = [key]) {
+	const keysIn = new Set(inside);
 	/** @param {string[]} keys */
-	const holds = (keys) => key === 'all' || keys.includes(key);
+	const holds = (keys) => key === 'all' || keys.some((k) => keysIn.has(k));
 	const ends = endeavors.filter((e) => e.stage !== 'Done' && holds(spheresOf(e, orgs)));
 	const ids = new Set(ends.map((e) => e.id));
 	return {

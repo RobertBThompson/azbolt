@@ -5,8 +5,12 @@
 	 * Opened from the sphere's name at the top of every screen, it does
 	 * one thing: choose which sphere to look through. Choosing returns to
 	 * the screen you came from, now looking through that sphere. Spheres
-	 * are added, changed and overlapped on the Sphere tab, one tap away
-	 * at the foot.
+	 * are added, changed and branched on the Sphere tab, one tap away at
+	 * the foot.
+	 *
+	 * The list is a tree: each sphere with its branches under it, set in
+	 * (Robert, 2 Dec: Family with Kid1–Kid4). Choosing a sphere takes in
+	 * its branches; choosing a branch shows that branch alone.
 	 *
 	 * The list is the Chief's own spheres. It is not a set the app
 	 * decides — these are the areas a particular life is divided into,
@@ -14,7 +18,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Note, Row, SourceNote } from '$lib/kit';
-	import { load, placeable, spheres } from '$lib/spheres.svelte.js';
+	import { branchesOf, load, placeable, spheres } from '$lib/spheres.svelte.js';
 	import { shell, setSphere } from '$lib/state.svelte.js';
 	import { afterNavigate, goto } from '$app/navigation';
 
@@ -43,11 +47,27 @@
 		<SourceNote source="error" error={spheres.error} onretry={load} />
 	{/if}
 	{#each placeable() as [key, sphere] (key)}
-		<button class="opt" onclick={() => pick(key)} aria-pressed={shell.sphere === key}>
+		<button
+			class="opt"
+			style="--depth:{sphere.depth}"
+			onclick={() => pick(key)}
+			aria-pressed={shell.sphere === key}
+		>
 			<span class="sw" style="background:{sphere.swatch}"></span>
 			<span class="body">
 				<span class="t">{sphere.name}</span>
-				{#if sphere.blurb}<span class="m">{sphere.blurb}</span>{/if}
+				{#if sphere.blurb || branchesOf(key).length}<span class="m"
+						>{[
+							sphere.blurb,
+							branchesOf(key).length
+								? `With ${branchesOf(key)
+										.map(([, b]) => b.label)
+										.join(', ')}`
+								: ''
+						]
+							.filter(Boolean)
+							.join(' · ')}</span
+					>{/if}
 			</span>
 			{#if shell.sphere === key}<span class="tick" aria-hidden="true">✓</span>{/if}
 		</button>
@@ -55,7 +75,7 @@
 
 	<Row
 		title="Your spheres"
-		meta="Add a sphere, change one, or set how they overlap"
+		meta="Add a sphere, change one, or branch one"
 		href="/sphere"
 		icon="sphere"
 		hue="blue"
@@ -63,13 +83,15 @@
 	/>
 
 	<Note>
-		Looking through a sphere, what is in it stands forward, what is in a sphere it overlaps is set
-		back, and the rest is out of view. All spheres shows everything alike.
+		Looking through a sphere shows what its people and organizations have going on, its branches
+		included. An organization in two spheres shows in both. All spheres shows everything.
 	</Note>
 </Screen>
 
 <style>
 	.opt {
+		margin-left: calc(var(--depth, 0) * 22px);
+		width: calc(100% - var(--depth, 0) * 22px);
 		min-height: 58px;
 		border: 1px solid var(--glass-line);
 		border-radius: var(--r-sm);
@@ -80,7 +102,6 @@
 		padding: 10px 16px;
 		text-align: left;
 		font-family: inherit;
-		width: 100%;
 		box-shadow: var(--glass-shadow);
 		cursor: pointer;
 	}

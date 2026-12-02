@@ -289,3 +289,38 @@ test('a task reaches a sphere through who it is for when it is under no endeavor
 test('endeavors move in the same four words as tasks', () => {
 	assert.deepEqual(ENDEAVOR_STAGES, TASK_STATES);
 });
+
+test('a sphere with branches takes in what its branches hold', () => {
+	const orgs = [
+		{ id: 'hg', name: 'Household Group', code: 'CO', spheres: ['family'], self: false },
+		{ id: 'c2', name: 'Child2', code: 'C', spheres: ['kid2'], self: false, person: 'p2' },
+		{ id: 'sp', name: 'Wife', code: 'C', spheres: ['spouse'], self: false, person: 'p1' }
+	];
+	const ends = [
+		{ id: 'down', name: 'Down Stairs', outcome: '', organization: 'hg', stage: 'Now', sphere: '' },
+		{ id: 'piano', name: 'Piano', outcome: '', organization: 'c2', stage: 'Now', sphere: '' }
+	];
+	const tasks = [task({ id: 't1', endeavor: 'down' }), task({ id: 't2', endeavor: 'piano' })];
+	const book = { people: [], orgs, endeavors: ends, tasks };
+	const own = inSphere('family', book);
+	const rolled = inSphere('family', book, ['family', 'kid2']);
+	assert.deepEqual(
+		own.endeavors.map((e) => e.id),
+		['down'],
+		'placed in Family itself'
+	);
+	assert.deepEqual(
+		rolled.endeavors.map((e) => e.id),
+		['down', 'piano'],
+		'with Kid2 taken in'
+	);
+	assert.deepEqual(
+		rolled.now.map((t) => t.id),
+		['t1', 't2']
+	);
+	assert.deepEqual(
+		inSphere('kid2', book).endeavors.map((e) => e.id),
+		['piano'],
+		'a branch alone does not take in its parent'
+	);
+});

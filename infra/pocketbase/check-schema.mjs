@@ -16,7 +16,7 @@ import { stdin, stdout, argv, env, exit } from 'node:process';
 
 /** What each collection must have for the client to work. */
 const EXPECTED = {
-	spheres: ['name', 'blurb', 'hue', 'retired', 'archived', 'owner'],
+	spheres: ['name', 'blurb', 'hue', 'parent', 'retired', 'archived', 'owner'],
 	organizations: [
 		'name',
 		'code',
