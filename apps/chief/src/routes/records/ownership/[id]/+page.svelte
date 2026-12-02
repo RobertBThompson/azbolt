@@ -15,7 +15,18 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { PageHead, Stats, Row, Facts, SectionHead, Btn, Note, Delete } from '$lib/kit';
 	import { page } from '$app/stores';
-	import { LINKS, linkOf, money, nodeHref, nodeName, ownBook, sharePercent } from '$lib/assets.js';
+	import {
+		LINKS,
+		ORGS,
+		linkOf,
+		money,
+		nodeHref,
+		nodeName,
+		ownBook,
+		sharePercent
+	} from '$lib/assets.js';
+	import { shareLine, sharesOf } from '$lib/partners.js';
+	import { work } from '$lib/work.svelte.js';
 
 	/* The route guard in +layout.js has already turned an unknown id
 	   into a not-found screen, so the link is there by the time this
@@ -25,6 +36,20 @@
 	);
 	const verb = $derived(
 		l.role === 'Owner' ? 'owns' : l.role === 'Manager' ? 'manages' : 'guarantees'
+	);
+
+	/* Between organizations: shares out of its own number, and what a
+	   manager is over. */
+	const between = $derived(l.owned.cls === 'organization' && l.owner.cls === 'organization');
+	const share = $derived(
+		between
+			? shareLine(l.units, sharesOf(l.owned.id, ORGS))
+			: sharePercent(l) !== null
+				? `${sharePercent(l)}%`
+				: '—'
+	);
+	const over = $derived(
+		l.endeavor ? (work.endeavors.find((e) => e.id === l.endeavor)?.name ?? 'One endeavor') : ''
 	);
 
 	const values = $derived([
@@ -42,7 +67,9 @@
 	<Stats
 		items={[
 			[l.role, 'Role'],
-			[sharePercent(l) !== null ? `${sharePercent(l)}%` : '—', 'Share'],
+			l.role === 'Manager' && between
+				? [over ? `${over} only` : 'The whole', 'Over']
+				: [l.role === 'Owner' ? share : '—', 'Share'],
 			['Active', 'Status']
 		]}
 	/>

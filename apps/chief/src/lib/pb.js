@@ -957,12 +957,16 @@ export async function createOwnership(holder, held, role, units, day, endeavor =
  * @param {'Owner'|'Manager'|'Guarantor'} role
  * @param {number|null} units
  * @param {string} day
+ * @param {string} [endeavor]  between organizations: the one endeavor a
+ *   manager is over, '' for the whole; left out for anything else
  */
-export function updateOwnership(id, role, units, day) {
+export function updateOwnership(id, role, units, day, endeavor = undefined) {
 	return pb.collection('ownerships').update(id, {
 		role,
 		units: role === 'Owner' ? (units ?? 0) : 0,
-		since: `${day} 12:00:00.000Z`
+		since: `${day} 12:00:00.000Z`,
+		/* Only between organizations: one endeavor, or '' for the whole. */
+		...(endeavor === undefined ? {} : { endeavor: role === 'Manager' ? endeavor : '' })
 	});
 }
 
