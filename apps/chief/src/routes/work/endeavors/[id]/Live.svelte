@@ -132,6 +132,9 @@
 				trailing="↗"
 			/>
 		{/if}
+		{#each work.rules.filter((rl) => rl.endeavor === id) as rl (rl.id)}
+			<Row t="cool" href="/work/rules/{rl.id}" title="Keeps the rule" meta={rl.text} trailing="›" />
+		{/each}
 		{#if p.share !== null}
 			<Prog t="cool" title="Progress" value={p.share} meta="{p.done} of {p.total} tasks done" />
 		{/if}

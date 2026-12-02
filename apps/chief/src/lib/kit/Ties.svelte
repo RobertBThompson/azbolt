@@ -65,12 +65,14 @@
 		max-width: 100%;
 		padding: 0 14px;
 		border-radius: 999px;
-		border: 1.5px dashed var(--line-2);
-		background: transparent;
+		/* Untied, it sits on the dark field: light enough to read, dashed
+		   so it is plainly not chosen. */
+		border: 1.5px dashed rgba(255, 255, 255, 0.62);
+		background: rgba(255, 255, 255, 0.1);
 		font-family: inherit;
 		font-size: 15px;
 		font-weight: 600;
-		color: var(--ink-3);
+		color: var(--on-field);
 		cursor: pointer;
 	}
 	.tie.on {

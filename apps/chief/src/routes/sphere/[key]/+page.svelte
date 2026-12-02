@@ -24,6 +24,7 @@
 	import { setSphere, shell } from '$lib/state.svelte.js';
 	import { buildOf, inSphere, progressOf, taskLine } from '$lib/work.js';
 	import { orgType } from '$lib/orgtypes.js';
+	import { needsAction, ruleLine, ruleSpheres, rulesInOrder } from '$lib/rules.js';
 	import { work } from '$lib/work.svelte.js';
 
 	const key = $derived(page.params.key ?? '');
@@ -50,6 +51,10 @@
 	/** @param {any[]} folk */
 	const contents = (folk) =>
 		inSphere(key, { people: folk, orgs: work.orgs, endeavors: work.endeavors, tasks: work.tasks });
+
+	const rulesHere = $derived(
+		rulesInOrder(work.rules.filter((rl) => ruleSpheres(rl, work.orgs).includes(key)))
+	);
 
 	/** @param {number} n @param {string} one @param {string} [many] */
 	const n = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -168,6 +173,20 @@
 			{/if}
 			{#if !others.length && !build}
 				<Blank>No endeavor reaches {s.label}. An endeavor is here when its organization is.</Blank>
+			{/if}
+
+			<!-- A sphere gathers rules through the organizations they are tied to. -->
+			{#if rulesHere.length}
+				<SectionHead label="Rules" count={rulesHere.length} />
+				{#each rulesHere as rl (rl.id)}
+					<Row
+						t={needsAction(rl) ? 'alert' : 'neutral'}
+						title={rl.text}
+						meta={ruleLine(rl, work.tasks, work.orgs)}
+						href="/work/rules/{rl.id}"
+						trailing="›"
+					/>
+				{/each}
 			{/if}
 		{/await}
 

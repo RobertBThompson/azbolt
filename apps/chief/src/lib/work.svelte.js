@@ -11,6 +11,7 @@ import { pb, readWork } from './pb.js';
  *   tasks: import('./work.js').Task[],
  *   endeavors: import('./work.js').Endeavor[],
  *   orgs: import('./work.js').WorkOrg[],
+ *   rules: import('./rules.js').Rule[],
  *   source: import('./pb.js').Source, error: string, loaded: boolean
  * }}
  */
@@ -18,6 +19,7 @@ export const work = $state({
 	tasks: [],
 	endeavors: [],
 	orgs: [],
+	rules: [],
 	source: 'fixture',
 	error: '',
 	loaded: false
@@ -42,6 +44,7 @@ export async function load() {
 	work.tasks = data.tasks;
 	work.endeavors = data.endeavors;
 	work.orgs = data.orgs;
+	work.rules = data.rules;
 	work.source = source;
 	work.error = error ?? '';
 	work.loaded = true;
@@ -52,5 +55,7 @@ export async function load() {
 export const taskOf = (id) => work.tasks.find((t) => t.id === id) ?? null;
 /** @param {string} id */
 export const endeavorOf = (id) => work.endeavors.find((e) => e.id === id) ?? null;
+/** @param {string} id */
+export const ruleOf = (id) => work.rules.find((r) => r.id === id) ?? null;
 /** @param {string} id */
 export const orgOf = (id) => work.orgs.find((o) => o.id === id) ?? null;

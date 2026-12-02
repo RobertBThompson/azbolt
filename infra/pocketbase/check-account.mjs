@@ -27,6 +27,7 @@ const NOON = '2026-01-15 12:00:00.000Z';
 /* The app's own order for deleting: children before what they point at.
    Keep in step with OWNED in apps/chief/src/lib/pb.js. */
 const OWNED = [
+	'rules',
 	'sphere_overlaps',
 	'claims',
 	'tasks',
@@ -466,6 +467,23 @@ const task = await write('tasks', {
 	currency: 'USD'
 });
 await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
+
+/* 1763102400: rules, tied to organizations and followed through by an endeavor. */
+const rule = await write('rules', {
+	text: 'Thou shalt not forget to pay your taxes',
+	organizations: [org],
+	endeavor,
+	watch: '2027-04-15 12:00:00.000Z',
+	repeats: 'Every year',
+	guards: 'Good standing',
+	outcome: 'Kept'
+});
+if (await kept('rules', rule, { endeavor, repeats: 'Every year', outcome: 'Kept' })) {
+	const back = await call(`/api/collections/rules/records/${rule}`, { token: A.token });
+	back.body?.organizations?.[0] === org && String(back.body?.watch).startsWith('2027-04-15')
+		? ok('rules: organizations and watch date kept (1763102400)')
+		: bad('rules: organizations or watch date not kept');
+}
 
 /* 1763102300: an organization can be named before its type is chosen. */
 {

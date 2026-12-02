@@ -1,5 +1,6 @@
 import { createPocketBase, pocketBaseReachable } from '@azbolt/lib/pocketbase';
 import { buildName, sampleWork } from './work.js';
+import { sampleRules } from './rules.js';
 import { PEOPLE, ORGS } from './data.js';
 
 /**
@@ -1112,20 +1113,76 @@ export function readWork() {
 		async () => {
 			await selfOrganization();
 			const live = { filter: 'archived = null' };
-			const [tasks, endeavors, orgs] = await Promise.all([
+			const [tasks, endeavors, orgs, rules] = await Promise.all([
 				pb.collection('tasks').getFullList({ sort: 'created', ...live }),
 				pb.collection('endeavors').getFullList({ sort: 'name', ...live }),
-				pb.collection('organizations').getFullList({ sort: 'name', ...live })
+				pb.collection('organizations').getFullList({ sort: 'name', ...live }),
+				/* A server that has not run migration 1763102400 has no rules
+				   yet; the rest of the work still reads. */
+				pb
+					.collection('rules')
+					.getFullList({ sort: 'created', ...live })
+					.catch((/** @type {any} */ err) => {
+						if (err?.status === 404) return [];
+						throw err;
+					})
 			]);
 			return {
 				tasks: tasks.map(task),
 				endeavors: endeavors.map(endeavor),
-				orgs: await withPeople(orgs.map(organization))
+				orgs: await withPeople(orgs.map(organization)),
+				rules: rules.map(rule)
 			};
 		},
-		() => sampleWork(),
-		{ tasks: [], endeavors: [], orgs: [] }
+		() => ({ ...sampleWork(), rules: sampleRules() }),
+		{ tasks: [], endeavors: [], orgs: [], rules: [] }
 	);
+}
+
+/* ── Rules ───────────────────────────────────────────────────────────── */
+
+/** @param {Record<string, any>} r @returns {import('./rules.js').Rule} */
+function rule(r) {
+	return {
+		id: r.id,
+		text: r.text ?? '',
+		organizations: r.organizations ?? [],
+		endeavor: r.endeavor ?? '',
+		watch: String(r.watch ?? '').slice(0, 10),
+		repeats: r.repeats ?? '',
+		guards: r.guards ?? '',
+		outcome: r.outcome ?? '',
+		outcomeOn: String(r.outcome_on ?? '').slice(0, 10),
+		created: r.created ?? ''
+	};
+}
+
+/** @param {Partial<import('./rules.js').Rule>} f */
+function ruleBody(f) {
+	/** @type {Record<string, any>} */
+	const body = {};
+	if (f.text !== undefined) body.text = f.text.trim();
+	if (f.organizations !== undefined) body.organizations = f.organizations;
+	if (f.endeavor !== undefined) body.endeavor = f.endeavor || null;
+	if (f.watch !== undefined) body.watch = stamp(f.watch);
+	if (f.repeats !== undefined) body.repeats = f.repeats || null;
+	if (f.guards !== undefined) body.guards = f.guards.trim();
+	if (f.outcome !== undefined) body.outcome = f.outcome || null;
+	if (f.outcomeOn !== undefined) body.outcome_on = stamp(f.outcomeOn);
+	return body;
+}
+
+/**
+ * Write a rule: its words are enough (UX Level 1).
+ * @param {string} text
+ */
+export async function createRule(text) {
+	return rule(await pb.collection('rules').create({ text: text.trim(), owner: ownerId() }));
+}
+
+/** @param {string} id @param {Partial<import('./rules.js').Rule>} fields */
+export async function updateRule(id, fields) {
+	return rule(await pb.collection('rules').update(id, ruleBody(fields)));
 }
 
 /** A day as PocketBase keeps it, or null for none. @param {string|undefined} day */
@@ -1201,6 +1258,7 @@ export async function updateEndeavor(id, f) {
  * pointing at something already gone.
  */
 const OWNED = [
+	'rules',
 	'sphere_overlaps',
 	'claims',
 	'tasks',

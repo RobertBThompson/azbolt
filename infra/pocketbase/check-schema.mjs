@@ -116,6 +116,18 @@ const EXPECTED = {
 		'owner'
 	],
 	endeavors: ['name', 'outcome', 'organization', 'stage', 'sphere', 'archived', 'owner'],
+	rules: [
+		'text',
+		'organizations',
+		'endeavor',
+		'watch',
+		'repeats',
+		'guards',
+		'outcome',
+		'outcome_on',
+		'archived',
+		'owner'
+	],
 	tasks: [
 		'name',
 		'state',

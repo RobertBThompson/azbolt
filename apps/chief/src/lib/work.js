@@ -157,6 +157,8 @@ export function taskSpheresOf(t, endeavors, orgs) {
 export const ACTION_LENSES = [
 	{ label: 'Tasks', href: '/work', icon: 'task' },
 	{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' },
+	/* Rules sit next to endeavors and tasks (UX levels, 2 Dec). */
+	{ label: 'Rules', href: '/work/rules', icon: 'rule' },
 	{ label: 'By date', href: '/work/calendar', icon: 'today' }
 ];
 

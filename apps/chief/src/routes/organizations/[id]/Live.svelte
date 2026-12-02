@@ -29,6 +29,7 @@
 	import { assetsHeldBy } from '$lib/assets.js';
 	import { openBook } from '$lib/book.svelte.js';
 	import { openTasksOf, progressOf, taskLine } from '$lib/work.js';
+	import { needsAction, ruleLine } from '$lib/rules.js';
 	import { jotsFor } from '$lib/pb.js';
 	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { open as openWork, work } from '$lib/work.svelte.js';
@@ -43,6 +44,7 @@
 	// svelte-ignore state_referenced_locally
 	let org = $state(first);
 	const type = $derived(orgType(org.code));
+	const rulesOf = $derived(work.rules.filter((rl) => rl.organizations.includes(org.id)));
 
 	openWork();
 	/* Every jot filed for it, waiting or done with, so none is lost. */
@@ -188,6 +190,22 @@
 			label="Add a task for {org.self ? 'yourself' : org.name}"
 			href="/work/tasks/new?organization={org.id}"
 		/>
+
+		<!-- Rules are held by organizations (UX levels: "hold Rules"). Only
+		     shown once one is tied, so an organization with none is not
+		     told so. -->
+		{#if rulesOf.length}
+			<SectionHead label="Rules it is under" count={rulesOf.length} />
+			{#each rulesOf as rl (rl.id)}
+				<Row
+					t={needsAction(rl) ? 'alert' : 'neutral'}
+					title={rl.text}
+					meta={ruleLine(rl, work.tasks, work.orgs)}
+					href="/work/rules/{rl.id}"
+					trailing="›"
+				/>
+			{/each}
+		{/if}
 
 		<SectionHead label="Endeavors it carries" count={carries.length} />
 		{#each carries as e (e.id)}
