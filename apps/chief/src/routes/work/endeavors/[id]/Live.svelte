@@ -60,7 +60,7 @@
 	let name = $state('');
 	let outcome = $state('');
 	let organization = $state('');
-	let stage = $state('Active');
+	let stage = $state('Now');
 	let busy = $state(false);
 	let fault = $state('');
 

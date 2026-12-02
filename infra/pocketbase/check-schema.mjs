@@ -41,7 +41,17 @@ const EXPECTED = {
 		'archived',
 		'owner'
 	],
-	jots: ['text', 'organization', 'sphere', 'sphered', 'cleared', 'task', 'people', 'archived', 'owner'],
+	jots: [
+		'text',
+		'organization',
+		'sphere',
+		'sphered',
+		'cleared',
+		'task',
+		'people',
+		'archived',
+		'owner'
+	],
 	asset_categories: ['name', 'kind', 'archived', 'owner'],
 	assets: [
 		'name',
@@ -113,6 +123,7 @@ const EXPECTED = {
 		'due',
 		'done_on',
 		'endeavor',
+		'organization',
 		'from_jot',
 		'notes',
 		'asset',

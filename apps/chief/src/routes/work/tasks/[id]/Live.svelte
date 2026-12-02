@@ -25,6 +25,8 @@
 	const task = $derived(taskOf(id) ?? first);
 	const e = $derived(endeavorOf(task.endeavor));
 	const org = $derived(e ? orgOf(e.organization) : null);
+	/** Who the task is for, if anyone: an organization, most often a person's own. */
+	const whom = $derived(task.organization ? orgOf(task.organization) : null);
 
 	let editing = $state(false);
 	let fields = $state({
@@ -36,7 +38,8 @@
 		notes: '',
 		asset: '',
 		effort: '',
-		gain: 0
+		gain: 0,
+		organization: ''
 	});
 	let busy = $state(false);
 	let fault = $state('');
@@ -53,7 +56,7 @@
 
 	function edit() {
 		const { id: _id, doneOn: _done, ...rest } = task;
-		fields = rest;
+		fields = { ...rest, organization: rest.organization ?? '' };
 		fault = '';
 		editing = true;
 	}
@@ -139,6 +142,15 @@
 			/>
 		{:else}
 			<Row t="cool" title="Endeavor" meta="Not part of one, so it is in no sphere yet" />
+		{/if}
+		{#if whom}
+			<Row
+				t="cool"
+				href={whom.person ? `/people/${whom.person}` : `/organizations/${whom.id}`}
+				title="For"
+				meta={whom.self ? 'You' : whom.name}
+				trailing="›"
+			/>
 		{/if}
 		{#if task.asset && ASSETS[task.asset]}
 			<Row

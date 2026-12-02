@@ -6,6 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	ENDEAVOR_STAGES,
+	TASK_STATES,
 	buildName,
 	buildOf,
 	byEndeavor,
@@ -14,10 +16,12 @@ import {
 	inSphere,
 	isLate,
 	nextOn,
+	openTasksOf,
 	progressOf,
 	rankWork,
 	spheresOf,
-	taskLine
+	taskLine,
+	taskSpheresOf
 } from './work.js';
 
 const now = new Date(2026, 10, 14);
@@ -39,8 +43,8 @@ const task = (over) => ({
 });
 
 const endeavors = [
-	{ id: 'e1', name: 'Roof', outcome: '', organization: 'o1', stage: 'Active', sphere: '' },
-	{ id: 'e2', name: 'Books', outcome: '', organization: 'o2', stage: 'Active', sphere: '' }
+	{ id: 'e1', name: 'Roof', outcome: '', organization: 'o1', stage: 'Now', sphere: '' },
+	{ id: 'e2', name: 'Books', outcome: '', organization: 'o2', stage: 'Now', sphere: '' }
 ];
 
 test('a task is late only when open and its day has passed', () => {
@@ -117,7 +121,7 @@ test('a Build endeavor is in the one sphere it builds, not its organization’s'
 		name: buildName('Family'),
 		outcome: '',
 		organization: 'me',
-		stage: 'Active',
+		stage: 'Now',
 		sphere: 'family'
 	};
 	assert.equal(build.name, 'Build Family');
@@ -193,7 +197,7 @@ test('a sphere holds its people and organizations, the endeavors that reach it, 
 			name: 'Build Family',
 			outcome: '',
 			organization: 'me',
-			stage: 'Active',
+			stage: 'Now',
 			sphere: 'family'
 		},
 		{
@@ -201,10 +205,10 @@ test('a sphere holds its people and organizations, the endeavors that reach it, 
 			name: 'Build Business',
 			outcome: '',
 			organization: 'me',
-			stage: 'Active',
+			stage: 'Now',
 			sphere: 'business'
 		},
-		{ id: 'e3', name: 'Units', outcome: '', organization: 'co', stage: 'Active', sphere: '' },
+		{ id: 'e3', name: 'Units', outcome: '', organization: 'co', stage: 'Now', sphere: '' },
 		{ id: 'e4', name: 'Old', outcome: '', organization: 'co', stage: 'Done', sphere: '' }
 	];
 	const tasks = [
@@ -236,4 +240,52 @@ test('a sphere holds its people and organizations, the endeavors that reach it, 
 	assert.equal(all.now.length, 2, 'a task under no endeavor is in no sphere, even All spheres');
 	assert.equal(buildOf('family', ends)?.id, 'b1');
 	assert.equal(buildOf('church', ends), null);
+});
+
+test('a task reaches a sphere through who it is for when it is under no endeavor', () => {
+	const orgs = [
+		{ id: 'me', name: 'Me', code: 'C', spheres: ['family', 'business'], self: true },
+		{
+			id: 'anna',
+			name: 'Anna',
+			code: 'C',
+			spheres: ['family', 'church'],
+			self: false,
+			person: 'p1'
+		}
+	];
+	const ends = [
+		{
+			id: 'b1',
+			name: 'Build Family',
+			outcome: '',
+			organization: 'me',
+			stage: 'Now',
+			sphere: 'family'
+		}
+	];
+	const under = task({ id: 't1', endeavor: 'b1', organization: 'anna' });
+	const loose = task({ id: 't2', organization: 'anna' });
+	assert.deepEqual(taskSpheresOf(under, ends, orgs), ['family'], 'its endeavor decides');
+	assert.deepEqual(taskSpheresOf(loose, ends, orgs), ['family', 'church'], 'else who it is for');
+	assert.deepEqual(taskSpheresOf(task({ id: 't3' }), ends, orgs), []);
+	const church = inSphere('church', { people: [], orgs, endeavors: ends, tasks: [under, loose] });
+	assert.deepEqual(
+		church.now.map((t) => t.id),
+		['t2']
+	);
+	assert.deepEqual(
+		openTasksOf('anna', [under, loose], ends).map((t) => t.id),
+		['t1', 't2'],
+		'both are tied to her'
+	);
+	assert.deepEqual(
+		openTasksOf('me', [under, loose], ends).map((t) => t.id),
+		['t1'],
+		'the one under your Build endeavor is yours too'
+	);
+});
+
+test('endeavors move in the same four words as tasks', () => {
+	assert.deepEqual(ENDEAVOR_STAGES, TASK_STATES);
 });

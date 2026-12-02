@@ -15,19 +15,14 @@
 	import { LIABILITIES, ORGS, money, nextDue, ownBook } from '$lib/assets.js';
 	import { byStretch, datedTasks, dayOf } from '$lib/calendar.js';
 	import { inFocus } from '$lib/spheres.svelte.js';
-	import { ACTION_LENSES, spheresOf } from '$lib/work.js';
+	import { ACTION_LENSES, taskSpheresOf } from '$lib/work.js';
 	import { work, kept, load } from '$lib/work.svelte.js';
 
 	let active = $state(0);
 
 	/* Through the sphere in focus, like the task list itself. */
 	const tasks = $derived(
-		inFocus(work.tasks, (t) =>
-			spheresOf(
-				work.endeavors.find((e) => e.id === t.endeavor),
-				work.orgs
-			)
-		).map((x) => x.item)
+		inFocus(work.tasks, (t) => taskSpheresOf(t, work.endeavors, work.orgs)).map((x) => x.item)
 	);
 	const undated = $derived(tasks.filter((t) => t.state !== 'Done' && !t.due).length);
 

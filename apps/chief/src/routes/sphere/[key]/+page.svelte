@@ -6,11 +6,14 @@
 	 * is for, not by who is in it (the model, S1–S2), so the purpose is
 	 * the first thing read and the first thing asked for when missing.
 	 *
-	 * Main action: look through it. Content, in the order a Chief would
-	 * act on it: its Build endeavor, what is Now in it, the other
-	 * endeavors that reach it, then the people and organizations placed
-	 * in it. Changing its name and purpose, and deleting it, come last,
-	 * as on every record's page.
+	 * Main action: look through it. Content follows the UX levels
+	 * (Robert, 2 Dec): first who is in it, the organizations and people
+	 * attached to it (Level 2: "Organizations attached as children"), with
+	 * a way to attach one; then what is Now in it and the endeavors that
+	 * reach it (Level 4); its Build endeavor last of those, there to open
+	 * but never needing to be filled in. Changing its name and purpose,
+	 * and deleting it, come last, as on every record's page; deleting says
+	 * first what is in it.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Blank, Btn, Delete, Lead, Row, SectionHead } from '$lib/kit';
@@ -20,6 +23,7 @@
 	import { kept, placeable, retire, sphereOf, spheres } from '$lib/spheres.svelte.js';
 	import { setSphere, shell } from '$lib/state.svelte.js';
 	import { buildOf, inSphere, progressOf, taskLine } from '$lib/work.js';
+	import { orgType } from '$lib/orgtypes.js';
 	import { work } from '$lib/work.svelte.js';
 
 	const key = $derived(page.params.key ?? '');
@@ -27,6 +31,21 @@
 	const s = $derived(sphereOf(key));
 	const people = listPeople();
 	const build = $derived(buildOf(key, work.endeavors));
+	/** Who was just attached or added, ringed. */
+	const added = $derived(page.url.searchParams.get('added') ?? '');
+	/** @type {any[]|null} */
+	let folk = $state(null);
+	people.then((r) => (folk = r.data));
+	/* What deleting it would touch, said before it is done. */
+	const uses = $derived.by(() => {
+		if (!folk) return '';
+		const c = contents(folk);
+		const parts = [
+			c.people.length && n(c.people.length, 'person', 'people'),
+			c.orgs.length && n(c.orgs.length, 'organization')
+		].filter(Boolean);
+		return parts.length ? `${parts.join(' and ')} stop being in it.` : 'Nothing is placed in it.';
+	});
 
 	/** @param {any[]} folk */
 	const contents = (folk) =>
@@ -84,23 +103,44 @@
 			<p class="why">Choose All spheres at the top of any screen to see everything again.</p>
 		{/if}
 
-		<SectionHead label="Its Build endeavor" />
-		{#if build}
-			<Row
-				title={build.name}
-				meta={endeavorLine(build.id)}
-				href="/work/endeavors/{build.id}"
-				trailing="›"
-			/>
-		{:else}
-			<Blank>No Build endeavor. It was deleted, or the sphere was made before they were.</Blank>
-		{/if}
-
 		{#await people}
 			<Row title="Reading what is in it…" dot={false} />
 		{:then { data }}
 			{@const c = contents(data)}
 			{@const others = c.endeavors.filter((e) => e.id !== build?.id)}
+
+			<SectionHead label="Organizations" count={c.orgs.length} />
+			{#each c.orgs as o (o.id)}
+				<Row
+					title={o.name}
+					meta={o.self ? 'You, as an organization' : orgType(o.code).name}
+					href="/organizations/{o.id}"
+					trailing="›"
+					marked={o.id === added}
+				/>
+			{:else}
+				<Blank>No organization is attached to {s.label} yet.</Blank>
+			{/each}
+			<SectionHead label="People" count={c.people.length} />
+			{#each c.people as p (p.id)}
+				<Row
+					title={p.name}
+					meta={p.meta}
+					href="/people/{p.id}"
+					trailing="›"
+					marked={p.id === added || (!!p.organization && p.organization === added)}
+				/>
+			{:else}
+				<Blank>Nobody is attached to {s.label} yet.</Blank>
+			{/each}
+			{#if kept()}
+				<Btn t="cool" label="Attach an organization or person" href="/sphere/{key}/attach" />
+				<Btn
+					label="Add someone new to {s.label}"
+					primary={false}
+					href="/people/add?sphere={encodeURIComponent(key)}"
+				/>
+			{/if}
 
 			<SectionHead label="Now in {s.label}" count={c.now.length} />
 			{#each c.now as t (t.id)}
@@ -114,39 +154,21 @@
 				<Blank>Nothing in {s.label} is Now.</Blank>
 			{/each}
 
-			<SectionHead label="Endeavors" count={others.length} />
+			<SectionHead label="Endeavors" count={others.length + (build ? 1 : 0)} />
 			{#each others as e (e.id)}
 				<Row title={e.name} meta={endeavorLine(e.id)} href="/work/endeavors/{e.id}" trailing="›" />
-			{:else}
-				<Blank
-					>No other endeavor reaches {s.label}. An endeavor is here when its organization is.</Blank
-				>
 			{/each}
-
-			<SectionHead label="People" count={c.people.length} />
-			{#each c.people as p (p.id)}
-				<Row title={p.name} meta={p.meta} href="/people/{p.id}" trailing="›" />
-			{:else}
-				<Blank>Nobody is placed in {s.label} yet.</Blank>
-			{/each}
-			<Btn
-				label="Add a person to {s.label}"
-				primary={false}
-				href={kept() ? `/people/add?sphere=${encodeURIComponent(key)}` : null}
-				disabled={!kept()}
-			/>
-
-			<SectionHead label="Organizations" count={c.orgs.length} />
-			{#each c.orgs as o (o.id)}
+			{#if build}
 				<Row
-					title={o.name}
-					meta={[o.code, o.self ? 'You' : ''].filter(Boolean).join(' · ')}
-					href="/organizations/{o.id}"
+					title={build.name}
+					meta="{endeavorLine(build.id)} · made with the sphere"
+					href="/work/endeavors/{build.id}"
 					trailing="›"
 				/>
-			{:else}
-				<Blank>No organization is placed in {s.label} yet.</Blank>
-			{/each}
+			{/if}
+			{#if !others.length && !build}
+				<Blank>No endeavor reaches {s.label}. An endeavor is here when its organization is.</Blank>
+			{/if}
 		{/await}
 
 		<SectionHead label="This sphere" />
@@ -159,7 +181,7 @@
 		{#if kept()}
 			<Delete
 				what={s.label}
-				warn="People and organizations in it stop being in it. Its Build endeavor stays, under your own organization."
+				warn="{uses} Its Build endeavor stays, under your own organization."
 				ondelete={async () => {
 					await retire(key);
 					if (shell.sphere === key) setSphere('all');

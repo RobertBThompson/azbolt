@@ -63,6 +63,7 @@ export { default as SpherePick } from './SpherePick.svelte';
 export { default as SphereTags } from './SphereTags.svelte';
 export { default as Stats } from './Stats.svelte';
 export { default as Tabs } from './Tabs.svelte';
+export { default as Ties } from './Ties.svelte';
 export { default as Tiles } from './Tiles.svelte';
 export { default as Wave } from './Wave.svelte';
 export { TONE, tone } from './tone.js';

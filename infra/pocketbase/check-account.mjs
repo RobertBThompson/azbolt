@@ -449,7 +449,7 @@ const endeavor = await write('endeavors', {
 	name: 'Check endeavor',
 	outcome: '',
 	organization: org,
-	stage: 'Active',
+	stage: 'Now',
 	sphere
 });
 await kept('endeavors', endeavor, { sphere });
@@ -459,12 +459,30 @@ const task = await write('tasks', {
 	waiting_on: '',
 	endeavor,
 	from_jot: jot,
+	organization: org,
 	asset,
 	effort: 'Medium',
 	gain: 120000,
 	currency: 'USD'
 });
-await kept('tasks', task, { asset, effort: 'Medium', gain: 120000 });
+await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
+
+/* 1763102300: an organization can be named before its type is chosen. */
+{
+	const plain = await call('/api/collections/organizations/records', {
+		method: 'POST',
+		token: A.token,
+		body: JSON.stringify({ name: `Check no type ${Date.now()}` })
+	});
+	plain.ok
+		? ok('organizations: saved with a name only (1763102300)')
+		: bad(`organizations: name-only refused ${plain.status} ${JSON.stringify(plain.body)}`);
+	if (plain.ok)
+		await call(`/api/collections/organizations/records/${plain.body.id}`, {
+			method: 'DELETE',
+			token: A.token
+		});
+}
 
 /* The app sorts by these; a collection without them reads as an error. */
 for (const [coll, sort] of [
@@ -517,7 +535,7 @@ console.log('\nDeleting single records as A');
 		name: 'Under it',
 		outcome: '',
 		organization: x.body?.id,
-		stage: 'Active'
+		stage: 'Now'
 	});
 	const refused = await del('organizations', x.body?.id);
 	refused.ok
@@ -606,7 +624,7 @@ console.log('\nDeleting single records as A');
 		name: 'Check',
 		outcome: '',
 		organization: org,
-		stage: 'Active'
+		stage: 'Now'
 	});
 	const jt = await post('jots', { text: 'Check' });
 	const tk = await post('tasks', {

@@ -11,17 +11,20 @@
 	 * on the Asset tab, among the quick wins or by what it gives for the
 	 * effort. The gain is typed in dollars and kept in cents.
 	 *
-	 * Adding (`brief`) asks only what makes the task usable: the task,
-	 * when it is your focus, the endeavor and asset it is for, and when it
-	 * is due. Effort and gain are asked once an asset is named, since that
-	 * is what they rank. Waiting on and notes are added from the task's
-	 * page (screen rule: a form asks only what makes the record usable).
+	 * Adding (`brief`) is UX Level 2 (Robert, "UX Levels", 2 Dec): the
+	 * task, when (Now, Soon or Later), and the endeavor it is part of. An
+	 * asset or a person it is for shows only when the screen it was added
+	 * from already named one. Due date, who it is for, the asset, effort,
+	 * gain, waiting on and notes are Level 3, on the task's own page.
+	 *
+	 * Who it is for is an organization, most often a person's own: "I tie
+	 * tasks and assets to the Person Org."
 	 */
 	/**
 	 * @type {{
 	 *   value: {
 	 *     name: string, state: string, endeavor: string, due: string, waiting: string, notes: string,
-	 *     asset: string, effort: string, gain: number
+	 *     asset: string, effort: string, gain: number, organization?: string
 	 *   },
 	 *   brief?: boolean
 	 * }}
@@ -41,6 +44,16 @@
 				label: `${e.name} · ${orgOf(e.organization)?.name ?? 'no organization'}`
 			}))
 	);
+
+	/* Who a task can be for: you first, then everyone else by name. */
+	const forWhom = $derived(
+		[...work.orgs]
+			.sort((a, b) => Number(b.self) - Number(a.self) || a.name.localeCompare(b.name))
+			.map((o) => ({ value: o.id, label: o.self ? `${o.name} · you` : o.name }))
+	);
+	/* Arriving with someone named, the choice is shown even when adding. */
+	// svelte-ignore state_referenced_locally
+	const namedFor = !!value.organization;
 
 	/* Assets still held, and the one already named even if it has since been let go. */
 	const assets = Object.entries(ASSETS)
@@ -71,12 +84,22 @@
 	bind:value={value.endeavor}
 	placeholder={endeavors.length ? 'Not part of one' : 'No endeavors yet'}
 />
-<Select
-	label="Asset it works on"
-	options={assets}
-	bind:value={value.asset}
-	placeholder={assets.length ? 'None' : 'No assets yet'}
-/>
+{#if !brief || namedFor}
+	<Select
+		label="Who it is for"
+		options={forWhom}
+		bind:value={() => value.organization ?? '', (v) => (value.organization = v)}
+		placeholder="Nobody in particular"
+	/>
+{/if}
+{#if !brief || value.asset}
+	<Select
+		label="Asset it works on"
+		options={assets}
+		bind:value={value.asset}
+		placeholder={assets.length ? 'None' : 'No assets yet'}
+	/>
+{/if}
 {#if !brief || value.asset}
 	<Select label="Effort" options={EFFORTS} bind:value={value.effort} placeholder="Not sized yet" />
 	<Field
@@ -86,8 +109,8 @@
 	/>
 	{#if badGain}<Note>That is not an amount. Type a number, like 1200.</Note>{/if}
 {/if}
-<Field label="Due" type="date" bind:value={value.due} />
 {#if !brief}
+	<Field label="Due" type="date" bind:value={value.due} />
 	<Field label="Waiting on" placeholder="Nobody: leave empty" bind:value={value.waiting} />
 	<Field label="Notes" bind:value={value.notes} lines={3} />
 {/if}

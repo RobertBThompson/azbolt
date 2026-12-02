@@ -6,6 +6,7 @@
 	import { jots, kept, load, ready, retry, throwJot, waiting } from '$lib/jots.svelte.js';
 	import { page } from '$app/stores';
 	import { sphereOf } from '$lib/spheres.svelte.js';
+	import Worth from '$lib/report/Worth.svelte';
 
 	const viewId = 'home-view';
 	let view = $state(0);
@@ -14,6 +15,22 @@
 	let draft = $state('');
 
 	const canThrow = $derived(draft.trim().length > 0);
+	function throwIt() {
+		if (!canThrow) return;
+		throwJot(draft);
+		draft = '';
+	}
+	/**
+	 * Enter throws; Shift+Enter starts a new line (UX levels, Level 1).
+	 * A key pressed while an input method is still composing a word is
+	 * that word's, not a throw.
+	 * @param {KeyboardEvent} e
+	 */
+	function onKey(e) {
+		if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+		e.preventDefault();
+		throwIt();
+	}
 	/* The queue is read once when Home opens; a jot thrown after that
 	   joins it without another round trip. */
 	$effect(() => {
@@ -32,6 +49,13 @@
 	const nowTasks = $derived(inOrder(work.tasks.filter((t) => t.state === 'Now')));
 	/** The jot just sphered: Task it opens on it, ringed, so it is plain where it went. */
 	const sphered = $derived($page.url.searchParams.get('sphered') ?? '');
+	/** The task just made from a jot, shown ringed at the head of Task it. */
+	const tasked = $derived(work.tasks.find((t) => t.id === $page.url.searchParams.get('tasked')));
+	/** @param {import('$lib/work.js').Task} t */
+	const taskedLine = (t) =>
+		['Made a task', t.state, work.endeavors.find((e) => e.id === t.endeavor)?.name ?? '']
+			.filter(Boolean)
+			.join(' · ');
 	/** @param {{ organization: string, sphere: string }} j */
 	const filedLine = (j) =>
 		[
@@ -88,13 +112,15 @@
 				icon="throw"
 				t="brand"
 				lead
-				lede="No title, nothing to choose. Sphere it when you are ready."
+				lede="Get it down. Enter throws it; Shift+Enter starts a new line."
 			>
 				<div class="composer">
 					{#if input === 0}
 						<textarea
 							rows="3"
 							bind:value={draft}
+							onkeydown={onKey}
+							enterkeyhint="send"
 							aria-label="Jot text"
 							placeholder="I need to call my daughter. Oh and I need to talk to Carmen ASAP."
 						></textarea>
@@ -127,15 +153,7 @@
 						</div>
 
 						{#if input === 0}
-							<button
-								class="go"
-								type="button"
-								disabled={!canThrow}
-								onclick={() => {
-									throwJot(draft);
-									draft = '';
-								}}
-							>
+							<button class="go" type="button" disabled={!canThrow} onclick={throwIt}>
 								<Icon name="throw" size={18} />
 								Throw it
 							</button>
@@ -162,7 +180,8 @@
 					icon="sphere"
 					t="cool"
 					count={waiting().length}
-					lede="Who it is for, and which sphere"
+					lede="Group your thoughts"
+					open={waiting().length > 0}
 				>
 					{#if jots.source === 'error'}
 						<SourceNote source="error" error={jots.error} onretry={load} />
@@ -194,11 +213,21 @@
 					icon="task"
 					t="warm"
 					count={ready().length}
-					lede="Sphered, waiting for what comes next"
-					open={!!sphered}
+					lede="Turn into action"
+					open={!!sphered || !!tasked}
 				>
 					<!-- The queue for action next (Robert, 1 Dec): each sphered jot
 					     waits here until it is made a task or set aside. -->
+					{#if tasked}
+						<Row
+							t="cool"
+							href="/work/tasks/{tasked.id}"
+							title={tasked.name}
+							meta={taskedLine(tasked)}
+							trailing="›"
+							marked
+						/>
+					{/if}
 					{#each ready() as jot (jot.id)}
 						<Row
 							t="warm"
@@ -223,6 +252,10 @@
 		hidden={view !== 1}
 	>
 		<p class="eyebrow date">{weekday} · {date}</p>
+
+		<!-- The main report widget (UX levels, "Reports"): read only, and
+		     following the sphere being looked through. -->
+		<Worth href="/records?view=worth" />
 
 		<!--
 			Every count here but the jot queue was a made-up number, and

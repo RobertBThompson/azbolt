@@ -140,7 +140,7 @@
 			}}
 		>
 			<Field label="Name" bind:value={name} required />
-			{#if !org.self}<TypePick bind:value={code} />{/if}
+			{#if !org.self && !org.person}<TypePick bind:value={code} />{/if}
 			<Field label="What it is for" bind:value={charter} lines={3} />
 			{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 			<Btn
@@ -180,6 +180,14 @@
 		{:else}
 			<Blank>No open task is under {it}.</Blank>
 		{/each}
+		<!-- UX Level 2: start a task for them. Tasks tie to the organization,
+		     a person's own included ("I tie tasks and assets to the Person Org"). -->
+		<Btn
+			t="cool"
+			primary={false}
+			label="Add a task for {org.self ? 'yourself' : org.name}"
+			href="/work/tasks/new?organization={org.id}"
+		/>
 
 		<SectionHead label="Endeavors it carries" count={carries.length} />
 		{#each carries as e (e.id)}
@@ -225,7 +233,7 @@
 		<dl class="standing">
 			<div>
 				<dt>Type</dt>
-				<dd>{type.code} · {type.name}</dd>
+				<dd>{org.code ? `${type.code} · ${type.name}` : 'Not chosen yet: choose it under Edit'}</dd>
 			</div>
 			<div>
 				<dt>Identified by</dt>

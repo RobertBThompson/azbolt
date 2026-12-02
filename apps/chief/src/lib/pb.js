@@ -497,7 +497,7 @@ export async function createBuildEndeavor(sphere) {
 			name: buildName(sphere.name),
 			outcome: '',
 			organization: me.id,
-			stage: 'Active',
+			stage: 'Now',
 			sphere: sphere.id,
 			owner: ownerId()
 		})
@@ -1079,9 +1079,17 @@ function task(r) {
 		notes: r.notes ?? '',
 		asset: r.asset ?? '',
 		effort: r.effort ?? '',
-		gain: r.gain ?? 0
+		gain: r.gain ?? 0,
+		organization: r.organization ?? ''
 	};
 }
+
+/**
+ * The old stage words, read as the new ones, for a server that has not
+ * run migration 1763102300 yet.
+ * @type {Record<string, string>}
+ */
+const STAGE_WAS = { Active: 'Now', Planned: 'Soon' };
 
 /** @param {Record<string, any>} r @returns {import('./work.js').Endeavor} */
 function endeavor(r) {
@@ -1090,7 +1098,7 @@ function endeavor(r) {
 		name: r.name ?? '',
 		outcome: r.outcome ?? '',
 		organization: r.organization ?? '',
-		stage: r.stage || 'Active',
+		stage: STAGE_WAS[r.stage] ?? (r.stage || 'Now'),
 		sphere: r.sphere ?? ''
 	};
 }
@@ -1140,6 +1148,7 @@ function taskBody(f) {
 		body.gain = Math.max(0, Math.round(f.gain || 0));
 		body.currency = 'USD';
 	}
+	if (f.organization !== undefined) body.organization = f.organization || null;
 	return body;
 }
 

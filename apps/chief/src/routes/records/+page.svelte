@@ -26,6 +26,11 @@
 	 * Money is a category like any other, reached from the categories at
 	 * the foot of Focus and from Worth; Ownership from Worth.
 	 *
+	 * UX levels (Robert, 2 Dec): Level 1 is a list of names and a way to
+	 * add one by name, so no total heads Focus. Value, Owed and Equity are
+	 * a read-only report whose home is the Dash; here the same widget sits
+	 * small at the foot of Focus, and heads Worth.
+	 *
 	 * The work is the Action tab's tasks. A task may name the asset it
 	 * works on, a rough effort and a gain in dollars, and it reaches a
 	 * sphere through its endeavor, here as on the Action tab. What happens
@@ -53,7 +58,6 @@
 		ASSET_CATEGORIES,
 		ASSET_STATES,
 		ORGS,
-		assetValue,
 		controllingOrgs,
 		dayLabel,
 		effectiveValue,
@@ -61,7 +65,6 @@
 		isMoneyCategory,
 		money,
 		moneyAssets,
-		netWorth,
 		netWorthOf,
 		owedMonthly,
 		owedTotal,
@@ -70,9 +73,10 @@
 		stateOf,
 		worthByOrganization
 	} from '$lib/assets.js';
+	import Worth from '$lib/report/Worth.svelte';
 	import { inFocus } from '$lib/spheres.svelte.js';
 	import { work } from '$lib/work.svelte.js';
-	import { dateOf, rankWork, spheresOf } from '$lib/work.js';
+	import { dateOf, rankWork, taskSpheresOf } from '$lib/work.js';
 
 	const LENSES = [
 		{ label: 'Focus', href: '/records', icon: 'globe' },
@@ -109,19 +113,14 @@
 			keepFocus: true
 		});
 	const inTab = $derived(seen.filter((x) => stateOf(x.item) === standing));
-	const tabValue = $derived(inTab.reduce((n, x) => n + (effectiveValue(x.item) ?? 0), 0));
+	/** The asset just added, ringed. */
+	const added = $derived($page.url.searchParams.get('added') ?? '');
 	const tabs = $derived(
 		ASSET_STATES.map((s) => {
 			const n = seen.filter((x) => stateOf(x.item) === s).length;
 			return s === 'Done' || !n ? s : `${s} ${n}`;
 		})
 	);
-	/** What each tab is, under the figure. */
-	const MEANS = /** @type {Record<string, string>} */ ({
-		Now: 'The focus',
-		Soon: 'Next in line',
-		Later: 'On the back burner'
-	});
 	const EMPTY = /** @type {Record<string, string>} */ ({
 		Now: 'Nothing is Now. Open an asset and set it to Now, or move several at once.',
 		Soon: 'Nothing is waiting in Soon.',
@@ -168,11 +167,7 @@
 	/* ── Work ───────────────────────────────────────────────────────── */
 
 	/** @param {import('$lib/work.js').Task} t */
-	const taskSpheres = (t) =>
-		spheresOf(
-			work.endeavors.find((e) => e.id === t.endeavor),
-			work.orgs
-		);
+	const taskSpheres = (t) => taskSpheresOf(t, work.endeavors, work.orgs);
 	const tasksSeen = $derived(inFocus(work.tasks, taskSpheres).map((x) => x.item));
 	const ranked = $derived(rankWork(tasksSeen));
 	const toGain = $derived([...ranked.quick, ...ranked.best].reduce((n, t) => n + t.gain, 0));
@@ -219,6 +214,23 @@
 	   with the total across the tops of every chain instead. */
 	const mine = Object.entries(ORGS).find(([, o]) => o.self)?.[0] ?? null;
 	const others = worthByOrganization().filter((w) => w.org !== null && w.org !== mine);
+	/* Your own organization first, then the rest. */
+	const byOrg = [
+		...(mine
+			? [
+					{
+						label: ORGS[mine]?.name ?? 'You',
+						value: money(netWorthOf(mine)),
+						href: `/records/ownership?org=${mine}`
+					}
+				]
+			: []),
+		...others.map((w) => ({
+			label: ORGS[/** @type {string} */ (w.org)]?.name ?? '',
+			value: money(w.net),
+			href: `/records/ownership?org=${w.org}`
+		}))
+	];
 	const inAccounts = moneyAssets().reduce((n, a) => n + (a.value ?? 0), 0);
 	const loose = ownershipTree().loose.length;
 </script>
@@ -231,13 +243,6 @@
 	{#if view === 'focus'}
 		<FocusNote quiet={seen.filter((x) => x.quiet).length} {hidden} what="assets" />
 		<Tabs items={tabs} active={ASSET_STATES.indexOf(standing)} onpick={stand} />
-		{#if standing !== 'Done' && inTab.length}
-			<Lead
-				figure={money(tabValue)}
-				label="{count(inTab.length, 'asset')} {standing.toLowerCase()}"
-				meta={MEANS[standing]}
-			/>
-		{/if}
 		<Btn t="warm" href="/records/assets/new" label="Add asset" />
 		{#if held.length}
 			<Btn primary={false} href="/records/focus" label="Move assets between Now, Soon and Later" />
@@ -254,6 +259,7 @@
 					meta={assetLine(a)}
 					trailing={valueOf(a)}
 					{quiet}
+					marked={a.id === added}
 				/>
 			{/if}
 		{:else}
@@ -273,6 +279,9 @@
 				}))}
 			/>
 			<Btn primary={false} href="/records/assets" label="All categories" />
+		{/if}
+		{#if standing !== 'Done'}
+			<Worth small href="/records?view=worth" />
 		{/if}
 	{:else if view === 'work'}
 		{#if toGain}
@@ -341,34 +350,23 @@
 		{/each}
 		<Btn primary={false} href="/records/activity" label="Every event, by kind" />
 	{:else}
-		<Lead
-			figure={money(mine ? netWorthOf(mine) : netWorth())}
-			label={mine ? 'Your net worth' : 'Net worth'}
-			meta={mine
-				? `What ${ORGS[mine]?.name ?? 'your organization'} holds, by its share`
-				: 'Across the top of every chain of ownership'}
-		/>
+		<!-- One widget, one set of figures (UX levels, "Reports"): the
+		     same one the Dash shows, so the two cannot disagree. -->
+		<Worth />
 		<Facts
 			items={[
-				{ label: 'Assets held', value: money(assetValue()), href: '/records/assets' },
-				{ label: 'Of that, in money accounts', value: money(inAccounts), href: '/records/money' },
-				{ label: 'Still owed', value: money(owedTotal()), href: '/records/money/liabilities' },
-				{ label: 'Owed a month', value: money(owedMonthly()) }
+				{ label: 'In money accounts', value: money(inAccounts), href: '/records/money' },
+				{ label: 'Loans', value: money(owedTotal()), href: '/records/money/liabilities' },
+				{ label: 'Loan payments a month', value: money(owedMonthly()) }
 			]}
 		/>
-		{#if others.length}
-			<SectionHead
-				label={mine ? 'Other organizations' : 'By organization'}
-				t="warm"
-				count={others.length}
-			/>
-			<Facts
-				items={others.map((w) => ({
-					label: ORGS[/** @type {string} */ (w.org)]?.name ?? '',
-					value: money(w.net),
-					href: `/records/ownership?org=${w.org}`
-				}))}
-			/>
+		{#if byOrg.length}
+			<SectionHead label="By organization" t="warm" count={byOrg.length} />
+			<Facts items={byOrg} />
+			<Blank>
+				Each organization by its own share of what it holds, less what it owes, so a half share
+				counts as half.
+			</Blank>
 		{/if}
 		<SectionHead label="Ownership" t="warm" />
 		<Row

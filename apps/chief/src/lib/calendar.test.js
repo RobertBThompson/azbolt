@@ -62,7 +62,7 @@ test('only open tasks with a date are on the calendar', () => {
 			task({ id: 'c', name: 'Finished', due: '2026-11-10', state: 'Done' }),
 			task({ id: 'd', name: 'Overdue', due: '2026-11-10', state: 'Soon' })
 		],
-		[{ id: 'e1', name: 'Roof', outcome: '', organization: 'o', stage: 'Active', sphere: '' }],
+		[{ id: 'e1', name: 'Roof', outcome: '', organization: 'o', stage: 'Now', sphere: '' }],
 		now
 	);
 	assert.deepEqual(

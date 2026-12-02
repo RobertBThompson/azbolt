@@ -86,8 +86,23 @@ export const ORG_TYPES = {
 
 /** @param {string} code */
 export function orgType(code) {
+	if (!code) return UNTYPED;
 	return ORG_TYPES[code] ?? ORG_TYPES.CO;
 }
+
+/**
+ * An organization named before its type was chosen. The type is UX
+ * Level 3 (Robert, "UX Levels", 2 Dec): "Name an organization … Type,
+ * members, assets, and endeavors are not required." It is not guessed:
+ * calling it a Common Organization would say something not yet decided.
+ */
+export const UNTYPED = {
+	code: '·',
+	name: 'Type not chosen',
+	intension: 'Its type is chosen on its own page, when you want to say',
+	identification: 'Not known until its type is chosen',
+	controls: false
+};
 
 /**
  * Perspective is contextual, never stored on the Organization itself.

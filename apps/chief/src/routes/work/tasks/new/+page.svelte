@@ -6,8 +6,8 @@
 	 * is required.
 	 *
 	 * Saving returns to where it was added from: the Action tab, on the
-	 * tab it was put in and with it in view; or the endeavor, the asset
-	 * or the jot it came from.
+	 * tab it was put in and with it in view; or the endeavor, the asset,
+	 * the person or organization, or the jot it came from.
 	 *
 	 * A task goes up to an endeavor and no further. The endeavor's
 	 * organization is what puts it in a sphere, so nothing here asks for
@@ -30,6 +30,9 @@
 	const forEndeavor = $page.url.searchParams.get('endeavor') ?? '';
 	/* Arriving from an asset's own page, the task is for that asset. */
 	const forAsset = $page.url.searchParams.get('asset') ?? '';
+	/* From an organization's or a person's page, the task is for them. */
+	const forOrg = $page.url.searchParams.get('organization') ?? '';
+	const forWhom = work.orgs.some((o) => o.id === forOrg) ? forOrg : (jot?.organization ?? '');
 	/* From the Soon or Later tab, it starts there. */
 	const askedState = $page.url.searchParams.get('state') ?? '';
 	const startState =
@@ -50,18 +53,27 @@
 		notes: '',
 		asset: ASSETS[forAsset] ? forAsset : '',
 		effort: '',
-		gain: 0
+		gain: 0,
+		organization: forWhom
 	});
 	let busy = $state(false);
 	let fault = $state('');
+
+	/** The page of the organization, or person, a task was added for. @param {string} id */
+	function backTo(id) {
+		const o = work.orgs.find((x) => x.id === id);
+		return o?.person ? `/people/${o.person}` : `/organizations/${id}`;
+	}
 
 	const back = forEndeavor
 		? `/work/endeavors/${forEndeavor}`
 		: forAsset
 			? `/records/assets/${forAsset}`
-			: fromJot
-				? `/jot/${fromJot}`
-				: '/work';
+			: forOrg && forWhom === forOrg
+				? backTo(forOrg)
+				: fromJot
+					? `/jot/${fromJot}`
+					: '/work';
 
 	/* A jot made a task goes back Home, to the queue it came from. */
 	/** @param {string} id @param {string} state */

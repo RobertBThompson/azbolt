@@ -9,7 +9,12 @@ import { dayLabel, inSentence } from './assets.js';
 
 /** Decision 8: when, in four words. Waiting is a tag, not a state. */
 export const TASK_STATES = ['Now', 'Soon', 'Later', 'Done'];
-export const ENDEAVOR_STAGES = ['Active', 'Planned', 'Done'];
+/**
+ * Endeavors move in the same four words as tasks and assets (UX levels,
+ * 2 Dec). They were Active, Planned and Done; migration 1763102300 moved
+ * Active to Now and Planned to Soon.
+ */
+export const ENDEAVOR_STAGES = ['Now', 'Soon', 'Later', 'Done'];
 
 /**
  * How big a task is, in three words. Rough on purpose: a guess typed
@@ -21,10 +26,13 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  * @typedef {{
  *   id: string, name: string, state: string, waiting: string,
  *   due: string, doneOn: string, endeavor: string, notes: string,
- *   asset: string, effort: string, gain: number
+ *   asset: string, effort: string, gain: number, organization?: string
  * }} Task  `due` and `doneOn` are YYYY-MM-DD, or '' for none. `asset`
  *   is what the task works on, or ''. `effort` is one of EFFORTS, or ''.
  *   `gain` is what it should add, in cents; 0 is none given.
+ *   `organization` is who the task is for, most often a person's own
+ *   organization ("I tie tasks and assets to the Person Org"), or '' when
+ *   it is simply its endeavor's.
  * @typedef {{
  *   id: string, name: string, outcome: string, organization: string, stage: string,
  *   sphere: string
@@ -127,6 +135,20 @@ export const spheresOf = (e, orgs) =>
 	e?.sphere ? [e.sphere] : (orgs.find((o) => o.id === e?.organization)?.spheres ?? []);
 
 /**
+ * The spheres a task is in: its endeavor's. A task under no endeavor is
+ * in the spheres of whoever it is for, so a task tied only to a person
+ * still shows where that person is.
+ * @param {Task} t
+ * @param {Endeavor[]} endeavors
+ * @param {WorkOrg[]} orgs
+ */
+export function taskSpheresOf(t, endeavors, orgs) {
+	const e = t.endeavor ? endeavors.find((x) => x.id === t.endeavor) : null;
+	if (e) return spheresOf(e, orgs);
+	return t.organization ? (orgs.find((o) => o.id === t.organization)?.spheres ?? []) : [];
+}
+
+/**
  * The Action tab's three views, one switch on each: the tasks, the
  * endeavors, and the dated ones by date. "By date" was a row under the
  * task list, drawn like a task; it is a way of looking at the tasks,
@@ -158,20 +180,31 @@ export function inSphere(key, { people, orgs, endeavors, tasks }) {
 		/* A person's own organization is counted as the person, not twice. */
 		orgs: orgs.filter((o) => !o.person && holds(o.spheres ?? [])),
 		endeavors: ends,
-		now: inOrder(tasks.filter((t) => t.state === 'Now' && ids.has(t.endeavor)))
+		now: inOrder(
+			tasks.filter(
+				(t) =>
+					t.state === 'Now' &&
+					(ids.has(t.endeavor) ||
+						(!t.endeavor && !!t.organization && holds(taskSpheresOf(t, endeavors, orgs))))
+			)
+		)
 	};
 }
 
 /**
  * The open tasks an organization carries: those under the endeavors it
- * is the organization of. What the stamp on its card counts.
+ * is the organization of, and those tied to it as who they are for
+ * ("I tie tasks and assets to the Person Org"). What the stamp on its
+ * card counts.
  * @param {string} orgId
  * @param {Task[]} tasks
  * @param {Endeavor[]} endeavors
  */
 export function openTasksOf(orgId, tasks, endeavors) {
 	const ids = new Set(endeavors.filter((e) => e.organization === orgId).map((e) => e.id));
-	return inOrder(tasks.filter((t) => t.state !== 'Done' && ids.has(t.endeavor)));
+	return inOrder(
+		tasks.filter((t) => t.state !== 'Done' && (ids.has(t.endeavor) || t.organization === orgId))
+	);
 }
 
 /**
@@ -256,7 +289,7 @@ export function sampleWork(now = new Date()) {
 				name: 'Website launch',
 				outcome: 'Publish a clear purchase path.',
 				organization: 'azbolt',
-				stage: 'Active',
+				stage: 'Now',
 				sphere: ''
 			},
 			{
@@ -264,7 +297,7 @@ export function sampleWork(now = new Date()) {
 				name: 'Build pilot',
 				outcome: 'One site running end to end.',
 				organization: 'azbolt',
-				stage: 'Active',
+				stage: 'Now',
 				sphere: ''
 			}
 		]),

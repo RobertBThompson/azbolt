@@ -1,11 +1,12 @@
 <script>
 	/**
-	 * Add a sphere: its name, and what it is for.
+	 * Add a sphere: a name.
 	 *
-	 * A sphere is defined by its purpose (the model, S1–S2), so the
-	 * purpose is asked for here, though a name alone is enough to save.
-	 * Saving makes its Build endeavor too, and returns to the Sphere tab
-	 * with the new sphere in the list.
+	 * UX Level 1 (Robert, "UX Levels", 2 Dec): "Throw up a Sphere: give it
+	 * a name … No organizations, plans, endeavors, or assets are
+	 * required." What it is for is written on its own page, when the Chief
+	 * wants to. Its Build endeavor is made quietly with it; it never has
+	 * to be opened. Saving returns to the Sphere tab with it ringed.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Btn, Field, Note } from '$lib/kit';
@@ -13,7 +14,6 @@
 	import { addSphere, kept } from '$lib/spheres.svelte.js';
 
 	let name = $state('');
-	let blurb = $state('');
 	let busy = $state(false);
 	let fault = $state('');
 	const ready = $derived(kept() && name.trim() !== '');
@@ -25,8 +25,8 @@
 		busy = true;
 		fault = '';
 		try {
-			await addSphere(name, blurb);
-			await goto('/sphere', { replaceState: true });
+			const id = await addSphere(name);
+			await goto(`/sphere?added=${id}`, { replaceState: true });
 		} catch (/** @type {any} */ err) {
 			fault = err?.message || 'The server did not answer.';
 			busy = false;
@@ -39,18 +39,13 @@
 <Screen back="/sphere">
 	<form onsubmit={create}>
 		<Field label="Sphere name" placeholder="Grandchildren" bind:value={name} required />
-		<Field
-			label="What it is for"
-			placeholder="Optional: one line, like “Each of them, and time with them”"
-			bind:value={blurb}
-		/>
 		{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 		<Btn type="submit" label={busy ? 'Saving…' : 'Save sphere'} disabled={!ready || busy} />
 	</form>
 	<Note>
 		{#if kept()}
-			A Build endeavor is made with it, under your own organization, so it starts with something to
-			do. Place people and organizations in it from their own pages.
+			A name is enough. What it is for can be written on its own page. Attach organizations and
+			people to it there, or from their own pages.
 		{:else}
 			Sign in to add your own spheres. These are stand-ins and nothing typed here is kept.
 		{/if}

@@ -17,6 +17,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Blank, Btn, Lead, Note, Row, SectionHead, SourceNote, Tiles } from '$lib/kit';
+	import { page } from '$app/state';
 	import { listPeople } from '$lib/pb.js';
 	import { kept, load, overlaps, placeable, sphereOf, spheres } from '$lib/spheres.svelte.js';
 	import { shell } from '$lib/state.svelte.js';
@@ -26,6 +27,8 @@
 	const people = listPeople();
 	const here = $derived(sphereOf(shell.sphere));
 	const mine = $derived(placeable().filter(([k]) => k !== 'all'));
+	/** The sphere just added, ringed. */
+	const added = $derived(page.url.searchParams.get('added') ?? '');
 
 	/** @param {number} n @param {string} one @param {string} [many] */
 	const n = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -105,7 +108,14 @@
 	<SectionHead label="Your spheres" count={mine.length} />
 	{#await people}
 		{#each mine as [key, s] (key)}
-			<Row title={s.name} meta={s.blurb} swatch={s.swatch} href="/sphere/{key}" trailing="›" />
+			<Row
+				title={s.name}
+				meta={s.blurb}
+				swatch={s.swatch}
+				href="/sphere/{key}"
+				trailing="›"
+				marked={key === added}
+			/>
 		{/each}
 	{:then { data }}
 		{#each mine as [key, s] (key)}
@@ -115,6 +125,7 @@
 				swatch={s.swatch}
 				href="/sphere/{key}"
 				trailing="›"
+				marked={key === added}
 			/>
 		{:else}
 			<Blank

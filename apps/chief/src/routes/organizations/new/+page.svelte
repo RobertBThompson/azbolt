@@ -2,30 +2,34 @@
 	/**
 	 * F1 Directory — D8 Add organization.
 	 *
-	 * A name, what kind of body it is, what it is for, and which spheres
-	 * it works in. The spheres are asked here because an organization in
-	 * no sphere is out of view whenever a sphere is being looked through,
-	 * and so is everything that reaches a sphere through it. They start
-	 * with the sphere you are looking through. Ownership and proof are
-	 * attached from its own page afterwards. Saving returns to the list,
-	 * with it in view.
+	 * UX Level 1 (Robert, "UX Levels", 2 Dec): "Name an organization. The
+	 * Chief organization already exists, so something can be held later.
+	 * Type, members, assets, and endeavors are not required." So a name is
+	 * the whole form, as it is for a person.
+	 *
+	 * It goes in the sphere being looked through, or the one it was added
+	 * from, so it is not out of view the moment it is made; otherwise in
+	 * none. Its spheres (Level 2), its type and purpose (Level 3) are set
+	 * on its own page. Saving returns to People with it ringed.
 	 */
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Btn, Field, SectionHead, SpherePick } from '$lib/kit';
+	import { Alert, Banner, Btn, Field } from '$lib/kit';
 	import { shell } from '$lib/state.svelte.js';
+	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { createOrganization } from '$lib/pb.js';
 	import { session } from '$lib/session.svelte.js';
-	import TypePick from '../TypePick.svelte';
+
+	const asked = page.url.searchParams.get('sphere') ?? '';
+	const start = asked || (shell.sphere !== 'all' ? shell.sphere : '');
+	const back = asked ? `/sphere/${asked}` : '/people';
 
 	let name = $state('');
-	let code = $state('');
-	let charter = $state('');
-	let spheres = $state(shell.sphere !== 'all' ? [shell.sphere] : []);
 	let busy = $state(false);
 	let fault = $state('');
 
-	const ready = $derived(name.trim() !== '' && code !== '');
+	const ready = $derived(name.trim() !== '');
 
 	async function create() {
 		if (!ready || busy) return;
@@ -34,15 +38,19 @@
 		try {
 			const made = await createOrganization({
 				name: name.trim(),
-				code,
-				charter: charter.trim(),
-				spheres
+				code: '',
+				charter: '',
+				spheres: start ? [start] : []
 			});
-			await goto(`/people?added=${made.id}`, { replaceState: true });
+			await goto(asked ? `/sphere/${asked}?added=${made.id}` : `/people?added=${made.id}`, {
+				replaceState: true
+			});
 		} catch (/** @type {any} */ err) {
 			fault = err?.response?.data?.name
 				? 'You already have an organization with that name.'
-				: err?.message || 'The server did not answer.';
+				: err?.response?.data?.code
+					? 'This server still asks for a type. Restart PocketBase after the pull so the latest change applies.'
+					: err?.message || 'The server did not answer.';
 			busy = false;
 		}
 	}
@@ -50,7 +58,7 @@
 
 <svelte:head><title>Add organization · Chief</title></svelte:head>
 
-<Screen back="/people">
+<Screen {back}>
 	{#if session.signedIn}
 		<form
 			class="form"
@@ -59,16 +67,18 @@
 				create();
 			}}
 		>
-			<Field label="Name" placeholder="Organization name" bind:value={name} required />
-			<TypePick bind:value={code} />
 			<Field
-				label="What it is for"
-				placeholder="One sentence is enough"
-				bind:value={charter}
-				lines={3}
+				label="Name"
+				placeholder="My Household, Thompson Naef, the ward…"
+				bind:value={name}
+				required
 			/>
-			<SectionHead label="Which spheres does it work in?" t="cool" count={spheres.length} />
-			<SpherePick picked={spheres} onchange={(next) => (spheres = next)} />
+			<p class="hint">
+				{start
+					? `It goes in ${sphereOf(start).label}, the sphere you are ${asked ? 'adding from' : 'looking through'}.`
+					: 'It goes in no sphere yet.'}
+				Its type, what it is for and its spheres are set on its own page, whenever you want.
+			</p>
 			{#if fault}<Alert title="Not created" meta={fault} />{/if}
 			<Btn
 				t="cool"
@@ -90,5 +100,11 @@
 <style>
 	.form {
 		display: contents;
+	}
+	.hint {
+		margin: 0 2px;
+		font-size: 14.5px;
+		line-height: 1.45;
+		color: var(--label-ink, var(--ink-3));
 	}
 </style>

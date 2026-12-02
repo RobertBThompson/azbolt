@@ -243,9 +243,6 @@
 			),
 			linear-gradient(96deg, rgba(255, 255, 255, 0) 52%, rgba(205, 194, 250, 0.55) 100%);
 	}
-	.panel:not(.lead) .lede {
-		display: none;
-	}
 	.panel:not(.lead)[open] summary {
 		box-shadow: 0 1px 0 var(--line-3);
 	}
@@ -324,9 +321,6 @@
 		}
 		.panel:not(.lead) summary {
 			min-height: 66px;
-		}
-		.panel:not(.lead) .lede {
-			display: block;
 		}
 		.body {
 			padding: 14px;

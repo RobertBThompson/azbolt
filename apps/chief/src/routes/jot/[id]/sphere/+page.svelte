@@ -96,7 +96,9 @@
 			{#if o.self}<span class="you">You</span>{/if}
 		</span>
 		{#if o.spheres.length}
-			<span class="in">In {o.spheres.map((/** @type {string} */ k) => sphereOf(k).label).join(', ')}</span>
+			<span class="in"
+				>In {o.spheres.map((/** @type {string} */ k) => sphereOf(k).label).join(', ')}</span
+			>
 		{/if}
 	</button>
 {/snippet}

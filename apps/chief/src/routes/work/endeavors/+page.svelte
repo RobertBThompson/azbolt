@@ -40,6 +40,13 @@
 			noScroll: true,
 			keepFocus: true
 		});
+	/** @type {Record<string, string>} */
+	const EMPTY = {
+		Now: 'Nothing under way.',
+		Soon: 'Nothing coming up soon.',
+		Later: 'Nothing set aside for later.',
+		Done: 'Nothing finished yet.'
+	};
 	/** The endeavor just added, brought into view and ringed. */
 	const added = $derived($page.url.searchParams.get('added') ?? '');
 	let keep = $state(0);
@@ -122,8 +129,12 @@
 		<Tabs items={tabs} {active} onpick={pick} />
 		<Btn
 			t="cool"
-			href={stage === 'Planned' ? '/work/endeavors/new?stage=planned' : '/work/endeavors/new'}
-			label={stage === 'Planned' ? 'New planned endeavor' : 'New endeavor'}
+			href={stage === 'Now' || stage === 'Done'
+				? '/work/endeavors/new'
+				: `/work/endeavors/new?stage=${stage.toLowerCase()}`}
+			label={stage === 'Now' || stage === 'Done'
+				? 'New endeavor'
+				: `New endeavor for ${stage.toLowerCase()}`}
 		/>
 		<FocusNote
 			what="endeavors here"
@@ -143,11 +154,7 @@
 		{:else}
 			{#if work.source !== 'error'}
 				<Blank>
-					{stage === 'Active'
-						? 'Nothing under way.'
-						: stage === 'Planned'
-							? 'Nothing planned.'
-							: 'Nothing finished yet.'}
+					{EMPTY[stage]}
 				</Blank>
 			{/if}
 		{/each}

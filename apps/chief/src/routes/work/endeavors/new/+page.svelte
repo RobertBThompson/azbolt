@@ -1,12 +1,14 @@
 <script>
 	/**
 	 * B3 Work — W3 New endeavor.
-	 * Three things. The second is phrased as a question about the future
-	 * because "description" produces a title restated. The third is whose
-	 * it is: an endeavor belongs to an organization, and that is how it
-	 * and every task under it come to be in a sphere. Dates, people and
-	 * assets are deliberately absent: an endeavor that exists and is
-	 * vague beats one never created because it asked nine questions.
+	 * A name, whose it is, and when. Whose it is matters from the start:
+	 * an endeavor belongs to an organization, and that is how it and every
+	 * task under it come to be in a sphere ("An asset or endeavor should
+	 * only go to an organization"); it starts as yours. What will be true
+	 * when it succeeds, dates and milestones are UX Level 3, written on
+	 * its own page (Robert, "UX Levels", 2 Dec). An endeavor that exists
+	 * and is vague beats one never created because it asked nine
+	 * questions.
 	 *
 	 * Saving returns to the endeavors, on the stage it was put in, with it
 	 * in view; its first task is added from its own page.
@@ -24,10 +26,9 @@
 		.map((o) => ({ value: o.id, label: o.self ? `${o.name} · you` : o.name }));
 
 	let name = $state('');
-	let outcome = $state('');
 	let organization = $state(work.orgs.find((o) => o.self)?.id ?? '');
 	let stage = $state(
-		ENDEAVOR_STAGES.find((s) => s.toLowerCase() === page.url.searchParams.get('stage')) ?? 'Active'
+		ENDEAVOR_STAGES.find((s) => s.toLowerCase() === page.url.searchParams.get('stage')) ?? 'Now'
 	);
 	let busy = $state(false);
 	let fault = $state('');
@@ -42,10 +43,10 @@
 		busy = true;
 		fault = '';
 		try {
-			const made = await createEndeavor({ name, outcome, organization, stage });
+			const made = await createEndeavor({ name, outcome: '', organization, stage });
 			await load();
 			await goto(
-				`/work/endeavors?${stage === 'Active' ? '' : `stage=${stage.toLowerCase()}&`}added=${made.id}`,
+				`/work/endeavors?${stage === 'Now' ? '' : `stage=${stage.toLowerCase()}&`}added=${made.id}`,
 				{ replaceState: true }
 			);
 		} catch (/** @type {any} */ err) {
@@ -61,19 +62,17 @@
 	{#if kept()}
 		<form onsubmit={create}>
 			<Field label="Name" placeholder="Short working title" bind:value={name} required />
-			<Field
-				label="What will be true when this succeeds"
-				placeholder="One sentence"
-				bind:value={outcome}
-				lines={2}
-			/>
 			<Select
 				label="Whose it is"
 				options={orgs}
 				bind:value={organization}
 				placeholder="Organization"
 			/>
-			<Select label="Stage" options={ENDEAVOR_STAGES} bind:value={stage} />
+			<Select
+				label="When"
+				options={ENDEAVOR_STAGES.filter((s) => s !== 'Done')}
+				bind:value={stage}
+			/>
 			{#if chosen && chosen.spheres.length === 0}
 				<Blank>
 					{chosen.name} is in no sphere yet, so this and its tasks will show under All spheres only.
@@ -95,7 +94,10 @@
 		/>
 		<Btn t="cool" href="/signin" label="Sign in" />
 	{/if}
-	<Note>Start with the outcome. Its tasks, and everything else, can be added once it exists.</Note>
+	<Note>
+		Name it as the outcome you want: “the site is live”, not “website”. What it will take, and its
+		tasks, are added on its own page once it exists.
+	</Note>
 </Screen>
 
 <style>

@@ -19,14 +19,27 @@
 	 *   icon?: string,
 	 *   hue?: 'wine'|'blue'|'night',
 	 *   href?: string|null,
+	 *   aside?: string,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 *
 	 * With `href`, the panel's head opens the record it is the panel of
 	 * (an endeavor, an owner): the whole head, words and all, with an
 	 * arrow to say so.
+	 *
+	 * `aside` is said on the right of the head, in red: on Action, the
+	 * organization an endeavor belongs to (Robert, UX levels: "Each
+	 * endeavor shows its organization on the right, in a distinct color").
 	 */
-	let { title, caption = '', icon = '', hue = 'wine', href = null, children } = $props();
+	let {
+		title,
+		caption = '',
+		icon = '',
+		hue = 'wine',
+		href = null,
+		aside = '',
+		children
+	} = $props();
 	import Icon from './Icon.svelte';
 </script>
 
@@ -37,6 +50,7 @@
 			<h2>{title}</h2>
 			{#if caption}<span class="cap">{caption}</span>{/if}
 		</span>
+		{#if aside}<span class="aside">{aside}</span>{/if}
 		{#if href}<span class="x" aria-hidden="true">›</span>{/if}
 	</svelte:element>
 	<div class="body">
@@ -107,6 +121,17 @@
 		line-height: 1.2;
 		color: var(--ink);
 		overflow-wrap: anywhere;
+	}
+	.aside {
+		flex: none;
+		max-width: 42%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-family: var(--font-display);
+		font-size: 14.5px;
+		font-weight: 700;
+		color: var(--brand-wine);
 	}
 	.cap {
 		font-size: 14px;
