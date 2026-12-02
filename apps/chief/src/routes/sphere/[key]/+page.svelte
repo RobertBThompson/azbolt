@@ -19,12 +19,13 @@
 	import { Blank, Btn, Delete, Lead, Row, SectionHead } from '$lib/kit';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { listPeople } from '$lib/pb.js';
+	import { listPeople, listPlans } from '$lib/pb.js';
 	import { kept, placeable, retire, sphereOf, spheres } from '$lib/spheres.svelte.js';
 	import { setSphere, shell } from '$lib/state.svelte.js';
 	import { buildOf, inSphere, progressOf, taskLine } from '$lib/work.js';
 	import { orgType } from '$lib/orgtypes.js';
 	import { needsAction, ruleLine, ruleSpheres, rulesInOrder } from '$lib/rules.js';
+	import { planLine } from '$lib/plans.js';
 	import { work } from '$lib/work.svelte.js';
 
 	const key = $derived(page.params.key ?? '');
@@ -51,6 +52,15 @@
 	/** @param {any[]} folk */
 	const contents = (folk) =>
 		inSphere(key, { people: folk, orgs: work.orgs, endeavors: work.endeavors, tasks: work.tasks });
+
+	/** @type {import('$lib/plans.js').Plan[]} */
+	let plans = $state([]);
+	let planFault = $state('');
+	listPlans().then((r) => {
+		plans = r.data;
+		planFault = r.source === 'error' ? (r.error ?? '') : '';
+	});
+	const plansHere = $derived(plans.filter((pl) => pl.sphere === key));
 
 	const rulesHere = $derived(
 		rulesInOrder(work.rules.filter((rl) => ruleSpheres(rl, work.orgs).includes(key)))
@@ -145,6 +155,27 @@
 					primary={false}
 					href="/people/add?sphere={encodeURIComponent(key)}"
 				/>
+
+				<!-- UX Level 2: "A Business Plan in two points, and a way to
+				     start one." None is needed: the sphere is enough. -->
+				<SectionHead label="Business plan" count={plansHere.length} />
+				{#each plansHere as pl (pl.id)}
+					<Row
+						t="warm"
+						title={pl.title}
+						meta={planLine(pl)}
+						href="/sphere/{key}/plans/{pl.id}"
+						trailing="›"
+						marked={pl.id === added}
+					/>
+				{/each}
+				{#if planFault}<Blank>{planFault}</Blank>{/if}
+				<Btn
+					t="warm"
+					primary={plansHere.length === 0}
+					label={plansHere.length ? 'Start another plan' : 'Start a plan in two points'}
+					href="/sphere/{key}/plans/new"
+				/>
 			{/if}
 
 			<SectionHead label="Now in {s.label}" count={c.now.length} />
@@ -200,7 +231,9 @@
 		{#if kept()}
 			<Delete
 				what={s.label}
-				warn="{uses} Its Build endeavor stays, under your own organization."
+				warn="{uses}{plansHere.length
+					? ` Its business ${plansHere.length === 1 ? 'plan goes' : 'plans go'} with it; what they pushed out stays.`
+					: ''} Its Build endeavor stays, under your own organization."
 				ondelete={async () => {
 					await retire(key);
 					if (shell.sphere === key) setSphere('all');

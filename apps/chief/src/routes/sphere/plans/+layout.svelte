@@ -1,25 +1,29 @@
 <script>
 	/**
-	 * Business plans is designed and not built. Signed out it shows the design with
-	 * samples; signed in it says so, rather than put sample records
-	 * beside an account's own.
+	 * Business plans. Signed in, the list of the account's own plans is
+	 * real (2 Dec): plans in two points, sections, and paragraphs pushed
+	 * out to endeavors and assets, under each sphere. The design screens
+	 * below it (talking a plan out, finance, gaps) are not built, and say
+	 * so rather than put sample records beside an account's own. Signed
+	 * out, the design shows with samples.
 	 */
 	import NotBuilt from '$lib/shell/NotBuilt.svelte';
+	import { page } from '$app/state';
 	import { session } from '$lib/session.svelte.js';
 
 	let { children } = $props();
 </script>
 
-{#if session.signedIn}
+{#if session.signedIn && page.url.pathname !== '/sphere/plans'}
 	<NotBuilt
 		title="Business plans"
 		back="/sphere"
-		will="A plan will tie to one organization and push out the endeavors, tasks and assets it calls for. The Sphere Game will live here too."
+		will="Talking a plan out, the finance pages and the gap checks will live here. The Sphere Game too."
 		meanwhile={[
 			{
-				href: '/work/endeavors',
-				title: 'Endeavors',
-				meta: 'Name an outcome and the tasks under it'
+				href: '/sphere/plans',
+				title: 'Your business plans',
+				meta: 'Two points per sphere, then sections, then push a paragraph out'
 			}
 		]}
 	/>

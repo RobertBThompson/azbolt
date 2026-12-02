@@ -28,6 +28,7 @@ const NOON = '2026-01-15 12:00:00.000Z';
    Keep in step with OWNED in apps/chief/src/lib/pb.js. */
 const OWNED = [
 	'rules',
+	'plans',
 	'sphere_overlaps',
 	'claims',
 	'tasks',
@@ -467,6 +468,24 @@ const task = await write('tasks', {
 	currency: 'USD'
 });
 await kept('tasks', task, { asset, effort: 'Medium', gain: 120000, organization: org });
+
+/* 1763102500: a plan in two points, and an endeavor pushed from it. */
+const plan = await write('plans', {
+	sphere,
+	title: 'Check plan',
+	purpose: 'Two points',
+	goals: 'First paragraph.\n\nSecond paragraph.'
+});
+if (await kept('plans', plan, { sphere, purpose: 'Two points' })) {
+	const pushed = await write('endeavors', {
+		name: 'Check pushed endeavor',
+		outcome: 'Second paragraph.',
+		organization: org,
+		stage: 'Now',
+		from_plan: plan
+	});
+	await kept('endeavors', pushed, { from_plan: plan });
+}
 
 /* 1763102400: rules, tied to organizations and followed through by an endeavor. */
 const rule = await write('rules', {

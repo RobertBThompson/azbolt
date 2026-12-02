@@ -71,6 +71,7 @@ const EXPECTED = {
 		'let_go',
 		'state',
 		'fixed',
+		'from_plan',
 		'archived',
 		'owner'
 	],
@@ -115,7 +116,29 @@ const EXPECTED = {
 		'archived',
 		'owner'
 	],
-	endeavors: ['name', 'outcome', 'organization', 'stage', 'sphere', 'archived', 'owner'],
+	endeavors: [
+		'name',
+		'outcome',
+		'organization',
+		'stage',
+		'sphere',
+		'from_plan',
+		'archived',
+		'owner'
+	],
+	plans: [
+		'sphere',
+		'title',
+		'purpose',
+		'summary',
+		'does',
+		'runs',
+		'ownership',
+		'operations',
+		'goals',
+		'archived',
+		'owner'
+	],
 	rules: [
 		'text',
 		'organizations',

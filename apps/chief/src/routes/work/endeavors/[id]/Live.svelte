@@ -132,6 +132,15 @@
 				trailing="↗"
 			/>
 		{/if}
+		{#if e.fromPlan}
+			<Row
+				t="warm"
+				href="/plans/{e.fromPlan}"
+				title="Pushed from a business plan"
+				meta="Open the plan it came from"
+				trailing="›"
+			/>
+		{/if}
 		{#each work.rules.filter((rl) => rl.endeavor === id) as rl (rl.id)}
 			<Row t="cool" href="/work/rules/{rl.id}" title="Keeps the rule" meta={rl.text} trailing="›" />
 		{/each}

@@ -6,6 +6,8 @@
 	 * empty sections is a demand, not a start.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import Mine from './Mine.svelte';
+	import { session } from '$lib/session.svelte.js';
 	import { Hero, Banner, Btn, Icon, Note, SectionHead } from '$lib/kit';
 	import { sphereOf } from '$lib/spheres.svelte.js';
 	import { shell } from '$lib/state.svelte.js';
@@ -31,44 +33,50 @@
 	];
 </script>
 
-<svelte:head><title>Business plan · Chief</title></svelte:head>
+<svelte:head
+	><title>{session.signedIn ? 'Business plans' : 'Business plan'} · Chief</title></svelte:head
+>
 
-<Screen back="/sphere" nav={false}>
-	<Hero
-		t="cool"
-		title="Tell me about Azbolt"
-		meta="Ninety seconds, out loud, in your own words. I will sort it into the standard sections."
-	/>
-	<Banner
-		t="cool"
-		title="You could start with"
-		meta="What you sell, who buys it, and what is in the way."
-	/>
-	<Btn t="ai" href="/sphere/plans/braindump" label="Start talking" />
-	<Btn primary={false} href="/sphere/plans/coverage" label="Type it instead" />
-	<Btn primary={false} href="/sphere/plans/overview" label="See an existing plan" />
+{#if session.signedIn}
+	<Mine />
+{:else}
+	<Screen back="/sphere" nav={false}>
+		<Hero
+			t="cool"
+			title="Tell me about Azbolt"
+			meta="Ninety seconds, out loud, in your own words. I will sort it into the standard sections."
+		/>
+		<Banner
+			t="cool"
+			title="You could start with"
+			meta="What you sell, who buys it, and what is in the way."
+		/>
+		<Btn t="ai" href="/sphere/plans/braindump" label="Start talking" />
+		<Btn primary={false} href="/sphere/plans/coverage" label="Type it instead" />
+		<Btn primary={false} href="/sphere/plans/overview" label="See an existing plan" />
 
-	<SectionHead label="A plan pushes out" t="warm" count={PUSHES.length} />
-	<p class="lede">
-		This plan sits in {sphere.name} and ties to an organization. Its goals and objectives stay here; what
-		the plan commits to goes out into the branches that already hold that kind of record.
-	</p>
-	<ul class="pushes">
-		{#each PUSHES as p (p.label)}
-			<li>
-				<span class="g"><Icon name={p.icon} size={16} /></span>
-				<span class="b">
-					<span class="t">{p.label}</span>
-					<span class="m">{p.meta}</span>
-				</span>
-			</li>
-		{/each}
-	</ul>
-	<Note>
-		Nothing is duplicated. A plan that sends an endeavor does not keep its own copy of it — the
-		endeavor lives in Action, and the plan points at it.
-	</Note>
-</Screen>
+		<SectionHead label="A plan pushes out" t="warm" count={PUSHES.length} />
+		<p class="lede">
+			This plan sits in {sphere.name} and ties to an organization. Its goals and objectives stay here;
+			what the plan commits to goes out into the branches that already hold that kind of record.
+		</p>
+		<ul class="pushes">
+			{#each PUSHES as p (p.label)}
+				<li>
+					<span class="g"><Icon name={p.icon} size={16} /></span>
+					<span class="b">
+						<span class="t">{p.label}</span>
+						<span class="m">{p.meta}</span>
+					</span>
+				</li>
+			{/each}
+		</ul>
+		<Note>
+			Nothing is duplicated. A plan that sends an endeavor does not keep its own copy of it — the
+			endeavor lives in Action, and the plan points at it.
+		</Note>
+	</Screen>
+{/if}
 
 <style>
 	.lede {

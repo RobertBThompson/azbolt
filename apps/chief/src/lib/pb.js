@@ -1100,7 +1100,8 @@ function endeavor(r) {
 		outcome: r.outcome ?? '',
 		organization: r.organization ?? '',
 		stage: STAGE_WAS[r.stage] ?? (r.stage || 'Now'),
-		sphere: r.sphere ?? ''
+		sphere: r.sphere ?? '',
+		fromPlan: r.from_plan ?? ''
 	};
 }
 
@@ -1137,6 +1138,153 @@ export function readWork() {
 		() => ({ ...sampleWork(), rules: sampleRules() }),
 		{ tasks: [], endeavors: [], orgs: [], rules: [] }
 	);
+}
+
+/* ── Business plans ──────────────────────────────────────────────────── */
+
+/** What a server without migration 1763102500 answers, said plainly. */
+const NO_PLANS =
+	'This server has no business plans yet. Restart PocketBase after the pull so the latest change applies.';
+
+/** @param {any} err */
+const planFault = (err) => (err?.status === 404 ? new Error(NO_PLANS) : err);
+
+/** @param {Record<string, any>} r @returns {import('./plans.js').Plan} */
+function plan(r) {
+	return {
+		id: r.id,
+		sphere: r.sphere ?? '',
+		title: r.title ?? '',
+		purpose: r.purpose ?? '',
+		summary: r.summary ?? '',
+		does: r.does ?? '',
+		runs: r.runs ?? '',
+		ownership: r.ownership ?? '',
+		operations: r.operations ?? '',
+		goals: r.goals ?? '',
+		created: r.created ?? ''
+	};
+}
+
+/** The account's plans. Signed out there are none: the samples are the design screens. */
+export function listPlans() {
+	return readOr(
+		async () => {
+			try {
+				const rows = await pb
+					.collection('plans')
+					.getFullList({ sort: 'created', filter: 'archived = null' });
+				return rows.map(plan);
+			} catch (/** @type {any} */ err) {
+				throw planFault(err);
+			}
+		},
+		() => /** @type {import('./plans.js').Plan[]} */ ([]),
+		/** @type {import('./plans.js').Plan[]} */ ([])
+	);
+}
+
+/** @param {string} id */
+export async function getPlan(id) {
+	try {
+		return plan(await pb.collection('plans').getOne(id));
+	} catch (/** @type {any} */ err) {
+		if (err?.status === 404) return null;
+		throw err;
+	}
+}
+
+/**
+ * A plan in two points: a title and a purpose (UX Level 2).
+ * @param {{ sphere: string, title: string, purpose: string }} f
+ */
+export async function createPlan(f) {
+	try {
+		return plan(
+			await pb.collection('plans').create({
+				sphere: f.sphere,
+				title: f.title.trim(),
+				purpose: f.purpose.trim(),
+				owner: ownerId()
+			})
+		);
+	} catch (/** @type {any} */ err) {
+		throw planFault(err);
+	}
+}
+
+/** @param {string} id @param {Partial<Omit<import('./plans.js').Plan, 'id'|'created'>>} f */
+export async function updatePlan(id, f) {
+	/** @type {Record<string, string>} */
+	const body = {};
+	for (const [k, v] of Object.entries(f)) body[k] = typeof v === 'string' ? v.trim() : v;
+	return plan(await pb.collection('plans').update(id, body));
+}
+
+/**
+ * What a plan has pushed out (UX Level 4), to follow up on.
+ * @param {string} id
+ * @returns {Promise<{ endeavors: import('./work.js').Endeavor[], assets: { id: string, name: string }[] }>}
+ */
+export async function pushedFrom(id) {
+	const filter = pb.filter('from_plan = {:id} && archived = null', { id });
+	const [endeavors, assets] = await Promise.all([
+		pb.collection('endeavors').getFullList({ sort: 'created', filter }),
+		pb.collection('assets').getFullList({ sort: 'created', filter })
+	]);
+	return {
+		endeavors: endeavors.map(endeavor),
+		assets: assets.map((a) => ({ id: a.id, name: a.name ?? '' }))
+	};
+}
+
+/**
+ * Push a paragraph to an endeavor, on an organization, pointing back at
+ * the plan. Its words become the outcome, cut to what an outcome holds.
+ * @param {string} planId
+ * @param {{ name: string, paragraph: string, organization: string }} f
+ */
+export async function pushToEndeavor(planId, f) {
+	return endeavor(
+		await pb.collection('endeavors').create({
+			name: f.name.trim(),
+			outcome: f.paragraph.replace(/\s+/g, ' ').trim().slice(0, 400),
+			organization: f.organization,
+			stage: 'Now',
+			from_plan: planId,
+			owner: ownerId()
+		})
+	);
+}
+
+/**
+ * Push a paragraph to an asset, held wholly by an organization,
+ * pointing back at the plan. Its value is given on its own page.
+ * @param {string} planId
+ * @param {{ name: string, organization: string }} f
+ */
+export async function pushToAsset(planId, f) {
+	const row = await pb.collection('assets').create({
+		name: f.name.trim(),
+		category: null,
+		state: 'Now',
+		fixed: false,
+		quantity: 1,
+		units: 10_000,
+		valuation: 'whole',
+		from_plan: planId,
+		owner: ownerId()
+	});
+	const d = new Date();
+	const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+	await createOwnership(
+		{ cls: 'organization', id: f.organization },
+		{ cls: 'asset', id: row.id },
+		'Owner',
+		10_000,
+		day
+	);
+	return row.id;
 }
 
 /* ── Rules ───────────────────────────────────────────────────────────── */
@@ -1259,6 +1407,7 @@ export async function updateEndeavor(id, f) {
  */
 const OWNED = [
 	'rules',
+	'plans',
 	'sphere_overlaps',
 	'claims',
 	'tasks',

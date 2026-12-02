@@ -35,8 +35,9 @@ export const EFFORTS = ['Small', 'Medium', 'Large'];
  *   it is simply its endeavor's.
  * @typedef {{
  *   id: string, name: string, outcome: string, organization: string, stage: string,
- *   sphere: string
+ *   sphere: string, fromPlan?: string
  * }} Endeavor  `sphere` is the one sphere a "Build" endeavor builds, or ''.
+ *   `fromPlan` is the business plan it was pushed from, if any.
  * @typedef {{ id: string, name: string, code: string, spheres: string[], self: boolean, person?: string }} WorkOrg  `person` is set on a person's own organization.
  */
 
