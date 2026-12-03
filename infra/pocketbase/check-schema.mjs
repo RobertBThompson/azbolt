@@ -309,10 +309,13 @@ if (users) {
 	/* Open on purpose for now: friends are getting accounts before any
 	   of this is public. It is listed rather than counted as a fault so
 	   that the state is deliberate and visible every time. */
+	/* PocketBase: an empty rule lets anyone in; null leaves it to admins. */
 	console.log(
-		users.createRule === null
+		users.createRule === ''
 			? '  · sign-up is open to anyone — deliberate while testing, close it before wider use'
-			: `  · sign-up is restricted: ${JSON.stringify(users.createRule)}`
+			: users.createRule === null
+				? '  · sign-up is closed: only an admin can make an account'
+				: `  · sign-up is restricted: ${JSON.stringify(users.createRule)}`
 	);
 }
 
