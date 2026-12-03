@@ -23,6 +23,7 @@
 	import { goto } from '$app/navigation';
 	import { ACTION_LENSES, ENDEAVOR_STAGES, nextOn, progressOf, spheresOf } from '$lib/work.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
+	import { endeavorThrough } from '$lib/inSight.js';
 	import { work, kept, load, orgOf } from '$lib/work.svelte.js';
 
 	/* The tab is kept in the address, as on Tasks, so coming back from an
@@ -55,13 +56,16 @@
 	/** @param {import('$lib/work.js').Endeavor} e */
 	const ofEndeavor = (e) => spheresOf(e, work.orgs);
 	const inStage = $derived(work.endeavors.filter((e) => e.stage === stage));
-	const list = $derived(inFocus(inStage, ofEndeavor));
+	/* One step out (step 6): an endeavor of an organization owned or
+	   managed from here, or led from here, stays in, quiet, saying how. */
+	const list = $derived(inFocus(inStage, ofEndeavor, endeavorThrough));
 	const none = $derived(kept() && work.endeavors.length === 0);
 	const tabs = $derived(
 		ENDEAVOR_STAGES.map((s) => {
 			const n = inFocus(
 				work.endeavors.filter((e) => e.stage === s),
-				ofEndeavor
+				ofEndeavor,
+				endeavorThrough
 			).length;
 			return s === 'Done' || !n ? s : `${s} ${n}`;
 		})
@@ -139,14 +143,14 @@
 		<FocusNote
 			what="endeavors here"
 			quiet={list.filter((x) => x.quiet).length}
-			hidden={outOfView(inStage, ofEndeavor)}
+			hidden={outOfView(inStage, ofEndeavor, endeavorThrough)}
 		/>
-		{#each list as { item: e, quiet } (e.id)}
+		{#each list as { item: e, quiet, through } (e.id)}
 			<Row
 				t="cool"
 				href="/work/endeavors/{e.id}"
 				title={e.name}
-				meta={line(e)}
+				meta={quiet ? `${through} · ${line(e)}` : line(e)}
 				trailing="›"
 				{quiet}
 				marked={e.id === added}

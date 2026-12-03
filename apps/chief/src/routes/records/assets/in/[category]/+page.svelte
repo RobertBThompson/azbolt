@@ -32,6 +32,7 @@
 		sumValue
 	} from '$lib/assets.js';
 	import { focused, inFocus, outOfView, totalInFocus } from '$lib/spheres.svelte.js';
+	import { assetShare, assetThrough } from '$lib/inSight.js';
 	import { Delete, FocusNote } from '$lib/kit';
 	import { goto } from '$app/navigation';
 	import { reopenBook } from '$lib/book.svelte.js';
@@ -64,12 +65,20 @@
 		})
 	);
 	/* Decision 10. An asset is in the spheres of whoever owns it. */
-	const list = $derived(inFocus(matching, (a) => a.spheres));
+	/* One step out stays in, quiet, and counts by its share (step 6). */
+	const list = $derived(
+		inFocus(
+			matching,
+			(a) => a.spheres,
+			(a) => assetThrough(a.id)
+		)
+	);
 	const total = $derived(
 		totalInFocus(
 			inCat,
 			(a) => a.spheres,
-			(a) => effectiveValue(a) ?? 0
+			(a) => effectiveValue(a) ?? 0,
+			(a) => assetShare(a.id)
 		)
 	);
 
@@ -104,7 +113,7 @@
 <Screen back="/records/assets" search nav={false}>
 	<PageHead
 		eyebrow={focused()
-			? `${money(total.focused)} in focus${total.related ? ` · ${money(total.related)} related` : ''}`
+			? `${money(total.focused)} in focus${total.related ? ` · ${money(total.related)} by share, one step out` : ''}`
 			: `${inCat.length} ${inCat.length === 1 ? 'asset' : 'assets'} · ${money(sumValue(inCat))}`}
 		title={all ? 'All assets' : categoryName(cat)}
 	/>
@@ -116,7 +125,11 @@
 	<FocusNote
 		what="assets here"
 		quiet={list.filter((x) => x.quiet).length}
-		hidden={outOfView(matching, (a) => a.spheres)}
+		hidden={outOfView(
+			matching,
+			(a) => a.spheres,
+			(a) => assetThrough(a.id)
+		)}
 	/>
 	<Field label="Search assets" placeholder="Name, organization, sphere, claim" bind:value={q} />
 	{#if flagged}
@@ -130,12 +143,12 @@
 		/>
 	{/if}
 
-	{#each list as { item: a, quiet } (a.id)}
+	{#each list as { item: a, quiet, through } (a.id)}
 		<Row
 			t="warm"
 			href="/records/assets/{a.id}"
 			title={a.name}
-			meta={meta(a)}
+			meta={quiet ? `${through} · ${meta(a)}` : meta(a)}
 			trailing={attention(a.id).length ? '⚠' : '›'}
 			{quiet}
 		/>

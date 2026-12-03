@@ -37,6 +37,7 @@
 	import { reveal } from '$lib/kit/reveal.js';
 	import { orgType } from '$lib/orgtypes.js';
 	import { inFocus, outOfView } from '$lib/spheres.svelte.js';
+	import { orgThrough } from '$lib/inSight.js';
 	import { openTasksOf } from '$lib/work.js';
 	import { work } from '$lib/work.svelte.js';
 
@@ -68,7 +69,13 @@
 		const found = shown(cards, show).filter(
 			(c) => !q || `${c.name} ${line(c)}`.toLowerCase().includes(q)
 		);
-		return inFocus(found, (c) => c.spheres);
+		/* One step out (step 6): an organization owned or managed from
+		   here stays in, quiet, saying how. */
+		return inFocus(
+			found,
+			(c) => c.spheres,
+			(c) => (c.org && c.kind !== 'you' ? orgThrough(c.org.id) : '')
+		);
 	});
 
 	/** @param {import('$lib/directory.js').Card} c */
@@ -111,11 +118,15 @@
 		<FocusNote
 			what="people and organizations"
 			quiet={visible.filter((x) => x.quiet).length}
-			hidden={outOfView(shown(cards, show), (c) => c.spheres)}
+			hidden={outOfView(
+				shown(cards, show),
+				(c) => c.spheres,
+				(c) => (c.org && c.kind !== 'you' ? orgThrough(c.org.id) : '')
+			)}
 		/>
 
 		<div class="grid">
-			{#each visible as { item: c, quiet } (c.key)}
+			{#each visible as { item: c, quiet, through } (c.key)}
 				{@const t = tasksOf(c)}
 				{@const a = assetsOf(c)}
 				<div
@@ -129,7 +140,7 @@
 							<TypeBadge code={c.org?.code ?? 'C'} showName={false} />
 							<span class="nm">{c.name}</span>
 						</span>
-						<span class="mt">{line(c)}</span>
+						<span class="mt">{quiet ? through : line(c)}</span>
 					</a>
 					<span class="foot">
 						<SphereTags keys={c.spheres} size="sm" />

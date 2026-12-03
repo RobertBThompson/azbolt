@@ -75,6 +75,7 @@
 	} from '$lib/assets.js';
 	import Worth from '$lib/report/Worth.svelte';
 	import { countLine } from '$lib/counts.js';
+	import { assetShare, assetThrough } from '$lib/inSight.js';
 	import { inFocus } from '$lib/spheres.svelte.js';
 	import { work } from '$lib/work.svelte.js';
 	import { dateOf, rankWork, taskSpheresOf } from '$lib/work.js';
@@ -100,7 +101,15 @@
 	/** @typedef {import('$lib/assets.js').AssetRow} AssetRow */
 	const all = /** @type {AssetRow[]} */ (Object.entries(ASSETS).map(([id, a]) => ({ id, ...a })));
 	const held = all.filter((a) => stateOf(a) !== 'Done');
-	const seen = $derived(inFocus(all, (a) => a.spheres));
+	/* One step out (step 6): an asset held by an organization that one
+	   in view owns part of or manages stays in, quiet, saying how. */
+	const seen = $derived(
+		inFocus(
+			all,
+			(a) => a.spheres,
+			(a) => assetThrough(a.id)
+		)
+	);
 	const hidden = $derived(held.length - seen.filter((x) => stateOf(x.item) !== 'Done').length);
 
 	const standing = $derived(
@@ -150,6 +159,22 @@
 			.filter(Boolean)
 			.join(' · ');
 	};
+	/** What a quiet row says: how it is reached, and what of it counts here.
+	 * @param {AssetRow} a @param {string} through */
+	const throughLine = (a, through) => {
+		const v = effectiveValue(a);
+		const part = assetShare(a.id);
+		return [
+			through,
+			v === null
+				? ''
+				: part > 0
+					? `${money(Math.round(v * part))} counts here`
+					: 'counts nothing here'
+		]
+			.filter(Boolean)
+			.join(' · ');
+	};
 	/** @param {AssetRow} a */
 	const valueOf = (a) => {
 		const v = effectiveValue(a);
@@ -159,13 +184,16 @@
 	/* Categories as places to look, counting what is in view and held. */
 	const categories = $derived(
 		ASSET_CATEGORIES.map((c) => {
-			const inIt = seen
-				.map((x) => x.item)
-				.filter((a) => a.category === c.id && stateOf(a) !== 'Done');
+			const inIt = seen.filter((x) => x.item.category === c.id && stateOf(x.item) !== 'Done');
+			/* Counted once: in full when in view, by share one step out. */
 			return {
 				...c,
 				n: inIt.length,
-				value: inIt.reduce((sum, a) => sum + (effectiveValue(a) ?? 0), 0)
+				value: inIt.reduce(
+					(sum, x) =>
+						sum + Math.round((effectiveValue(x.item) ?? 0) * (x.quiet ? assetShare(x.item.id) : 1)),
+					0
+				)
 			};
 		}).filter((c) => c.n || isMoneyCategory(c.id))
 	);
@@ -254,7 +282,7 @@
 			<Btn primary={false} href="/records/focus" label="Move assets between Now, Soon and Later" />
 		{/if}
 
-		{#each inTab as { item: a, quiet } (a.id)}
+		{#each inTab as { item: a, quiet, through } (a.id)}
 			{#if standing === 'Done'}
 				<Row href="/records/assets/{a.id}" title={a.name} meta="Let go · kept as a record" quiet />
 			{:else}
@@ -262,7 +290,7 @@
 					t="warm"
 					href="/records/assets/{a.id}"
 					title={a.name}
-					meta={assetLine(a)}
+					meta={quiet ? throughLine(a, through) : assetLine(a)}
 					trailing={valueOf(a)}
 					{quiet}
 					marked={a.id === added}

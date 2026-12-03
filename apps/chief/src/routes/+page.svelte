@@ -7,6 +7,7 @@
 	import { page } from '$app/stores';
 	import { sphereOf } from '$lib/spheres.svelte.js';
 	import Worth from '$lib/report/Worth.svelte';
+	import ShareWork from '$lib/report/ShareWork.svelte';
 
 	const viewId = 'home-view';
 	let view = $state(0);
@@ -259,6 +260,11 @@
 		<!-- The main report widget (UX levels, "Reports"): read only, and
 		     following the sphere being looked through. -->
 		<Worth href="/records?view=worth" />
+		<!-- Share and work for the sphere in view (stakes and sight, step 6):
+		     what those here hold of other organizations, what their tasks
+		     added, and what the open ones would. Shown only with something
+		     to say. -->
+		<ShareWork />
 
 		<!--
 			Every count here but the jot queue was a made-up number, and

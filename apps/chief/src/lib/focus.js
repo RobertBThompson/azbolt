@@ -13,9 +13,10 @@
  * it will be its own overlapping when the filter is selected"). The 50% /
  * 25% overlaps of decision 10 are retired.
  *
- * `quiet` stays on what a list gives back: it marks what is seen only
- * through something else, set back rather than left out. Nothing is
- * quiet yet; one step of share or control (build step 6) will be.
+ * `quiet` marks what is seen only through something else, set back
+ * rather than left out: one step of share or control (build step 6,
+ * sight.js). A list says how each of its records is reached with a
+ * `throughOf`, and a total how much of each counts with a `shareOf`.
  */
 
 /**
@@ -91,36 +92,64 @@ export function strength(spheres, focus, tree) {
 
 /**
  * A list as it reads through a focus: what is out of view left out, the
- * rest in the order it came in.
+ * rest in the order it came in. What is reached only one step out,
+ * through a share or control, stays in, quiet, with `through` saying
+ * how ("through Child2's 1 of 6 shares of Household Group").
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
  * @param {string} focus
  * @param {Tree} tree
- * @returns {{ item: T, strength: number, quiet: boolean }[]}
+ * @param {(item: T) => string} [throughOf]  how a record out of view is
+ *   reached one step out, or ''
+ * @returns {{ item: T, strength: number, quiet: boolean, through: string }[]}
  */
-export function throughFocus(items, spheresOf, focus, tree) {
-	if (focus === 'all') return items.map((item) => ({ item, strength: 100, quiet: false }));
+export function throughFocus(items, spheresOf, focus, tree, throughOf) {
+	if (focus === 'all')
+		return items.map((item) => ({ item, strength: 100, quiet: false, through: '' }));
 	const seen = within(focus, tree);
-	return items
-		.filter((item) => spheresOf(item).some((s) => seen.has(s)))
-		.map((item) => ({ item, strength: 100, quiet: false }));
+	/** @type {{ item: T, strength: number, quiet: boolean, through: string }[]} */
+	const out = [];
+	for (const item of items) {
+		if (spheresOf(item).some((s) => seen.has(s))) {
+			out.push({ item, strength: 100, quiet: false, through: '' });
+			continue;
+		}
+		const through = throughOf?.(item) ?? '';
+		if (through) out.push({ item, strength: 0, quiet: true, through });
+	}
+	return out;
 }
 
 /**
- * A total as it reads through a focus. `related` stays for what will be
- * seen only through something else; it is 0 until then.
+ * A total as it reads through a focus, counting each record once:
+ * `focused` is what is in view, in full; `related` is what is reached
+ * only one step out, by the share of it that counts here (`shareOf`,
+ * 0 to 1). Without a `shareOf` nothing one step out counts.
  * @template T
  * @param {T[]} items
  * @param {(item: T) => string[]} spheresOf
  * @param {(item: T) => number} valueOf
  * @param {string} focus
  * @param {Tree} tree
+ * @param {(item: T) => number} [shareOf]
  */
-export function focusTotal(items, spheresOf, valueOf, focus, tree) {
+export function focusTotal(items, spheresOf, valueOf, focus, tree, shareOf) {
 	let focused = 0;
-	for (const { item } of throughFocus(items, spheresOf, focus, tree)) focused += valueOf(item);
-	return { focused, related: 0 };
+	let related = 0;
+	if (focus === 'all') {
+		for (const item of items) focused += valueOf(item);
+		return { focused, related };
+	}
+	const seen = within(focus, tree);
+	for (const item of items) {
+		if (spheresOf(item).some((s) => seen.has(s))) focused += valueOf(item);
+		else if (shareOf) {
+			const part = shareOf(item);
+			if (part > 0) related += Math.round(valueOf(item) * part);
+		}
+	}
+	return { focused, related };
 }
 
 /**

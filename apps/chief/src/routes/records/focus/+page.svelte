@@ -19,6 +19,7 @@
 	import { ASSETS, effectiveValue, money, ownBook, stateOf } from '$lib/assets.js';
 	import { updateAsset } from '$lib/pb.js';
 	import { inFocus } from '$lib/spheres.svelte.js';
+	import { assetThrough } from '$lib/inSight.js';
 	import { onDestroy } from 'svelte';
 
 	const STANDING = ['Now', 'Soon', 'Later'];
@@ -30,7 +31,14 @@
 			.filter((a) => stateOf(a) !== 'Done')
 			.sort((x, y) => x.name.localeCompare(y.name))
 	);
-	const seen = $derived(inFocus(held, (a) => a.spheres));
+	/* One step out stays in, quiet, saying how (step 6). */
+	const seen = $derived(
+		inFocus(
+			held,
+			(a) => a.spheres,
+			(a) => assetThrough(a.id)
+		)
+	);
 
 	/** Where each stands now, as tapped. */
 	let where = $state(
@@ -86,10 +94,10 @@
 	/>
 	{#if fault}<Alert title="Not saved" meta={fault} />{/if}
 
-	{#each seen as { item: a, quiet } (a.id)}
+	{#each seen as { item: a, quiet, through } (a.id)}
 		<div class="item" class:quiet>
 			<span class="name">{a.name}</span>
-			<span class="meta">{line(a)}</span>
+			<span class="meta">{quiet ? `${through} · ${line(a)}` : line(a)}</span>
 			<Seg
 				small
 				t="warm"
