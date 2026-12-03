@@ -4,10 +4,11 @@
 	 * Equity (stakes and sight, step 6).
 	 *
 	 * For the sphere being looked through:
-	 * - **Share**: what the organizations here hold of other
-	 *   organizations, by their shares ("Child2's 1 of 6 shares of
-	 *   Household Group: $100"). A breakdown, not more value: what is
-	 *   counted in Value already is counted there.
+	 * - **Share**: what the organizations here hold of organizations one
+	 *   step out, by their shares ("Child2's 1 of 6 shares of Household
+	 *   Group: $183.33"). The same figure Value · Owed · Equity gives as a
+	 *   share held one step out; a share of an organization in view is in
+	 *   Value through it, and listed on its own page.
 	 * - **Work**: what the tasks they did added, from the rises logged
 	 *   with who did them.
 	 * - What the open tasks here would add, and how much of it counts here.
@@ -17,10 +18,10 @@
 	 * an empty box.
 	 */
 	import { onMount } from 'svelte';
-	import { ASSETS, LINKS, ORGS, RISES, money, netWorthOf } from '$lib/assets.js';
+	import { ASSETS, LINKS, ORGS, RISES, money } from '$lib/assets.js';
 	import { book, openBook } from '$lib/book.svelte.js';
 	import { isRated, worthOf } from '$lib/counts.js';
-	import { assetShare, seeing, taskThrough } from '$lib/inSight.js';
+	import { assetShare, outsideWorth, seeing, taskThrough } from '$lib/inSight.js';
 	import { adds } from '$lib/rises.js';
 	import { projection, sharesHeld, workDone } from '$lib/shareWork.js';
 	import { inFocus, sphereOf } from '$lib/spheres.svelte.js';
@@ -56,7 +57,7 @@
 			sight,
 			LINKS,
 			/** @type {Record<string, import('$lib/sight.js').Org>} */ (ORGS),
-			(id) => netWorthOf(id)
+			outsideWorth
 		);
 		const done = workDone(sight, RISES);
 		const open = inFocus(
@@ -128,8 +129,8 @@
 			</p>
 		{/each}
 		<p class="meta quiet">
-			Read only. Share is what those here hold of other organizations; Work is what their finished
-			tasks added.
+			Read only. Share is what those here hold of organizations one step out; Work is what their
+			finished tasks added.
 		</p>
 	</section>
 {/if}

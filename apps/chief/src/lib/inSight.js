@@ -81,15 +81,13 @@ export const orgShare = (id) =>
 	rules.shareInView(id, seeing(), /** @type {Record<string, rules.Org>} */ (ORGS));
 
 /**
- * What the organizations reached one step out add, by the shares held
- * from here: their assets, their debts, and how much can never be
- * cashed, in cents. Control alone adds nothing.
+ * What heldOutside reads, from the open book.
+ * @param {rules.Sight} sight
+ * @returns {rules.Holdings}
  */
-export function reachedWorth() {
-	const sight = seeing();
+function holdings(sight) {
 	const orgs = /** @type {Record<string, rules.Org>} */ (ORGS);
-	/** @type {rules.Holdings} */
-	const b = {
+	return {
 		links: LINKS,
 		orgs,
 		assets: ASSETS,
@@ -97,6 +95,28 @@ export function reachedWorth() {
 		loans: Object.values(LIABILITIES),
 		assetInView: (id) => rules.assetSeen(holdersOf(id), sight, orgs).direct
 	};
+}
+
+/**
+ * What an organization one step out is worth from here: all it holds
+ * that is not counted in full already, less what it owes, in cents.
+ * @param {string} id
+ */
+export function outsideWorth(id) {
+	const sight = seeing();
+	const h = rules.heldOutside(id, sight, holdings(sight));
+	return Math.round(h.value - h.owed);
+}
+
+/**
+ * What the organizations reached one step out add, by the shares held
+ * from here: their assets, their debts, and how much can never be
+ * cashed, in cents. Control alone adds nothing.
+ */
+export function reachedWorth() {
+	const sight = seeing();
+	const orgs = /** @type {Record<string, rules.Org>} */ (ORGS);
+	const b = holdings(sight);
 	const out = { value: 0, owed: 0, never: 0 };
 	for (const id of sight.reached.keys()) {
 		const share = rules.shareInView(id, sight, orgs);

@@ -20,11 +20,13 @@ const worth = (/** @type {string} */ id) => (id === 'hg' ? 60000 : 0);
 const kid2 = sightOf(new Set(['kid2']), orgs, links);
 const all = sightOf(null, orgs, links);
 
-test("Share: Child2's sixth of Household Group is $100", () => {
+test("Share: Child2's sixth of Household Group is $100; in view, none", () => {
 	assert.deepEqual(sharesHeld(kid2, links, orgs, worth), [
 		{ holder: 'c2', held: 'hg', units: 1, total: 6, worth: 10000 }
 	]);
-	assert.equal(sharesHeld(all, links, orgs, worth).length, 3);
+	assert.equal(sharesHeld(all, links, orgs, worth).length, 0);
+	const family = sightOf(new Set(['family', 'kid2', 'kid3']), orgs, links);
+	assert.deepEqual(sharesHeld(family, links, orgs, worth), []);
 });
 
 test('Work: what the chores Child2 did added', () => {

@@ -2,9 +2,13 @@
  * Share and work (stakes and sight, step 6): two read-only figures, both
  * in dollars, so they add up with everything else.
  *
- * - **Share**: what the organizations in view hold of other
- *   organizations, by their shares. Child2: a sixth of Household Group,
- *   which holds Household Goodwill.
+ * - **Share**: what the organizations in view hold of organizations one
+ *   step out, by their shares. Child2: a sixth of Household Group, which
+ *   holds Household Goodwill. A share of an organization that is itself
+ *   in view is not listed: it is in Value already, through that
+ *   organization (the partners' sixths are on Household Group's page).
+ *   So Share is the same figure as "a share held one step out" in Value
+ *   · Owed · Equity, and under All spheres there is none.
  * - **Work**: what the tasks they did added, from the rises logged with
  *   who did them. Child2: the token from sweeping the kitchen.
  *
@@ -27,12 +31,13 @@ const USUAL_SHARES = 10_000;
  */
 
 /**
- * Shares the organizations in view hold of other organizations, largest
- * first.
+ * Shares the organizations in view hold of organizations one step out,
+ * largest first.
  * @param {Sight} sight
  * @param {Link[]} links
  * @param {Record<string, Org>} orgs
- * @param {(orgId: string) => number} worthOf  an organization's net worth, in cents
+ * @param {(orgId: string) => number} worthOf  what an organization one step out
+ *   is worth, in cents: what it holds less what it owes
  * @returns {{ holder: string, held: string, units: number, total: number, worth: number }[]}
  */
 export function sharesHeld(sight, links, orgs, worthOf) {
@@ -41,7 +46,7 @@ export function sharesHeld(sight, links, orgs, worthOf) {
 		if (l.role !== 'Owner') continue;
 		if (l.owner.cls !== 'organization' || l.owned.cls !== 'organization') continue;
 		if (l.owner.id === l.owned.id) continue;
-		if (!sight.all && !sight.inView.has(l.owner.id)) continue;
+		if (sight.all || !sight.inView.has(l.owner.id) || sight.inView.has(l.owned.id)) continue;
 		const total = orgs[l.owned.id]?.units || USUAL_SHARES;
 		const units = l.units ?? 0;
 		out.push({
