@@ -3,18 +3,62 @@
 	 * B3 Work — W1 Endeavors.
 	 * Each row carries the next action, not just a percentage. A list of
 	 * progress bars tells you nothing you can act on.
+	 *
+	 * Each endeavor belongs to one organization (decision 16), named on
+	 * its row, and its open tasks are counted from the tasks themselves.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Hero, Banner, Tabs, Row, Seg, Alert, Btn, Note } from '$lib/kit';
+	import { Hero, Banner, Filter, Row, Seg, Alert, Btn, Note, SourceNote, Blank } from '$lib/kit';
 	import { page } from '$app/stores';
+	import { currentBook } from '$lib/assets.js';
+	import { focusView } from '$lib/focus.js';
+	import { shell, status, work } from '$lib/state.svelte.js';
+	import { ENDEAVOR_STATES, endeavorRows, viewEndeavorSpheres, endeavorStateOf, endeavorStatus, sortByOrgName } from '$lib/tasks.js';
+	import { ACTION_LENSES } from '$lib/work-nav.js';
+	import { reachNote } from '$lib/reach.js';
 
-	const LENSES = [
-		{ label: 'Tasks', href: '/work', icon: 'task' },
-		{ label: 'Endeavors', href: '/work/endeavors', icon: 'action' }
-	];
+	const book = $derived(currentBook());
+	const ORGS = $derived(/** @type {Record<string, any>} */ (book.orgs));
+	// Now, Soon, Later and Done: the same stages as tasks and assets.
+	const rows = $derived(endeavorRows(work.endeavors));
+	// The header sphere switcher is the filter (decision 10). This page
+	// used to ignore it, so the list never changed.
+	const focused = $derived(
+		focusView(rows, (e) => viewEndeavorSpheres(e, book), shell.sphere, shell.overlaps).map((r) => r.item)
+	);
+	const shownRows = $derived(
+		sortByOrgName(
+			focused.filter((e) => endeavorStateOf(e.state) === active),
+			ORGS
+		)
+	);
+	const hidden = $derived(rows.length - focused.length);
+	/** @param {import('$lib/tasks.js').Endeavor & { id: string }} e */
+	const meta = (e) => {
+		// Worked out from its milestones and tasks (decision 20).
+		const how = endeavorStatus(e.id, e, work.tasks, work.milestones);
+		const n = how.open;
+		return [
+			how.progress ? `${Math.round(how.progress * 100)}%` : '',
+			how.next ? `next: ${how.next.toLowerCase()}` : '',
+			`${n} open task${n === 1 ? '' : 's'}`,
+			// Reached through ownership (step 5): "through Child2's 1/6".
+			e.org ? reachNote({ cls: 'organization', id: e.org }, shell.sphere, book) : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	};
 
-	let active = $state(0);
+	/** @type {string} */
+	let active = $state('now');
+	const stageItems = $derived(
+		ENDEAVOR_STATES.map((s) => ({
+			key: s.key,
+			label: s.label,
+			count: focused.filter((e) => endeavorStateOf(e.state) === s.key).length
+		}))
+	);
 	let keep = $state(0);
 	const view = $derived($page.url.searchParams.get('state') ?? 'default');
 </script>
@@ -22,7 +66,7 @@
 <svelte:head><title>Endeavors · Chief</title></svelte:head>
 
 <Screen>
-	<LensSwitch label="Action view" items={LENSES} at="/work/endeavors" />
+	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/endeavors" />
 
 	{#if view === 'empty'}
 		<!-- The empty state is the glossary: this is where the word
@@ -58,22 +102,25 @@
 		/>
 		<Note>Nothing is overwritten until you choose. Both versions stay in placement history.</Note>
 	{:else}
-		<Tabs items={['Active', 'Planned', 'Done']} {active} onpick={(i) => (active = i)} />
-		<Row
-			t="cool"
-			href="/work/endeavors/website"
-			title="Website launch"
-			meta="68% · next: approve homepage"
-			trailing="›"
-		/>
-		<Row
-			t="cool"
-			href="/work/endeavors/build"
-			title="Build pilot"
-			meta="42% · 2 items waiting on Daniel"
-			trailing="›"
-		/>
-		<Row t="cool" title="AME research" meta="Starts Monday" trailing="›" />
 		<Btn t="cool" href="/work/endeavors/new" label="New endeavor" />
+		<Filter label="Stage" items={stageItems} bind:active t="cool" />
+		{#each shownRows as e (e.id)}
+			<Row
+				t="cool"
+				href="/work/endeavors/{e.id}"
+				title={e.name}
+				meta={meta(e)}
+				aside={ORGS[e.org]?.name ?? ''}
+				trailing="›"
+			/>
+		{:else}
+			<Blank>Nothing in {ENDEAVOR_STATES.find((s) => s.key === active)?.label ?? 'Now'} yet.</Blank>
+		{/each}
+		{#if shell.sphere !== 'all' && hidden}
+			<Note>
+				{hidden} more in organizations whose spheres have no overlap with this one. All spheres shows everyone.
+			</Note>
+		{/if}
+		<SourceNote source={status.source} />
 	{/if}
 </Screen>

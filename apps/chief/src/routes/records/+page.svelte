@@ -1,76 +1,193 @@
 <script>
 	/**
-	 * The Asset tab.
+	 * The Asset home, by UX level.
 	 *
-	 * Three numbers, then four doors. Net worth is on the strip because it
-	 * is a number Chief always knows — assets minus liabilities, worked
-	 * out from the records, never something to go and ask for.
-	 *
-	 * The doors are the four things a Chief does with what they hold:
-	 * look at it, follow the money it earns and costs, see who holds it,
-	 * and see what has happened to it. Each says what is behind it before
-	 * it is opened, so the page is worth a glance even with nowhere to go.
-	 *
-	 * There is no All · Personal · Work filter. That split is what
-	 * spheres replaced, and the sphere is already named at the top of the
-	 * screen.
+	 * Level 1 is a calm list of names and a way to add one by name.
+	 * Level 2 adds a small stage control on each row and a simple
+	 * Now / Soon / Later / Done filter (Now first). Level 3 shows the
+	 * organization and category as quiet chips. Level 4 brings Open
+	 * tasks and Recent changes in only once they have something to
+	 * show. Value, Owed and Equity stay a small line to the Dash.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Stats, Row, Btn, SourceNote } from '$lib/kit';
-	import {
-		activeAssets,
-		assetValue,
-		owedTotal,
-		netWorth,
-		short,
-		signed,
-		categorySummary,
-		needingAttention,
-		cashFor,
-		cashTotals,
-		upcomingPayment,
-		dayLabel,
-		inSentence,
-		LINKS,
-		ownershipTree,
-		events
-	} from '$lib/assets.js';
+	import { Alert, Blank, Btn, Expander, Filter, Row, SourceNote } from '$lib/kit';
+	import { ASSET_STAGES, assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
+	import { status, shell, work } from '$lib/state.svelte.js';
+	import { focusView } from '$lib/focus.js';
+	import { assetHomeList, sphereEquity, tokenTotals, workHint } from '$lib/asset-board.js';
+	import { withNext } from '$lib/nav.js';
+	import { sphereName } from '$lib/rows.js';
+	import AssetHomeRow from './AssetHomeRow.svelte';
 
-	const count = activeAssets().length;
-	const categories = categorySummary().used.length;
-	const attn = needingAttention().length;
-	const net = cashTotals(cashFor('month')).net;
-	const due = upcomingPayment();
-	const loose = ownershipTree().loose.length;
-	const last = events()[0];
+	let stage = $state('now');
+	let moreTasks = $state(false);
+	let moreRecent = $state(false);
+	const PEEK = 4;
 
-	const assetsLine =
-		`${count} assets in ${categories} categories` + (attn ? ` · ${attn} need attention` : '');
-	const moneyLine =
-		`Net ${signed(net)} this month` +
-		(due ? ` · ${due.l.name.toLowerCase()} due ${inSentence(dayLabel(due.due))}` : '');
-	const ownershipLine =
-		`${LINKS.length} ownership links` +
-		(loose ? ` · ${loose} ${loose === 1 ? 'asset has' : 'assets have'} no owner` : '');
-	const activityLine = last
-		? `${last.type} · ${last.name} · ${inSentence(last.when)}`
-		: 'Nothing yet';
+	const book = $derived(currentBook());
+	const home = $derived(
+		assetHomeList(book, work.tasks, {
+			sphere: shell.sphere,
+			overlaps: shell.overlaps,
+			stage,
+			now: new Date(),
+			focusView
+		})
+	);
+	const stageName = $derived(ASSET_STAGES.find((s) => s.key === stage)?.label ?? 'Now');
+	const stageItems = $derived(
+		ASSET_STAGES.map((s) => ({ key: s.key, label: s.label, count: home.stageCounts[s.key] ?? 0 }))
+	);
+	// Inside a sphere each asset counts by its share (step 5); tokens apart.
+	const nowIds = $derived(home.inSphere.filter((id) => stageOf(assetOf(id, book)) === 'now'));
+	const fig = $derived(sphereEquity(nowIds, shell.sphere, new Date(), book));
+	const tokens = $derived(
+		tokenTotals(nowIds, shell.sphere, book)
+			.map((t) => valueWithUnit({ unit: t.unit, value: t.total }))
+			.join(', ')
+	);
+	const taskRows = $derived(moreTasks ? home.todo : home.todo.slice(0, PEEK));
+	const recentRows = $derived(moreRecent ? home.recent : home.recent.slice(0, PEEK));
+	const where = $derived(shell.sphere && shell.sphere !== 'all' ? sphereName(shell.sphere) : '');
+
+	/** @param {import('$lib/tasks.js').Task & { id: string }} t */
+	const taskMeta = (t) => [t.when, workHint(t)].filter(Boolean).join(' · ');
 </script>
 
 <svelte:head><title>Asset · Chief</title></svelte:head>
 
 <Screen>
-	<Stats
-		items={[
-			[short(assetValue()), 'Asset value'],
-			[short(owedTotal()), 'Liabilities'],
-			[short(netWorth()), 'Net worth']
-		]}
-	/>
-	<Row t="warm" href="/records/assets" title="Assets" icon="asset" hue="wine" meta={assetsLine} trailing="›" />
-	<Row t="warm" href="/records/money" title="Money" icon="cash" hue="green" meta={moneyLine} trailing="›" />
-	<Row t="warm" href="/records/ownership" title="Ownership" icon="people" hue="blue" meta={ownershipLine} trailing="›" />
-	<Row t="warm" href="/records/activity" title="Activity" icon="today" hue="night" meta={activityLine} trailing="›" />
-	<Btn t="warm" href="/records/assets/new" label="Add asset" />
-	<SourceNote source="fixture" />
+	<Btn t="warm" href={withNext('/records/assets/new', '/records')} label="+ Add asset" />
+
+	{#if status.error}
+		<Alert title={status.error} />
+	{/if}
+
+	{#if !home.emptySphere}
+		<Filter label="Stage" items={stageItems} bind:active={stage} t="warm" />
+	{/if}
+
+	{#if home.emptySphere}
+		<Blank>Name your first asset. A name is enough.</Blank>
+	{:else if !home.listed.length}
+		<Blank>Nothing in {stageName} yet.</Blank>
+	{:else}
+		<div class="list">
+			{#each home.listed as id (id)}
+				<AssetHomeRow {id} {book} focus={shell.sphere} />
+			{/each}
+		</div>
+	{/if}
+
+	{#if where && home.hidden > 0}
+		<p class="aside">{home.hidden} more {home.hidden === 1 ? 'asset is' : 'assets are'} in other spheres.</p>
+	{/if}
+
+	{#if home.todo.length}
+		<Expander label="Open tasks" t="cool" count={home.todo.length} open={true}>
+			{#each taskRows as t (t.id)}
+				<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta={taskMeta(t)} trailing="›" />
+			{/each}
+			{#if home.todo.length > PEEK && !moreTasks}
+				<button type="button" class="more" onclick={() => (moreTasks = true)}>
+					{home.todo.length - PEEK} more
+				</button>
+			{/if}
+		</Expander>
+	{/if}
+
+	{#if home.recent.length}
+		<Expander label="Recent changes" t="warm" count={home.recent.length} open={false}>
+			{#each recentRows as row (row.id)}
+				<Row t={row.kind === 'task' ? 'cool' : 'warm'} href={row.href} title={row.line} trailing={row.when} />
+			{/each}
+			{#if home.recent.length > PEEK && !moreRecent}
+				<button type="button" class="more" onclick={() => (moreRecent = true)}>
+					{home.recent.length - PEEK} more
+				</button>
+			{/if}
+		</Expander>
+	{/if}
+
+	<nav class="jumps" aria-label="Related records">
+		<a href="/records/money">Money accounts</a>
+		<a href="/records/ownership">Ownership</a>
+	</nav>
+
+	<p class="report-line">
+		<a href="/?view=dash">
+			Value {short(fig.value.total)} · Owed {short(fig.owed)} · Equity {short(fig.equity)}{tokens ? ` · ${tokens}` : ''}{where
+				? ' · by share'
+				: ''} — on the Dash
+		</a>
+	</p>
+	<SourceNote source={status.source} />
 </Screen>
+
+<style>
+	.list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.aside {
+		margin: 2px 4px 0;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.more {
+		display: block;
+		margin: 4px 0 0;
+		padding: 8px 4px;
+		border: 0;
+		background: transparent;
+		font-family: var(--font-display);
+		font-size: 14.5px;
+		font-weight: 700;
+		color: var(--ink-2);
+		cursor: pointer;
+		text-align: left;
+	}
+	.more:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.jumps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px;
+		padding: 8px 4px 0;
+	}
+	.jumps a {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.jumps a:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.report-line {
+		margin: 8px 4px 0;
+		padding: 0;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.4;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.report-line a {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.report-line a:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+</style>

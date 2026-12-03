@@ -8,6 +8,11 @@
 	 * the proof, the attributes, what is owed against it, what work it is
 	 * tied to, and what has happened to it.
 	 *
+	 * An asset can sit inside another (decision 6). The page says which,
+	 * and whose figure counts: a part of a whole-valued asset shows its
+	 * own figure but is counted in its parent's; a sum-of-parts asset has
+	 * no figure of its own.
+	 *
 	 * Verified, Insured and Stored are read off the claims on file. They
 	 * are never set by hand, so the word cannot outlive the evidence.
 	 */
@@ -22,30 +27,109 @@
 		SectionHead,
 		Facts,
 		Btn,
-		Blank
+		Blank,
+		ConfirmDelete,
+		Note,
+		Tabs
 	} from '$lib/kit';
-	import { ENDEAVORS, ORGS } from '$lib/data.js';
+	import { ENDEAVORS } from '$lib/data.js';
+	import { currentBook } from '$lib/assets.js';
 	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
+	import { withNext } from '$lib/nav.js';
 	import {
-		ASSETS,
+		ASSET_STAGES,
+		assetEquity,
+		assetOf,
+		assetRow,
+		assetSpheres,
 		attention,
 		categoryName,
+		ASSET_UNITS,
 		events,
+		isMoneyUnit,
 		money,
+		valueWithUnit,
 		owedAgainst,
 		ownerLine,
 		ownersOf,
+		parentOf,
+		partsOf,
+		stageOf,
 		statuses,
+		valueModeOf,
+		valueText,
 		valuedLine
 	} from '$lib/assets.js';
+	import { shell, status } from '$lib/state.svelte.js';
+	import { assetControl } from '$lib/holdings.js';
+	import { countedShare, reachNote } from '$lib/reach.js';
+	import { sphereName } from '$lib/rows.js';
+	import { removeAsset, saveAssetStage } from '$lib/live.js';
+	import { isLastMoneyAccount, LAST_MONEY_MESSAGE } from '$lib/foundations.js';
+	import { isMoneyCategory } from '$lib/money.js';
 
-	const id = $derived(ASSETS[$page.params.id ?? ''] ? ($page.params.id ?? '') : 'nfta-014');
-	const a = $derived(ASSETS[id]);
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+
+	// The layout load has already refused an id that is not in the book.
+	const id = $derived($page.params.id ?? '');
+	const a = $derived(data.asset);
 	const why = $derived(attention(id));
 	const marks = $derived(statuses(a));
 	const owners = $derived(ownersOf({ cls: 'asset', id }));
+	// Who decides and manages it, directly and up the chain ("Through B").
+	const control = $derived(assetControl(id, currentBook()));
+	// Control has its own rows below, so the Owner row names owners only.
+	const ownerMeta = $derived(
+		ownerLine(id)
+			.split(', ')
+			.filter((s) => !/ · Control$/.test(s))
+			.join(', ') || 'Only controlled, no owner written down'
+	);
+	// Seen through a sphere (step 5): the share it counts, and how.
+	const share = $derived(countedShare(id, shell.sphere, currentBook()));
+	const via = $derived(reachNote({ cls: 'asset', id }, shell.sphere, currentBook()));
+	const shareText = $derived.by(() => {
+		if (shell.sphere === 'all' || share >= 1 || a.value === null) return '';
+		const part = Number((a.value * share).toFixed(2));
+		const of = isMoneyUnit(a) ? `${money(part)} of ${money(a.value)}` : `${part.toLocaleString('en-US')} of ${valueWithUnit(a)}`;
+		return [of, via].filter(Boolean).join(' · ');
+	});
 	const owed = $derived(owedAgainst(id));
+	const fig = $derived(assetEquity(id));
 	const history = $derived(events(id));
+	const row = $derived(assetRow(id));
+	const parent = $derived(parentOf(id));
+	const parentAsset = $derived(parent ? assetOf(parent) : null);
+	const parts = $derived(partsOf(id).map((p) => assetRow(p)));
+	const byParts = $derived(valueModeOf(a) === 'parts');
+	const headMeta = $derived(
+		(a.storage || '').trim() ||
+			(a.blurb || '').replace(/\s*Nobody has been written down as its owner\.?/i, '').trim()
+	);
+	const valueFact = $derived(
+		byParts && row.rollup
+			? `${valueText(row.rollup)} · sum of its parts`
+			: parent && valueModeOf(parentAsset) === 'whole'
+				? `${fig.value === null ? 'No value yet' : money(fig.value)} · counted in ${parentAsset?.name}`
+				: fig.value === null
+					? isMoneyCategory(a.category)
+						? 'No balance yet'
+						: 'No value yet'
+					: valuedLine(a)
+	);
+
+	const loanHref = $derived.by(() => {
+		const orgOwner = owners.find((l) => l.role === 'Owner' && l.owner.cls === 'organization');
+		const borrower = orgOwner?.owner.id ?? currentBook().chief ?? '';
+		const q = new URLSearchParams({ asset: id });
+		if (borrower) q.set('borrower', borrower);
+		return withNext(`/records/money/liabilities/new?${q}`, `/records/assets/${id}`);
+	});
 
 	const ownerHref = $derived(
 		owners.length === 1
@@ -54,6 +138,28 @@
 				? `/records/ownership?owned=${id}`
 				: `/records/ownership/add?owned=${id}`
 	);
+
+	const at = $derived(ASSET_STAGES.findIndex((s) => s.key === stageOf(a)));
+	const lastMoney = $derived(isLastMoneyAccount(id, currentBook()));
+
+	let deleting = $state(false);
+	let staging = $state(false);
+
+	/** @param {import('$lib/assets.js').AssetStage} stage */
+	async function moveStage(stage) {
+		if (staging || stage === stageOf(a)) return;
+		staging = true;
+		await saveAssetStage(id, stage);
+		staging = false;
+	}
+
+	async function remove(opts = {}) {
+		if (deleting) return;
+		deleting = true;
+		const ok = await removeAsset(id, opts);
+		deleting = false;
+		if (ok) goto('/records/assets');
+	}
 
 	const facts = $derived([
 		{ label: 'Rights', value: a.rights || '—' },
@@ -67,13 +173,18 @@
 
 <svelte:head><title>{a.name} · Chief</title></svelte:head>
 
-<Screen back="/records/assets/in/{a.category}" nav={false}>
-	<PageHead eyebrow={categoryName(a.category)} title={a.name} meta={a.blurb} />
+<Screen back="/records/assets/in/{a.category}" backLabel="Back to {a.category === 'money' ? 'Money' : categoryName(a.category)}" nav={false}>
+	<PageHead eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
 	{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
-	<SphereTags keys={a.spheres} />
+	<SphereTags keys={assetSpheres(id)} />
 
-	{#if a.letGo}
-		<Banner title="Let go" meta="No longer held. The record and its history stay." />
+	<Tabs
+		items={ASSET_STAGES.map((s) => s.label)}
+		active={at < 0 ? 0 : at}
+		onpick={(i) => moveStage(ASSET_STAGES[i].key)}
+	/>
+	{#if stageOf(a) === 'done'}
+		<Banner title="Done" meta="No longer an asset. The record and its history stay." />
 	{:else if why.length}
 		<Alert title="Needs attention" meta={why.join(' · ')} />
 	{/if}
@@ -82,49 +193,88 @@
 		t="warm"
 		href={ownerHref}
 		title="Owner"
-		meta={ownerLine(id)}
-		trailing={owners.length ? '›' : '⚠'}
+		meta={owners.length ? ownerMeta : 'Nobody has been written down as its owner'}
+		trailing={owners.length ? '›' : 'Add'}
 	/>
-	<Row
-		t="warm"
-		href="/records/assets/{id}/valuation"
-		title="Value"
-		meta={valuedLine(a)}
-		trailing={a.value === null ? '⚠' : '›'}
+	{#each control as r (r.node.id)}
+		<Row
+			t="cool"
+			href="/organizations/{r.node.id}"
+			title="Control · {ORGS[r.node.id]?.name ?? 'Organization'}"
+			meta={r.direct ? r.note || 'Decides and manages' : `Through ${r.via.join(' → ')}`}
+			trailing="›"
+		/>
+	{/each}
+	{#if shareText}
+		<Row t="warm" title="Counted in {sphereName(shell.sphere)}" meta={shareText} />
+	{/if}
+	<Facts
+		items={!isMoneyUnit(a)
+			? [
+					{ label: 'Value', value: valueWithUnit(a) },
+					{ label: 'Counted in', value: `${ASSET_UNITS.find((u) => u.key === a.unit)?.label ?? a.unit} · never added to money totals` }
+				]
+			: isMoneyCategory(a.category)
+			? [
+					{ label: 'Balance', value: valueFact },
+					{ label: 'Owed against it', value: money(fig.owed) },
+					...(fig.value === null
+						? []
+						: [{ label: 'Equity (after debts)', value: money(fig.equity ?? fig.value) }])
+				]
+			: [
+					{ label: 'Value', value: valueFact },
+					{ label: 'Owed against it', value: money(fig.owed) },
+					{
+						label: 'Equity (after debts)',
+						value: fig.equity === null ? '—' : money(fig.equity)
+					}
+				]}
 	/>
+	<Btn t="warm" href={withNext(`/records/assets/${id}/valuation`, `/records/assets/${id}`)} label="Update value" />
+	<Btn primary={false} href="/records/assets/{id}/edit" label="Edit asset" />
+	{#if parent && parentAsset}
+		<Row
+			t="warm"
+			href="/records/assets/{parent}"
+			title="Part of"
+			meta="{parentAsset.name} · {valueModeOf(parentAsset) === 'whole'
+				? 'valued as a whole'
+				: 'adds up its parts'}"
+			trailing="›"
+		/>
+	{/if}
+	{#if parts.length}
+		<SectionHead label="Parts" t="warm" count={parts.length} />
+		{#each parts as p (p.id)}
+			<Row
+				t="warm"
+				href="/records/assets/{p.id}"
+				title={p.name}
+				meta={p.value === null ? 'No value recorded' : money(p.value)}
+				flag={p.value === null && byParts ? 'Needs value' : ''}
+				trailing="›"
+			/>
+		{/each}
+		{#if !byParts}
+			<Blank>Valued as a whole: the parts’ own figures are shown, not added again.</Blank>
+		{/if}
+	{/if}
 	{#if a.tangibility === 'Tangible'}
 		<Row
 			t="warm"
-			href="/records/assets/{id}/movement"
-			title="Storage and movement"
+			href={status.source === 'live' ? null : `/records/assets/${id}/movement`}
+			title={status.source === 'live' ? 'Storage' : 'Storage and movement'}
 			meta={a.storage || 'Not recorded'}
-			trailing={a.movement ? '⚠' : '›'}
+			trailing={status.source === 'live' ? '' : a.movement ? '⚠' : '›'}
 		/>
 	{/if}
-
-	<SectionHead label="Claims & files" t="warm" count={a.claims.length} />
-	{#each a.claims as c (c.kind)}
-		<Row
-			t="warm"
-			href="/records/assets/{id}/proof"
-			title={c.kind}
-			meta={c.detail}
-			trailing={c.verified ? '✓' : '—'}
-		/>
-	{:else}
-		<Blank>No proof on file. A claim with nothing behind it is only a say-so.</Blank>
-	{/each}
-	<Btn primary={false} href="/records/assets/{id}/proof/new" label="Add proof" />
-
-	<SectionHead label="Attributes" t="warm" />
-	<Facts items={facts} />
-	<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
 
 	<SectionHead label="Owed against it" t="warm" count={owed.length} />
 	{#each owed as l (l.id)}
 		<Row
 			t="warm"
-			href="/records/money/liabilities/{l.id}"
+			href={withNext(`/records/money/liabilities/${l.id}`, `/records/assets/${id}`)}
 			title={l.name}
 			meta="{money(l.balance)} left · {l.lender ? ORGS[l.lender]?.name : 'lender not linked'}"
 			trailing="›"
@@ -132,6 +282,8 @@
 	{:else}
 		<Blank>Nothing is owed against it.</Blank>
 	{/each}
+	<Btn t="warm" href={loanHref} label="Add a loan or mortgage against this" />
+	<Btn t="cool" href={withNext(`/work/tasks/new?asset=${id}`, `/records/assets/${id}`)} label="Add a task for this asset" />
 
 	<SectionHead label="Linked endeavors" t="cool" count={a.endeavors.length} />
 	{#each a.endeavors as e (e)}
@@ -147,8 +299,8 @@
 	{/each}
 
 	<SectionHead label="Timeline" t="warm" count={history.length} />
-	{#each history.slice(0, 3) as h (h.type + h.detail)}
-		<Row t="warm" title={h.type} meta={h.detail} trailing={h.when} />
+	{#each history.slice(0, 3) as h (h.key)}
+		<Row t="warm" title={h.line || h.type} meta={h.when} />
 	{:else}
 		<Blank>Nothing recorded yet.</Blank>
 	{/each}
@@ -156,5 +308,39 @@
 		<Btn primary={false} href="/records/assets/{id}/timeline" label="Whole timeline" />
 	{/if}
 
+	<SectionHead label="Claims & files" t="warm" count={a.claims.length} />
+	{#each a.claims as c (c.kind)}
+		<Row
+			t="warm"
+			href="/records/assets/{id}/proof"
+			title={c.kind}
+			meta={c.detail}
+			trailing={c.verified ? '✓' : '—'}
+		/>
+	{:else}
+		<Blank>No proof on file yet. Add a deed, title or other document if you have one.</Blank>
+	{/each}
+	<Btn primary={false} href="/records/assets/{id}/proof/new" label="Add proof" />
+
+	<SectionHead label="Attributes" t="warm" />
+	<Facts items={facts} />
+	<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
+
+	{#if status.source === 'live'}
+		{#if lastMoney}
+			<Note>{LAST_MONEY_MESSAGE}</Note>
+		{:else}
+			<ConfirmDelete
+				label="Delete asset"
+				title="Delete {a.name}?"
+				meta="Its valuations, claims and ownership links go with it. If another asset, jot or liability still points at it, Chief will say so."
+				busy={deleting}
+				error={status.error}
+				blocked={status.blocked}
+				onunlink={() => remove({ unlink: true })}
+				onconfirm={remove}
+			/>
+		{/if}
+	{/if}
 	<Btn t="ai" primary={false} href="/jot" label="Jot an asset update" />
 </Screen>

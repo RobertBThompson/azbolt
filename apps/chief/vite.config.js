@@ -20,12 +20,29 @@ export default {
 				// an indigo app is a white flash on every launch.
 				backgroundColor: '#2c2580'
 			}),
+			// Chief is a single-page app: the adapter writes one 200.html and
+			// the server answers every path with it. Without this the service
+			// worker precaches the scripts but no page to run them in, so an
+			// offline reload showed the browser's no-connection page.
+			kit: { spa: true, adapterFallback: '200.html' },
 			workbox: {
 				globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-				runtimeCaching
+				// PocketBase's API and its admin are never the app shell.
+				navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
+				// Chief talks to PocketBase, not Supabase: the shared Supabase
+				// read cache would never match, so it is left out here only.
+				runtimeCaching: runtimeCaching.filter((r) => r.options?.cacheName !== 'supabase-rest')
 			},
 			devOptions: { enabled: false }
 		})
 	],
-	server: { fs: { allow: ['../../packages'] } }
+	server: {
+		fs: { allow: ['../../packages'] },
+		// Local PocketBase for azbolt_B (C:\dev\pocketbase\chief7171, port 8091).
+		// Chief talks to it same-origin at /api and /_/, like the VPS proxy.
+		proxy: {
+			'/api': { target: 'http://127.0.0.1:8091', changeOrigin: true },
+			'/_/': { target: 'http://127.0.0.1:8091', changeOrigin: true }
+		}
+	}
 };

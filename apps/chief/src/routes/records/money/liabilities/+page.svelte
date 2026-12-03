@@ -10,11 +10,12 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Stats, Row, Btn, SectionHead, SourceNote, Blank } from '$lib/kit';
-	import { ORGS } from '$lib/data.js';
+	import { Stats, Row, Btn, SectionHead, SourceNote, Blank, Note } from '$lib/kit';
+	import { currentBook } from '$lib/assets.js';
+	import { status } from '$lib/state.svelte.js';
 	import { MONEY_LENSES } from '$lib/asset/money-lenses.js';
 	import {
-		ASSETS,
+		assetOf,
 		dayLabel,
 		inSentence,
 		liabilities,
@@ -26,6 +27,9 @@
 		upcomingPayment
 	} from '$lib/assets.js';
 
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+
 	const list = liabilities();
 	const due = upcomingPayment();
 
@@ -33,15 +37,14 @@
 	const line = (l) =>
 		[
 			`${money(l.balance)} left`,
-			l.asset ? `on ${ASSETS[l.asset]?.name}` : 'not tied to an asset',
+			l.asset ? `on ${assetOf(l.asset)?.name ?? l.asset}` : 'not tied to an asset',
 			l.lender ? ORGS[l.lender]?.name : 'lender not linked'
 		].join(' · ');
 </script>
 
 <svelte:head><title>Liabilities · Chief</title></svelte:head>
 
-<Screen back="/records" nav={false}>
-	<LensSwitch label="Money view" items={MONEY_LENSES} at="/records/money/liabilities" />
+<Screen backLabel="Back to Money" back="/records/money" nav={false}>
 	<Stats
 		items={[
 			[short(owedTotal()), 'Balance'],
@@ -49,18 +52,10 @@
 			[String(list.length), 'Active']
 		]}
 	/>
+	<Btn t="warm" href="/records/money/liabilities/new" label="Add liability" />
+	<LensSwitch label="Money view" items={MONEY_LENSES} at="/records/money/liabilities" />
 
-	{#if due}
-		<Row
-			t="alert"
-			href="/records/money/liabilities/{due.l.id}"
-			title="Upcoming payment"
-			meta="{due.l.name} · {money(due.l.payment)} due {inSentence(dayLabel(due.due))}"
-			trailing="›"
-		/>
-	{/if}
-
-	<SectionHead label="Owed" t="warm" count={list.length} />
+	<SectionHead label="Owed" t="warm" size="large" count={list.length} />
 	{#each list as l (l.id)}
 		<Row
 			t="warm"
@@ -73,6 +68,11 @@
 		<Blank>Nothing is owed.</Blank>
 	{/each}
 
-	<Btn t="warm" href="/records/money/liabilities/new" label="Add liability" />
-	<SourceNote source="fixture" />
+	{#if due}
+		<Note>
+			Next payment:
+			<a href="/records/money/liabilities/{due.l.id}">{due.l.name} · {money(due.l.payment)} due {inSentence(dayLabel(due.due))}</a>
+		</Note>
+	{/if}
+	<SourceNote source={status.source} />
 </Screen>

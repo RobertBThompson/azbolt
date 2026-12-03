@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import SphereBar from './SphereBar.svelte';
 	import BottomNav from './BottomNav.svelte';
 
@@ -7,9 +8,33 @@
 	 * asks for it; every other screen gets the same field with only the
 	 * glow, so the one place you land each morning is the one that looks
 	 * like a morning.
-	 * @type {{ search?: boolean, back?: string|null, nav?: boolean, horizon?: boolean, children: import('svelte').Snippet }}
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, children: import('svelte').Snippet }}
 	 */
-	let { search = false, back = null, nav = true, horizon = false, children } = $props();
+	let { search = false, back = null, backLabel = '', nav = true, horizon = false, children } = $props();
+
+	/*
+	 * Every screen has exactly one h1. Screens that show their name in a
+	 * PageHead (or their own h1) already have it; for the rest, a heading
+	 * only screen readers see is taken from the page title. Watched, so a
+	 * heading that arrives after the data loads replaces it rather than
+	 * making two.
+	 */
+	/** @type {HTMLElement|undefined} */
+	let mainEl = $state();
+	let needH1 = $state(false);
+	let heading = $state('');
+	onMount(() => {
+		if (!mainEl) return;
+		const el = mainEl;
+		const check = () => {
+			needH1 = !el.querySelector('h1:not(.auto-h1)');
+			heading = document.title.replace(/\s*·\s*Chief\s*$/, '').trim() || 'Chief';
+		};
+		check();
+		const watch = new MutationObserver(check);
+		watch.observe(el, { childList: true, subtree: true });
+		return () => watch.disconnect();
+	});
 </script>
 
 <div class="screen" class:railed={nav}>
@@ -92,9 +117,15 @@
 			</svg>
 		{/if}
 	</div>
-	<SphereBar {search} {back} />
+	<SphereBar {search} {back} {backLabel} />
 	<div class="body">
-		<main>{@render children()}</main>
+		{#if back && backLabel}
+			<nav class="crumbs" aria-label="Breadcrumb"><a class="crumb" href={back}>{backLabel}</a></nav>
+		{/if}
+		<main bind:this={mainEl}>
+			{#if needH1}<h1 class="auto-h1">{heading}</h1>{/if}
+			{@render children()}
+		</main>
 		{#if nav}<BottomNav />{/if}
 	</div>
 </div>
@@ -173,11 +204,38 @@
 		-webkit-mask-image: linear-gradient(90deg, transparent 6%, #000 52%);
 		mask-image: linear-gradient(90deg, transparent 6%, #000 52%);
 	}
+	.crumbs {
+		flex: none;
+	}
+	.crumb {
+		display: inline-block;
+		padding: 6px var(--shell-gutter) 0;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: none;
+		font-size: 15px;
+		font-weight: 600;
+	}
+	.crumb:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 3px;
+	}
 	.body {
 		flex: 1;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
+	}
+	.auto-h1 {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
 	}
 	main {
 		flex: 1;
@@ -185,9 +243,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 11px;
-		/* The mark is lifted 18px above the nav, so content needs more
-		   clearance at the bottom than a flat bar would have asked for. */
-		padding: 20px var(--shell-gutter) 30px;
+		/* The mark sits above the nav bar, so content needs that full
+		   height plus a gap or the last rows are hidden behind it. */
+		padding: 20px var(--shell-gutter) calc(var(--nav) + 56px + env(safe-area-inset-bottom, 0px));
 		overflow-x: hidden;
 	}
 

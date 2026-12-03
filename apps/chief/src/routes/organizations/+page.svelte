@@ -16,8 +16,12 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { Alert, Btn, Field, SourceNote, SphereTags, TypeBadge } from '$lib/kit';
-	import { ORGS } from '$lib/data.js';
+	import { currentBook } from '$lib/assets.js';
+	import { status } from '$lib/state.svelte.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
+
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 
 	const LENSES = [
 		{ label: 'People', href: '/people', icon: 'people' },
@@ -27,8 +31,9 @@
 	let query = $state('');
 	let code = $state('all');
 
+	/** @type {[string, any][]} */
 	const all = Object.entries(ORGS);
-	const codes = [...new Set(all.map(([, o]) => o.code))];
+	const codes = [...new Set(all.map(([, o]) => String(o.code)))];
 
 	const shown = $derived(
 		all.filter(([, o]) => {
@@ -44,6 +49,7 @@
 
 <Screen search>
 	<LensSwitch label="Directory view" items={LENSES} at="/organizations" />
+	<Btn t="cool" href="/organizations/new" label="Add organization" />
 	<Field label="Search organizations" placeholder="Name, purpose, sphere" bind:value={query} />
 
 	<div class="filter" role="group" aria-label="Filter by organization type">
@@ -78,8 +84,7 @@
 		</div>
 	{/if}
 
-	<SourceNote source="fixture" />
-	<Btn t="cool" href="/organizations/new" label="Add organization" />
+	<SourceNote source={status.source} />
 </Screen>
 
 <style>

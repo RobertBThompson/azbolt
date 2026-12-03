@@ -8,9 +8,10 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row, Btn } from '$lib/kit';
 	import { page } from '$app/stores';
-	import { ASSETS } from '$lib/assets.js';
 
-	const a = $derived(ASSETS[$page.params.id ?? ''] ?? ASSETS['nfta-014']);
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const a = $derived(data.asset);
 </script>
 
 <svelte:head><title>Evidence record · Chief</title></svelte:head>

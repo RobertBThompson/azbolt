@@ -21,6 +21,14 @@
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
+		<!--
+			Shown while the records load (the root layout waits for them), so
+			a slow server is a visible wait, never a blank page and never the
+			sample. The root layout removes it once the first screen is up.
+		-->
+		<div id="boot" role="status" aria-live="polite" style="position: fixed; inset: 0; display: grid; place-items: center; background: #2c2580; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; letter-spacing: 0.02em">
+			Loading your records…
+		</div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>

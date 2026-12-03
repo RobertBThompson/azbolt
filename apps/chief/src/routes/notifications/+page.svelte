@@ -1,31 +1,24 @@
 <script>
 	/**
-	 * F0 Shell — SH3 Notifications.
-	 * Split by whether you have to do something. v2 split by time, which does
-	 * not tell you that. The rust item is the only alarming thing on the
-	 * screen, which is the point of reserving the colour.
+	 * F0 Shell — SH3 Notifications inbox.
+	 *
+	 * Incoming notices are not built yet. This used to show sample
+	 * placements, a failed calendar sync and a change by a fictional
+	 * person; those are gone so the inbox does not look live.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Tabs, Appr, Row, Alert } from '$lib/kit';
-
-	let active = $state(0);
+	import { Banner, Btn, Note } from '$lib/kit';
 </script>
 
 <svelte:head><title>Notifications · Chief</title></svelte:head>
 
 <Screen back="/" nav={false}>
-	<Tabs items={['Needs action', 'Updates']} {active} onpick={(i) => (active = i)} />
-	<Appr
-		title="Placement waiting"
-		meta="Quick Jot · 2 minutes ago"
-		confidence="Review"
-		index={1}
-		total={1}
-	/>
-	<Row t="cool" title="Endeavor due Friday" meta="Website launch" trailing="↗" />
-	<Alert
-		title="Calendar sync failed"
-		meta="Google Calendar · last synced 4 hours ago. Tap to retry."
-	/>
-	<Row t="cool" title="Ownership link changed" meta="TN Holdings · by Pamela" trailing="↗" />
+	<Banner title="Notifications" meta="Not built yet" />
+	<Banner t="warm" title="This is not an inbox yet" meta="Notices are not delivered here, so an empty screen does not mean nothing needs you." />
+	<Note>
+		Chief does not send or collect notices yet: no task, calendar or ownership alert will appear
+		on this screen. Look at your tasks and calendar directly.
+	</Note>
+	<Btn t="cool" href="/work" label="Open Work" />
+	<Btn primary={false} href="/work/calendar" label="Open Calendar" />
 </Screen>

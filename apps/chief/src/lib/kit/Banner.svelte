@@ -1,14 +1,21 @@
 <script>
-	/** @type {{ title: string, meta?: string, t?: string }} */
-	let { title, meta = '', t = 'neutral' } = $props();
+	/** @type {{ title: string, meta?: string, t?: string, href?: string|null }} */
+	let { title, meta = '', t = 'neutral', href = null } = $props();
 	import { tone } from './tone.js';
 	const c = $derived(tone(t));
 </script>
 
-<div class="ban" style="--t-ink:{c.ink}; --t-tint:{c.tint}">
-	<div class="t">{title}</div>
-	{#if meta}<div class="m">{meta}</div>{/if}
-</div>
+{#if href}
+	<a class="ban" {href} style="--t-ink:{c.ink}; --t-tint:{c.tint}">
+		<div class="t">{title}</div>
+		{#if meta}<div class="m">{meta}</div>{/if}
+	</a>
+{:else}
+	<div class="ban" style="--t-ink:{c.ink}; --t-tint:{c.tint}">
+		<div class="t">{title}</div>
+		{#if meta}<div class="m">{meta}</div>{/if}
+	</div>
+{/if}
 
 <style>
 	/* Tinted panels always use full ink; grey is reserved for text on white.
@@ -34,5 +41,14 @@
 		line-height: 1.4;
 		color: var(--ink-2);
 		margin-top: 4px;
+	}
+	a.ban {
+		display: block;
+		color: inherit;
+		text-decoration: none;
+	}
+	a.ban:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 3px;
 	}
 </style>

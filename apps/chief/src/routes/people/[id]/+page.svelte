@@ -1,41 +1,60 @@
 <script>
 	/**
-	 * F1 Directory — D3 Person.
+	 * F1 Directory - D3 Person.
 	 *
-	 * Three parts, in the order they matter.
-	 *
-	 * Spheres first: which areas of this life the person belongs to. More
-	 * than one is normal, and a sphere can be invented here — a contact
-	 * may sit in an area the Chief does not otherwise deal in, and that
-	 * should cost nothing but typing it.
-	 *
-	 * Relationship second. Chief is not only an asset register; keeping
-	 * relationships alive is the other half of the job, and it is the
-	 * half that decays silently. So this part is actions, not a score:
-	 * what strengthens this relationship next, with the drift stated
-	 * plainly when there is drift.
-	 *
-	 * Contact last. It is the part every address book already does, so it
-	 * does not get the top of the screen.
+	 * Three parts, in the order they matter: spheres, relationship, contact.
+	 * Signed in, the fields save to the person's own record and the person
+	 * can be deleted (what still links to them is named if the delete is
+	 * blocked). Sphere chips that used to be local-only are stored too.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Btn, Icon, SectionHead } from '$lib/kit';
-	import { PEOPLE } from '$lib/data.js';
-	import { sphereOf, PLACEABLE } from '$lib/spheres.js';
+	import { Alert, Btn, ConfirmDelete, Facts, Field, Icon, Note, PageHead, Row, SectionHead } from '$lib/kit';
+	import ContactActions from '$lib/ContactActions.svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
+	import { crumbLabel, returnTo, withNext } from '$lib/nav.js';
+	import { sphereOf, PLACEABLE } from '$lib/spheres.js';
+	import { shell, status, work } from '$lib/state.svelte.js';
+	import { addPersonOrg, removePerson, savePerson } from '$lib/live.js';
+	import { BRANCHES, personOrgOf } from '$lib/personorg.js';
+	import { currentBook } from '$lib/assets.js';
+	import { stateOf, taskOrg, taskRows } from '$lib/tasks.js';
 
-	const person = $derived(PEOPLE[$page.params.id ?? ''] ?? PEOPLE.carmen);
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const person = $derived(data.person);
+	const live = $derived(status.source === 'live');
 
+	let first = $state('');
+	let last = $state('');
+	let role = $state('');
+	let email = $state('');
+	let phone = $state('');
+	let cadence = $state('');
+	let notes = $state('');
 	/** @type {string[]} */
 	let spheres = $state([]);
 	let adding = $state(false);
 	let draft = $state('');
+	let saving = $state(false);
+	let deleting = $state(false);
+	let problem = $state('');
+	let deleteError = $state('');
 
 	// Re-seed when the route changes to another person.
 	$effect(() => {
-		spheres = [...(person.spheres ?? [])];
+		const p = person;
+		first = p.first_name || p.first || '';
+		last = p.last_name || '';
+		role = p.role ?? '';
+		email = p.email ?? '';
+		phone = p.phone ?? '';
+		cadence = p.cadence ?? '';
+		notes = p.notes ?? '';
+		spheres = [...(p.spheres ?? [])];
 		adding = false;
 		draft = '';
+		problem = '';
 	});
 
 	/** @param {string} key */
@@ -50,15 +69,43 @@
 		adding = false;
 	}
 
+	async function save() {
+		if (!live || !first.trim() || saving) return;
+		saving = true;
+		problem = '';
+		const ok = await savePerson(person.id, {
+			first_name: first.trim(),
+			last_name: last.trim(),
+			role: role.trim(),
+			email: email.trim(),
+			phone: phone.trim(),
+			cadence: cadence.trim(),
+			notes: notes.trim(),
+			spheres
+		});
+		saving = false;
+		if (!ok) problem = status.error || 'Could not save.';
+	}
+
+	async function remove(opts = {}) {
+		if (!live || deleting) return;
+		deleting = true;
+		deleteError = '';
+		const ok = await removePerson(person.id, opts);
+		deleting = false;
+		if (ok) goto(returnTo($page.url, '/people'));
+		else deleteError = status.error || 'Could not delete.';
+	}
+
 	/** Spheres on offer: the Chief's own, plus any this person already has. */
 	const offered = $derived([
-		...PLACEABLE.filter(([k]) => k !== 'all').map(([k]) => k),
-		...spheres.filter((k) => !PLACEABLE.some(([pk]) => pk === k))
+		...[...(shell.spheres.length ? shell.spheres : PLACEABLE.filter(([k]) => k !== 'all').map(([k]) => k))],
+		...spheres.filter((k) => !(shell.spheres.length ? shell.spheres : PLACEABLE.map(([pk]) => pk)).includes(k))
 	]);
 
 	/**
 	 * What the relationship needs, stated as something to do. Drift is
-	 * named rather than scored — "six weeks quiet" is actionable in a way
+	 * named rather than scored - "six weeks quiet" is actionable in a way
 	 * that "strength: 2/5" is not.
 	 * @type {Record<string, { tone: string, says: string, act: string }>}
 	 */
@@ -72,18 +119,124 @@
 		},
 		new: { tone: 'warm', says: 'New', act: 'One follow-up decides whether this becomes anything.' }
 	};
-	const rel = $derived(STRENGTH[person.strength] ?? STRENGTH.steady);
+	const rel = $derived(STRENGTH[person.strength ?? ''] ?? null);
+	const display = $derived([first.trim(), last.trim()].filter(Boolean).join(' ') || person.name);
+	const book = $derived(currentBook());
+	const theirOrgs = $derived.by(() => {
+		/** @type {{ id: string, name: string, role: string }[]} */
+		const list = [];
+		const seen = new Set();
+		for (const [oid, raw] of Object.entries(book.orgs ?? {})) {
+			const o = /** @type {{ name: string, members?: { who: string, role?: string }[] }} */ (raw);
+			const mem = (o.members ?? []).find((m) => m.who === person.id);
+			if (mem) {
+				list.push({ id: oid, name: o.name, role: mem.role || 'Member' });
+				seen.add(oid);
+			}
+		}
+		for (const t of taskRows(work.tasks).filter((row) => row.person === person.id)) {
+			const oid = taskOrg(t, work.endeavors);
+			if (oid && !seen.has(oid) && book.orgs?.[oid]) {
+				list.push({ id: oid, name: book.orgs[oid].name, role: 'On a task' });
+				seen.add(oid);
+			}
+		}
+		return list;
+	});
+	// The other side of the same name: their Person Org (associate).
+	const associate = $derived(personOrgOf(person.id, book));
+	let making = $state(false);
+	async function makeAssociate() {
+		if (!live || making) return;
+		making = true;
+		problem = '';
+		const oid = await addPersonOrg(person.id);
+		making = false;
+		if (!oid) problem = status.error || 'Could not make the associate side.';
+	}
+	const theirTasks = $derived(
+		taskRows(work.tasks).filter((t) => t.person === person.id && stateOf(t) !== 'done')
+	);
+	const theirJots = $derived(
+		Object.entries(work.jots).filter(([, j]) => (j.people ?? []).includes(person.id))
+	);
+	/** @param {import('$lib/rows.js').Jot} j */
+	function jotMeta(j) {
+		if (j.stage === 'tasked') {
+			const task = j.task ? work.tasks[j.task] : null;
+			return task ? `Became a task · ${task.name}` : 'Became a task';
+		}
+		if (j.stage === 'sphered') {
+			const org = j.org ? book.orgs?.[j.org]?.name : '';
+			return org ? `Filed · ${org}` : 'Filed with an organization';
+		}
+		return 'Still in All life';
+	}
+	const taskHref = $derived(withNext(`/work/tasks/new?who=${person.id}`, `/people/${person.id}`));
+	const orgLine = $derived(
+		theirOrgs.length ? theirOrgs.map((o) => o.name).join(', ') : 'No organization written down'
+	);
 </script>
 
-<svelte:head><title>{person.name} · Chief</title></svelte:head>
+<svelte:head><title>{display} - Chief</title></svelte:head>
 
-<Screen back="/people" nav={false}>
-	<header class="who">
-		<h1>{person.name}</h1>
-		<p>{person.role}</p>
-	</header>
+<Screen back="/people" backLabel="Back to People" nav={false}>
+	<PageHead title={display} eyebrow="Person" meta={role || person.role || ''} />
+	<ContactActions phone={phone || person.phone} email={email || person.email} name={display} />
+	<Facts
+		items={[
+			{ label: 'Role', value: role || person.role || 'No role written yet' },
+			{
+				label: 'Organizations',
+				value: orgLine,
+				href: theirOrgs.length === 1 ? `/organizations/${theirOrgs[0].id}` : undefined
+			}
+		]}
+	/>
+	<div class="sides" role="group" aria-label="Two sides of {display}">
+		<span class="side on">{BRANCHES.contact.long}</span>
+		{#if associate}
+			<a class="side" href="/organizations/{associate}">{BRANCHES.associate.long} ›</a>
+		{:else if live}
+			<button type="button" class="side add" onclick={makeAssociate} disabled={making}>
+				{making ? 'Adding…' : `+ ${BRANCHES.associate.long}`}
+			</button>
+		{/if}
+	</div>
+	{#if !associate && live}
+		<p class="note">{BRANCHES.associate.meta}</p>
+	{/if}
+	<Btn t="cool" href={taskHref} label="Add a task for this person" />
+	<a class="act-btn lead-jot" href={withNext('/jot', `/people/${person.id}`)}><Icon name="throw" size={16} /> Jot about {first || person.first || display}</a>
 
-	<SectionHead label="Spheres" t="cool" count={spheres.length} />
+	<SectionHead label="Organizations" t="cool" size="large" count={theirOrgs.length} />
+	{#each theirOrgs as o (o.id)}
+		<Row t="cool" href="/organizations/{o.id}" title={o.name} meta={o.role} trailing="›" />
+	{:else}
+		<Note>No organization is linked to {display} yet.</Note>
+	{/each}
+
+	<SectionHead label="Open tasks" t="cool" size="large" count={theirTasks.length} />
+	{#each theirTasks as t (t.id)}
+		<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/people/${person.id}`)} title={t.name} meta={t.when} trailing="›" />
+	{:else}
+		<Note>No open tasks with {display}.</Note>
+	{/each}
+
+	<SectionHead label="Jots" t="cool" size="large" count={theirJots.length} />
+	{#each theirJots as [jid, j] (jid)}
+		<Row
+			t="cool"
+			href={withNext(`/jot/${jid}/sphere`, `/people/${person.id}`)}
+			title={j.text}
+			meta={jotMeta(j)}
+			trailing="›"
+		/>
+	{:else}
+		<Note>No jots name {display}.</Note>
+	{/each}
+
+	<SectionHead label="Spheres" t="cool" size="large" count={spheres.length} />
 	<p class="note">Someone can belong to several. Add one that does not exist yet if you need to.</p>
 	<div class="picks">
 		{#each offered as key (key)}
@@ -122,70 +275,70 @@
 		{/if}
 	</div>
 
-	<SectionHead label="Relationship" t={rel.tone} />
-	<div class="rel edged" style="--t:var(--tone-{rel.tone})">
-		<p class="says">{rel.says}</p>
-		<p class="act">{rel.act}</p>
-		<dl class="facts">
-			<div>
-				<dt>Last</dt>
-				<dd>{person.last}</dd>
-			</div>
-			<div>
-				<dt>Next</dt>
-				<dd>{person.next}</dd>
-			</div>
-			<div>
-				<dt>Cadence</dt>
-				<dd>{person.cadence}</dd>
-			</div>
-		</dl>
-	</div>
+	{#if rel && (person.last || person.next)}
+		<SectionHead label="Relationship" t="cool" size="large" />
+		<Note>
+			{rel.says}. Last: {person.last || '—'}. Next: {person.next || '—'}. {rel.act}
+		</Note>
+	{/if}
 
-	<p class="note">Actions that strengthen this one:</p>
-	<div class="acts">
-		<a class="act-btn" href="/jot"><Icon name="throw" size={16} /> Jot about {person.first}</a>
-		<a class="act-btn" href="/work/tasks/new"><Icon name="task" size={16} /> Set a next step</a>
-		<a class="act-btn" href="/work"><Icon name="action" size={16} /> Shared: {person.endeavors}</a>
-	</div>
-
-	<SectionHead label="Contact" />
-	<dl class="contact">
-		<div>
-			<dt>Email</dt>
-			<dd>{person.email}</dd>
-		</div>
-		<div>
-			<dt>Phone</dt>
-			<dd>{person.phone}</dd>
-		</div>
-		<div>
-			<dt>Private notes</dt>
-			<dd>{person.notes}</dd>
-		</div>
-	</dl>
-
+	<SectionHead label="Contact" t="cool" size="large" />
+	<Field label="First name" hint="Required to save." bind:value={first} />
+	<Field label="Last name" hint="Optional." bind:value={last} />
+	<Field label="Role or relationship" hint="For example: Operations lead, or Spouse." bind:value={role} />
+	<Field label="Email" type="email" hint="Optional. For example: name@example.com." bind:value={email} />
+	<Field label="Phone" type="tel" hint="Optional. For example: +1 555 0148." bind:value={phone} />
+	<Field label="Cadence" placeholder="For example: Weekly" hint="How often you mean to be in touch." bind:value={cadence} />
+	<Field label="Private notes" lines={3} hint="Only you see these." bind:value={notes} />
+	{#if problem}<Alert title="Could not save" meta={problem} />{/if}
+	{#if live}
+		<Btn t="cool" label={saving ? 'Saving.' : 'Save person'} onclick={save} disabled={!first.trim() || saving || deleting} />
+		<ConfirmDelete
+			label="Delete person"
+			title="Delete {display}?"
+			meta="This cannot be undone. If something still links to them, Chief will say what and let you open it."
+			busy={deleting}
+			error={deleteError}
+			blocked={status.blocked}
+			onunlink={() => remove({ unlink: true })}
+			onconfirm={remove}
+		/>
+	{:else}
+		<Note>Sign in to save changes or delete this person.</Note>
+	{/if}
 	<Btn primary={false} href="/people" label="Back to people" />
 </Screen>
 
 <style>
-	.who {
-		padding: 2px 2px 0;
+	.sides {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
 	}
-	.who h1 {
-		margin: 0;
-		font-family: var(--font-display);
+	.side {
+		display: inline-flex;
+		align-items: center;
+		min-height: 30px;
+		padding: 0 11px;
+		border-radius: 999px;
+		border: 1px solid var(--glass-line);
+		background: var(--glass-dim);
+		font: inherit;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--ink-3);
+		text-decoration: none;
+	}
+	.side.on {
+		color: var(--tone-cool);
 		font-weight: 700;
-		font-size: 31px;
-		line-height: 1.1;
-		color: var(--on-field);
-		letter-spacing: -0.015em;
-		text-shadow: var(--on-field-shade);
 	}
-	.who p {
-		margin: 3px 0 0;
-		font-size: 16px;
-		color: var(--on-field-2);
+	button.side {
+		cursor: pointer;
+	}
+	.side:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
 	}
 	.note {
 		margin: 0;
@@ -278,56 +431,6 @@
 		opacity: 0.45;
 	}
 
-	.rel {
-		border: 1px solid var(--glass-line);
-		border-radius: var(--r-md);
-		background: var(--glass);
-		padding: 14px 16px 14px 20px;
-		box-shadow: var(--glass-shadow);
-		--edge-ink: var(--t);
-	}
-	.says {
-		margin: 0;
-		font-size: 18px;
-		font-weight: 700;
-		color: var(--t);
-		font-family: var(--font-display);
-	}
-	.act {
-		margin: 3px 0 9px;
-		font-size: 14.5px;
-		line-height: 1.45;
-		color: var(--ink-2);
-	}
-	.facts {
-		display: flex;
-		gap: 16px;
-		margin: 0;
-	}
-	.facts div,
-	.contact div {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-	}
-	dt {
-		font-family: var(--font-label);
-		font-size: 13px;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--ink-3);
-		font-weight: 700;
-	}
-	dd {
-		margin: 0;
-		font-size: 15.5px;
-		color: var(--ink);
-	}
-	.acts {
-		display: flex;
-		flex-direction: column;
-		gap: 9px;
-	}
 	.act-btn {
 		display: flex;
 		align-items: center;
@@ -341,17 +444,6 @@
 		font-weight: 600;
 		color: var(--ink-2);
 		text-decoration: none;
-		box-shadow: var(--glass-shadow);
-	}
-	.contact {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		margin: 0;
-		border: 1px solid var(--glass-line);
-		border-radius: var(--r-md);
-		background: var(--glass);
-		padding: 14px 16px;
 		box-shadow: var(--glass-shadow);
 	}
 </style>

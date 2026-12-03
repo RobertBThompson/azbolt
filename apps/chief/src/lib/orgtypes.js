@@ -100,3 +100,52 @@ export function orgType(code) {
 export function perspective(org) {
 	return (org.members ?? []).some((m) => m.who === 'me') ? 'Us' : 'Them';
 }
+
+/**
+ * The backend's `kind` is coarse on purpose (individual, household,
+ * business, trust, nonprofit, other): it is what net worth and runway
+ * need to know. The nine Build codes above are finer, so the exact code
+ * is stored beside it in `code` and `kind` is derived from it. Neither
+ * direction guesses when it does not have to.
+ *
+ * @type {Record<string, 'individual'|'business'|'nonprofit'|'other'>}
+ */
+export const KIND_OF_CODE = {
+	C: 'individual',
+	B: 'business',
+	CO: 'other',
+	CC: 'other',
+	DO: 'other',
+	DB: 'other',
+	P: 'other',
+	DN: 'nonprofit',
+	CN: 'nonprofit'
+};
+
+/**
+ * The nearest Build code for a row that has only a `kind` (one written
+ * before `code` existed, or from the Dashboard). A household is a Common
+ * Organization held by its members (decision 14).
+ * @type {Record<string, string>}
+ */
+export const CODE_OF_KIND = {
+	individual: 'C',
+	household: 'CO',
+	business: 'B',
+	trust: 'CO',
+	nonprofit: 'DN',
+	other: 'CO'
+};
+
+/** @param {string|null|undefined} code a Build code, e.g. 'B' */
+export const kindOf = (code) => (code && KIND_OF_CODE[code]) || 'other';
+
+/**
+ * The Build code for a stored row: its own `code` when it has a known
+ * one, otherwise the nearest one for its `kind`.
+ * @param {{ code?: string|null, kind?: string|null }} row
+ */
+export function codeOf(row) {
+	if (row.code && Object.hasOwn(ORG_TYPES, row.code)) return row.code;
+	return (row.kind && CODE_OF_KIND[row.kind]) || 'CO';
+}

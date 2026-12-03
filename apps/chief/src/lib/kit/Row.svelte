@@ -6,8 +6,12 @@
 	/* `icon` swaps the bead for a colourful icon tile — decoration only,
 	   for hub rows that open a whole section. `hue` picks the tile's fill:
 	   wine, blue, night, pop, green, clay or taupe. */
-	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string }} */
-	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = true, icon = '', hue = 'wine' } = $props();
+	/* `flag` is a state, not a control: a short word that stands where the
+	   row's figure would be when there is no figure to show ("Needs
+	   value"). It is printed flat in the trailing place and is never
+	   tappable on its own — the row is still the one action. */
+	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, flag?: string, aside?: string }} */
+	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = true, icon = '', hue = 'wine', flag = '', aside = '' } = $props();
 	import Icon from './Icon.svelte';
 	import { tone } from './tone.js';
 	const c = $derived(tone(t));
@@ -21,6 +25,8 @@
 		<span class="t">{title}</span>
 		{#if meta}<span class="m">{meta}</span>{/if}
 	</span>
+	{#if aside}<span class="aside">{aside}</span>{/if}
+	{#if flag}<span class="flag">{flag}</span>{/if}
 	{#if trailing}<span class="x">{trailing}</span>{/if}
 </svelte:element>
 
@@ -76,6 +82,29 @@
 		font-weight: 700;
 		color: var(--ink-3);
 		flex: none;
+	}
+	.aside {
+		flex: none;
+		max-width: 7.5rem;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--tone-alert);
+		text-align: right;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.flag {
+		flex: none;
+		font-size: 12.5px;
+		font-weight: 700;
+		line-height: 1;
+		white-space: nowrap;
+		color: var(--pop-ink);
+		background: var(--grad-pop);
+		border-radius: 999px;
+		padding: 5px 9px;
+		box-shadow: var(--glow-pop);
 	}
 	.link:hover {
 		box-shadow: var(--glass-shadow-lift);

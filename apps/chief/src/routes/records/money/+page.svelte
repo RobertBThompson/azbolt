@@ -1,203 +1,130 @@
 <script>
 	/**
-	 * Money — cash flow.
+	 * Money — the accounts first, then payments and liabilities.
 	 *
-	 * Cash in, cash out and the difference, for a period. The difference
-	 * is not profit; it is cash in minus cash out, which is a number worth
-	 * knowing on its own terms.
-	 *
-	 * Only entries that have actually moved are counted. The cash types
-	 * exist to keep what has happened apart from what is expected —
-	 * receivable, projected, accrued, payable — so those are listed with
-	 * their type and left out of the three figures.
-	 *
-	 * Overview is one row per line. Transactions is every entry, and the
-	 * same entries regroup by month or by cash type, each group with its
-	 * own subtotal.
+	 * Each account card is the latest balance and how fresh it is
+	 * (decision 33). Everyday transactions are not kept here. Period
+	 * filters such as "this month" belong on the Dash, not on this list.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import LensSwitch from '$lib/shell/LensSwitch.svelte';
+	import { PageHead, Banner, Row, SectionHead, Btn, Note, SourceNote } from '$lib/kit';
 	import {
-		Filter,
-		Stats,
-		Tabs,
-		Banner,
-		Row,
-		SectionHead,
-		Btn,
-		Note,
-		Hero,
-		Alert,
-		Blank,
-		SourceNote
-	} from '$lib/kit';
-	import { ORGS } from '$lib/data.js';
-	import { page } from '$app/stores';
-	import { MONEY_LENSES } from '$lib/asset/money-lenses.js';
-	import {
-		cashFor,
-		cashLines,
-		cashTotals,
-		counted,
-		dayLabel,
-		groupCash,
+		currentBook,
 		money,
-		runway,
-		short,
-		signed,
-		txAmount
+		activeAssets,
+		shortSigned,
+		dayLabel,
+		inSentence,
+		liabilities,
+		owedMonthly,
+		owedTotal,
+		upcomingPayment
 	} from '$lib/assets.js';
+	import { status } from '$lib/state.svelte.js';
+	import {
+		accountFlow,
+		isMoneyCategory,
+		isPaymentTied,
+		moneyFreshness,
+		kindLabel,
+		monthlyAmount,
+		paymentKindOf
+	} from '$lib/money.js';
 
-	const view = $derived($page.url.searchParams.get('state') ?? 'default');
+	const book = $derived(currentBook());
+	const accounts = $derived(
+		activeAssets(book)
+			.filter((a) => isMoneyCategory(a.category))
+			.sort((a, b) => a.name.localeCompare(b.name))
+	);
+	const total = $derived(accounts.reduce((n, a) => n + (typeof a.value === 'number' ? a.value : 0), 0));
+	const due = $derived(accounts.filter((a) => moneyFreshness(a).due).length);
 
-	const PERIODS = [
-		{ key: 'month', label: 'This month' },
-		{ key: 'quarter', label: 'Quarter' },
-		{ key: 'year', label: 'Year' }
-	];
-	const SORTS = [
-		{ key: 'period', label: 'By period' },
-		{ key: 'type', label: 'By cash type' }
-	];
+	const scheduled = $derived((book.recurring ?? []).filter((r) => isPaymentTied(r)));
+	const outgoing = $derived(scheduled.filter((r) => paymentKindOf(r) !== 'income'));
+	const incoming = $derived(scheduled.filter((r) => paymentKindOf(r) === 'income'));
+	const monthlyOut = $derived(
+		outgoing.reduce((n, p) => n + monthlyAmount(p.amount, p.frequency ?? 'Monthly', p.every), 0)
+	);
+	const monthlyIn = $derived(
+		incoming.reduce((n, p) => n + monthlyAmount(p.amount, p.frequency ?? 'Monthly', p.every), 0)
+	);
+	const owed = $derived(owedTotal());
+	const owedMonth = $derived(owedMonthly());
+	const loans = $derived(liabilities());
+	const duePay = $derived(upcomingPayment());
 
-	let period = $state('month');
-	let tab = $state(0);
-	let sort = $state('period');
+	/** @param {string} id */
+	function holder(id) {
+		const link = book.assetLinks.find((l) => l.owned === id);
+		return link ? (book.orgs[link.owner.id]?.name ?? '') : '';
+	}
 
-	const list = $derived(cashFor(/** @type {'month'|'quarter'|'year'} */ (period)));
-	const totals = $derived(cashTotals(list));
-	const lines = $derived(cashLines(list));
-	const groups = $derived(groupCash(list, sort === 'type' ? 'type' : 'period'));
-	const left = runway();
+	/** @param {typeof accounts[number]} a */
+	function meta(a) {
+		const flow = accountFlow(a.id, book);
+		const bits = [
+			kindLabel(a.moneyKind),
+			holder(a.id),
+			moneyFreshness(a).line,
+			`${shortSigned(flow.net)} a month`
+		].filter(Boolean);
+		return bits.join(' · ');
+	}
 </script>
 
-<svelte:head><title>Cash flow · Chief</title></svelte:head>
+<svelte:head><title>Money · Chief</title></svelte:head>
 
-<Screen back="/records" nav={false}>
-	<LensSwitch label="Money view" items={MONEY_LENSES} at="/records/money" />
-
-	{#if view === 'empty'}
-		<Hero
-			t="warm"
-			title="No cash recorded yet"
-			meta="Record one thing — a sale, a subscription, a receipt."
+<Screen backLabel="Back to Records" back="/records" nav={false}>
+	{#if accounts.length === 0}
+		<PageHead
+			title="No money accounts yet"
+			meta="A bank account, a savings account, a brokerage cash balance or a crypto wallet. The balance is one you enter, and update when you review it."
 		/>
-		<Banner
-			t="warm"
-			title="Runway needs about a month of history"
-			meta="Until then Chief will show what you entered, not a forecast."
-		/>
-		<Btn t="warm" href="/records/money/amount" label="Record the first one" />
-	{:else if view === 'duplicate'}
-		<Alert
-			title="Possible duplicate"
-			meta="Two $1,240 entries to Azbolt · Office, 40 seconds apart."
-		/>
-		<Row t="warm" title="6:12 PM · $1,240" meta="Office · Azbolt" trailing="Keep" />
-		<Row t="warm" title="6:13 PM · $1,240" meta="Office · Azbolt" trailing="Merge" />
-		<Btn t="warm" label="Merge into one" />
-		<Btn primary={false} label="Keep both — they are different" />
+		<Btn t="warm" href="/records/money/accounts/new" label="Add the first account" />
 	{:else}
-		<Filter label="Period" items={PERIODS} bind:active={period} />
-		<Stats
-			items={[
-				[short(totals.in), 'Cash in'],
-				[short(totals.out), 'Cash out'],
-				[signed(totals.net), 'Net']
-			]}
+		<PageHead
+			title={money(total)}
+			meta="{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}{due
+				? ` · ${due} due for update`
+				: ''}"
 		/>
-		<Tabs items={['Overview', 'Transactions']} active={tab} onpick={(i) => (tab = i)} />
-
-		{#if tab === 0}
-			{#if left.months !== null}
-				<Banner
-					t="warm"
-					title="About {left.months.toFixed(1)} months of runway"
-					meta="{money(left.liquid)} liquid, against {money(
-						left.monthly
-					)} going out a month over the last three."
-				/>
-			{/if}
-
-			<SectionHead label="Cash in" t="warm" count={lines.in.length} />
-			{#each lines.in as l (l.label)}
-				<Row
-					t="warm"
-					title={l.label}
-					meta="Cash in · {l.frequency.toLowerCase()}"
-					trailing="+{money(l.total)}"
-				/>
-			{:else}
-				<Blank>Nothing has come in this period.</Blank>
-			{/each}
-
-			<SectionHead label="Cash out" t="warm" count={lines.out.length} />
-			{#each lines.out as l (l.label)}
-				<Row
-					t="warm"
-					title={l.label}
-					meta="Cash out · {l.frequency.toLowerCase()}"
-					trailing="−{money(l.total)}"
-				/>
-			{:else}
-				<Blank>Nothing has gone out this period.</Blank>
-			{/each}
-		{:else}
-			<Filter label="Group" items={SORTS} bind:active={sort} />
-			{#each groups as g (g.heading)}
-				<div class="group">
-					<h2>{g.heading}</h2>
-					<span class="sub">{signed(g.subtotal)}</span>
-				</div>
-				{#each g.items as t (t.id)}
-					<Row
-						t={counted(t) ? 'warm' : 'neutral'}
-						title={t.label}
-						meta="{dayLabel(t.date)} · {sort === 'type' ? t.category : t.type} · {ORGS[t.org]
-							?.name ?? t.org}"
-						trailing={txAmount(t)}
-					/>
-				{/each}
-			{:else}
-				<Blank>No entries in this period.</Blank>
-			{/each}
-		{/if}
-
-		<Btn t="warm" href="/records/money/amount" label="Add transaction" />
-		<Note>
-			Net is cash in minus cash out, counting only what has actually moved. It is not profit.
-			Receivable, projected, accrued and payable entries are listed, not counted.
-		</Note>
-		<SourceNote source="fixture" />
+		<Btn t="warm" href="/records/money/accounts/new" label="Add account" />
+		{#each accounts as a (a.id)}
+			<Row
+				t={moneyFreshness(a).due ? 'alert' : 'warm'}
+				href="/records/money/accounts/{a.id}"
+				title={a.name}
+				meta={meta(a)}
+				trailing={typeof a.value === 'number' ? money(a.value) : '—'}
+			/>
+		{/each}
 	{/if}
-</Screen>
 
-<style>
-	/* A group heading with its subtotal on the same line: the figure is
-	   the reason for grouping, so it is not pushed down into a row. */
-	.group {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
-		padding: 12px 2px 2px;
-	}
-	h2 {
-		margin: 0;
-		font-family: var(--font-label);
-		font-size: 13.5px;
-		font-weight: 700;
-		letter-spacing: var(--track-label);
-		text-transform: uppercase;
-		color: var(--on-field);
-		text-shadow: var(--on-field-shade);
-	}
-	.sub {
-		font-family: var(--font-display);
-		font-size: 16px;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-		color: var(--on-field);
-		text-shadow: var(--on-field-shade);
-	}
-</style>
+	<SectionHead label="Payments" t="warm" size="large" count={scheduled.length} />
+	<Banner
+		t="warm"
+		href="/records/money/payments"
+		title="{shortSigned(monthlyIn - monthlyOut)} a month"
+		meta="Coming in {money(monthlyIn)} · paid out {money(monthlyOut)}. Open the full list."
+	/>
+	<Btn primary={false} href="/records/money/amount?dir=out" label="Add payment" />
+
+	<SectionHead label="Liabilities" t="warm" size="large" count={loans.length} />
+	<Banner
+		t="warm"
+		href="/records/money/liabilities"
+		title={money(owed)}
+		meta="Owed · {money(owedMonth)} a month{duePay
+			? ` · next: ${duePay.l.name} ${money(duePay.l.payment)} ${inSentence(dayLabel(duePay.due))}`
+			: ''}"
+	/>
+	<Btn primary={false} href="/records/money/liabilities/new" label="Add liability" />
+
+	<Note>
+		Money is a fixed category: it cannot be deleted or renamed. Credit cards and loans stay under
+		Liabilities. A payment you want to track has a source account, a kind, and something it is for
+		— lunch does not belong here.
+	</Note>
+	<SourceNote source={status.source} />
+</Screen>

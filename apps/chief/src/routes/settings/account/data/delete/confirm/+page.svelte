@@ -1,63 +1,31 @@
 <script>
 	/**
-	 * B8 — G16 Confirm deletion.
-	 * The irreversible action gets a second screen, an exact account label
-	 * and typed confirmation. No default focus lands on Delete, and leaving
-	 * this screen changes nothing.
+	 * F0 Settings — confirm account deletion.
+	 *
+	 * The confirm button does not delete anything. Live deletion is
+	 * deferred so a mis-tap cannot wipe an account that is in use.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Field, Row, Btn } from '$lib/kit';
-
-	let typed = $state('');
-	const armed = $derived(typed.trim().toUpperCase() === 'DELETE');
+	import { Alert, Banner, Btn, Note } from '$lib/kit';
+	import { session } from '$lib/session.svelte.js';
 </script>
 
-<svelte:head><title>Confirm deletion · Chief</title></svelte:head>
+<svelte:head><title>Delete this account · Chief</title></svelte:head>
 
 <Screen back="/settings/account/data/delete" nav={false}>
-	<Alert
-		title="This cannot be undone"
-		meta="Confirm the account below. Export first if you need a copy."
-	/>
 	<Banner
-		title="Pamela Anderson · personal account"
-		meta="All connected spheres and records in scope are listed before production release."
+		t="alert"
+		title="Delete this account?"
+		meta={session.signedIn ? session.label : 'Not signed in'}
 	/>
-	<Field label="Type DELETE to confirm" placeholder="DELETE" bind:value={typed} />
-	<Row title="Current account" meta="Pamela Anderson · signed in" trailing="✓" />
-	<button class="danger" disabled={!armed}>Delete account and data</button>
-	<Btn primary={false} href="/settings/account" label="Keep my account" />
+	<Alert
+		title="Not built yet"
+		meta="Pressing delete will not remove this account or any of its records."
+	/>
+	<Note>
+		When this is built, it will ask for a confirmation and then remove the account. That work
+		has not started, so the button below does nothing.
+	</Note>
+	<Btn t="alert" label="Delete this account" disabled />
+	<Btn href="/settings/account/data" primary={false} label="Cancel" />
 </Screen>
-
-<style>
-	/* Rust, and only armed once the account name is typed. */
-	.danger {
-		height: var(--tap-min);
-		border-radius: 999px;
-		width: 100%;
-		font-family: var(--font-display);
-		font-size: 16.5px;
-		font-weight: 700;
-		background:
-			var(--gloss),
-			linear-gradient(
-				118deg,
-				color-mix(in srgb, var(--tone-alert) 80%, #ffffff) 0%,
-				var(--tone-alert) 50%,
-				#5c1f3a 100%
-			);
-		border: 1px solid color-mix(in srgb, var(--tone-alert) 70%, #ffffff);
-		color: #fff;
-		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.5),
-			0 12px 22px -10px var(--tone-alert);
-		cursor: pointer;
-	}
-	.danger:disabled {
-		background: var(--glass-dim);
-		border-color: rgba(255, 255, 255, 0.6);
-		color: var(--ink-3);
-		cursor: not-allowed;
-		box-shadow: none;
-	}
-</style>

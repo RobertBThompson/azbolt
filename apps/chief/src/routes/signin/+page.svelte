@@ -2,11 +2,10 @@
 	/**
 	 * F0 Shell — sign in.
 	 *
-	 * Deliberately not a gate. Chief's 97 screens are still a design
-	 * prototype people need to walk through, and putting a login in front
-	 * of them would make the app less useful than it is today. Signing in
-	 * is what turns the Directory from placeholders into records; every
-	 * other screen behaves the same either way.
+	 * Deliberately not a gate on every screen. Signing in is what turns
+	 * People, Organizations, Money and the rest into this account's
+	 * records. After sign-in, a `next` query can send you back to the
+	 * screen that asked you to sign in.
 	 *
 	 * Sign up and sign in share one form because this is a single-user
 	 * install in practice — the difference is one request, not one screen.
@@ -15,7 +14,7 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, Field, Note, Seg } from '$lib/kit';
 	import { session } from '$lib/session.svelte.js';
-	import { backendUp } from '$lib/pb.js';
+	import { backendUp, SIGNUP_OPEN } from '$lib/pb.js';
 
 	/** 0 = sign in, 1 = create account. Seg speaks in indexes. */
 	let mode = $state(0);
@@ -24,18 +23,44 @@
 	let name = $state('');
 	/** Edited in the signed-in panel, seeded from whatever is stored. */
 	let displayName = $state('');
+	let seeded = $state(false);
 
-	const creating = $derived(mode === 1);
+	const creating = $derived(SIGNUP_OPEN && mode === 1);
 	const ready = $derived(email.trim().length > 0 && password.length > 0 && !session.busy);
 
 	const reachable = backendUp();
+	/** Sent here because the session ran out (BackendProblem). */
+	const ended = typeof window !== 'undefined' && new URL(window.location.href).searchParams.has('ended');
+
+	$effect(() => {
+		if (session.signedIn && session.user && !seeded) {
+			displayName = session.user.name ?? '';
+			seeded = true;
+		}
+	});
+
+	/** Only an in-app path is allowed, so `next` cannot send the browser elsewhere. */
+	function nextPath() {
+		if (typeof window === 'undefined') return '/';
+		const next = new URL(window.location.href).searchParams.get('next');
+		if (
+			next &&
+			next.startsWith('/') &&
+			!next.startsWith('//') &&
+			!next.includes('://')
+		) {
+			return next;
+		}
+		// Sign-in lands on Home unless a screen asked to come back to it.
+		return '/';
+	}
 
 	async function submit() {
 		if (!ready) return;
 		const ok = creating
 			? await session.signUp(email.trim(), password, name.trim())
 			: await session.signIn(email.trim(), password);
-		if (ok) goto('/people');
+		if (ok) goto(nextPath());
 	}
 </script>
 
@@ -58,6 +83,9 @@
 				disabled={session.busy}
 				bind:value={displayName}
 			/>
+			{#if session.user?.email}
+				<Field label="Email" value={session.user.email} disabled />
+			{/if}
 			<Btn
 				primary={false}
 				type="submit"
@@ -70,8 +98,12 @@
 			<Alert title="Could not save" meta={session.error} />
 		{/if}
 
-		<Note>Your Directory reads your own records. Everything else is still design data.</Note>
-		<Btn t="cool" href="/people" label="Open Directory" />
+		<Note>
+			When you are signed in, People, Organizations, Money and the other record screens use this
+			account. Settings that are not built yet say so instead of showing sample figures.
+		</Note>
+		<Btn t="cool" href={nextPath()} label="Continue" />
+		<Btn href="/settings/account/profile" primary={false} label="Open profile" />
 		<Btn primary={false} label="Sign out" onclick={() => session.signOut()} />
 	{:else}
 		{#await reachable then up}
@@ -83,8 +115,15 @@
 			{/if}
 		{/await}
 
+		{#if ended}
+			<Alert title="Your session ended" meta="Sign in again to pick up where you left off." />
+		{/if}
 		<Banner title="Chief" meta="Sign in to keep your own records." />
-		<Seg a="Sign in" b="Create account" t="cool" bind:active={mode} />
+		{#if SIGNUP_OPEN}
+			<Seg a="Sign in" b="Create account" t="cool" bind:active={mode} />
+		{:else}
+			<Note>This install is invite-only. Sign in with the account that was created for you.</Note>
+		{/if}
 
 		<form
 			onsubmit={(e) => {

@@ -8,11 +8,25 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Hero, Banner, Field, Seg, Appr, Alert, Row, Btn } from '$lib/kit';
 	import { goto } from '$app/navigation';
+import { status } from '$lib/state.svelte.js';
+	import { throwJot } from '$lib/live.js';
 	import { page } from '$app/stores';
 
 	let mode = $state(1);
-	// QS1-QS3 are states of this screen, not separate destinations.
-	const view = $derived($page.url.searchParams.get('state') ?? 'default');
+	let text = $state('');
+	let busy = $state(false);
+	async function throwIt() {
+		if (!text.trim() || busy) return;
+		busy = true;
+		const id = await throwJot(text);
+		busy = false;
+		if (id) goto(`/jot/${id}/sphere`);
+	}
+	// QS1-QS3 are states of this screen, not separate destinations. They are
+	// design sketches with made-up content, so a signed-in account only ever
+	// gets the real one.
+	const live = $derived(status.source === 'live');
+	const view = $derived(live ? 'default' : ($page.url.searchParams.get('state') ?? 'default'));
 </script>
 
 <svelte:head><title>Quick Jot · Chief</title></svelte:head>
@@ -72,26 +86,30 @@
 		<Banner
 			t="ai"
 			title="What is on your mind?"
-			meta="Type it or say it. One jot can hold several things."
+			meta={live ? 'Type it. One jot can hold several things.' : 'Type it or say it. One jot can hold several things.'}
 		/>
 		<!-- Two lines, not one: a jot is meant to hold several things, and a
 		     single-line box silently argues for a single thought. -->
 		<Field
 			label="Jot"
 			lines={2}
-			placeholder="I need to call my daughter. Oh and I need to talk to Carmen ASAP."
+			placeholder="Type a thought. One line is enough."
+			bind:value={text}
 		/>
-		<Seg
-			t="ai"
-			a="Voice"
-			b="Text"
-			bind:active={mode}
-			onpick={(i) => i === 0 && goto('/jot/listening')}
-		/>
+		{#if !live}
+			<Seg
+				t="ai"
+				a="Voice"
+				b="Text"
+				bind:active={mode}
+				onpick={(i) => i === 0 && goto('/jot/listening')}
+			/>
+		{/if}
 		<!-- No Analyze button. Throwing is the whole of this screen; what
 		     happens to a jot afterwards is Sphere It's business, and a
 		     second verb here asked people to decide at the one moment the
 		     stage exists to let them not decide. -->
-		<Btn t="cool" href="/" label="Throw it" />
+		<Btn t="cool" label={busy ? 'Throwing.' : 'Throw it'} onclick={throwIt} disabled={!text.trim() || busy} />
+		{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
 	{/if}
 </Screen>

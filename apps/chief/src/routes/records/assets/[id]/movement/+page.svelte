@@ -8,14 +8,19 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Row, Btn } from '$lib/kit';
 	import { page } from '$app/stores';
-	import { ASSETS, controllingOrgs } from '$lib/assets.js';
-	import { ORGS } from '$lib/data.js';
+	import { controllingOrgs } from '$lib/assets.js';
+	import { currentBook } from '$lib/assets.js';
+
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 
 	const id = $derived($page.params.id ?? '');
-	const a = $derived(ASSETS[id] ?? ASSETS['nfta-014']);
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const a = $derived(data.asset);
 	// The organization the chain ends at, however many assets it passes through.
 	const holder = $derived(
-		controllingOrgs(ASSETS[id] ? id : 'nfta-014')
+		controllingOrgs(id)
 			.map((o) => ORGS[o]?.name ?? o)
 			.join(' and ')
 	);

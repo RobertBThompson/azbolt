@@ -36,14 +36,24 @@ about 40MB.
 
 ```bash
 # Binary
-sudo mkdir -p /var/lib/azbolt/chief-pb
+sudo mkdir -p /var/lib/azbolt/chief-pb/{pb_migrations,pb_hooks,backups}
 cd /tmp
 curl -sSL -o pb.zip https://github.com/pocketbase/pocketbase/releases/latest/download/pocketbase_linux_amd64.zip
 sudo unzip -o pb.zip pocketbase -d /usr/local/bin/
 sudo chmod +x /usr/local/bin/pocketbase
 sudo chown -R deploy:www-data /var/lib/azbolt/chief-pb
 
-# Service
+# Schema and server-side checks: copy them once by hand; every later
+# deploy of chief syncs them and restarts PocketBase (infra/deploy/restart-chief-pb.sh)
+cp infra/pocketbase/pb_migrations/*.js /var/lib/azbolt/chief-pb/pb_migrations/
+cp infra/pocketbase/pb_hooks/*.js /var/lib/azbolt/chief-pb/pb_hooks/
+
+# Let the deploy user stop and start this one service, nothing else
+echo 'deploy ALL=(root) NOPASSWD: /usr/bin/systemctl stop azbolt-chief-pb, /usr/bin/systemctl start azbolt-chief-pb' \
+  | sudo tee /etc/sudoers.d/azbolt-chief-pb >/dev/null
+sudo chmod 440 /etc/sudoers.d/azbolt-chief-pb
+
+# Service (starts with --migrationsDir and --hooksDir)
 sudo cp infra/deploy/azbolt-chief-pb.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now azbolt-chief-pb
@@ -56,20 +66,29 @@ sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-Then create the superuser and import the collections:
+Then open `https://chief.155.138.240.74.nip.io/_/` and create the superuser
+account. This is PocketBase's own admin login, separate from any app user.
+The collections are already there: PocketBase applied the migrations when
+it started. Do not import `infra/pocketbase/chief-collections.json` or run
+`apply-collections.py`; both are the older one-off setup and are
+superseded by the migrations.
 
-1. Open `https://chief.155.138.240.74.nip.io/_/` and create the superuser
-   account. This is PocketBase's own admin login, separate from any app
-   user.
-2. Settings → Import collections → paste
-   `infra/pocketbase/chief-collections.json` → review the diff → Import.
+### Every release
 
-The import is a diff, so it will say exactly what it is about to create.
-Read it before confirming: these collection definitions have not been
-applied against a running instance, only validated against the SDK's
-collection schema. If a field type is rejected, fix it in the JSON and
-re-import rather than hand-editing the collection, so the file stays the
-source of truth.
+Order matters: the database first, then the app that needs it. The deploy
+workflow (and `infra/deploy/deploy.sh chief`) does this for you:
+
+1. syncs `infra/pocketbase/pb_migrations` and `pb_hooks` into
+   `/var/lib/azbolt/chief-pb/`,
+2. runs `infra/deploy/restart-chief-pb.sh` on the VPS: stop PocketBase, keep a
+   dated copy of `pb_data` in `backups/` (last 10), start it again (new
+   migrations are applied as it starts) and wait for `/api/health`,
+3. only then syncs the new static build.
+
+If PocketBase does not come back healthy the deploy stops before the app is
+replaced. To undo a migration, stop the service and run
+`pocketbase migrate down 1 --dir=/var/lib/azbolt/chief-pb/pb_data --migrationsDir=/var/lib/azbolt/chief-pb/pb_migrations`,
+or restore the newest backup tarball.
 
 ### API rules
 

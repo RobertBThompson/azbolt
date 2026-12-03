@@ -6,24 +6,37 @@
 	 * and an organization before it is a row of terms.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { PageHead, Stats, Row, Facts, SectionHead, Alert, Btn } from '$lib/kit';
-	import { ORGS } from '$lib/data.js';
+	import { PageHead, Stats, Row, Facts, SectionHead, Alert, Btn, ConfirmDelete } from '$lib/kit';
+	import { currentBook } from '$lib/assets.js';
 	import { page } from '$app/stores';
-	import {
-		ASSETS,
-		LIABILITIES,
-		dayLabel,
-		liabilityGaps,
-		money,
-		nextDue,
-		short
-	} from '$lib/assets.js';
+	import { crumbLabel, returnTo, withNext } from '$lib/nav.js';
+	import { goto } from '$app/navigation';
+	import { assetOf, dayLabel, liabilityGaps, money, nextDue, short } from '$lib/assets.js';
+	import { status } from '$lib/state.svelte.js';
+	import { removeLiability } from '$lib/live.js';
 
-	const id = $derived(
-		LIABILITIES[$page.params.id ?? ''] ? ($page.params.id ?? '') : 'business-loan'
-	);
-	const l = $derived(LIABILITIES[id]);
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+
+	// The layout load has already refused an id that is not in the book.
+	const id = $derived($page.params.id ?? '');
+	const l = $derived(data.liability);
 	const gaps = $derived(liabilityGaps(l));
+	// Null once the term has run out; there is no next payment to invent.
+	const due = $derived(nextDue(l));
+	const back = $derived(returnTo($page.url, '/records/money/liabilities'));
+	const editHref = $derived(withNext(`/records/money/liabilities/${id}/edit`, `${$page.url.pathname}${$page.url.search}`));
+	let deleting = $state(false);
+	async function remove() {
+		if (deleting) return;
+		deleting = true;
+		const ok = await removeLiability(id);
+		deleting = false;
+		if (ok) goto(back);
+	}
 
 	const terms = $derived([
 		{ label: 'Loan type', value: l.type },
@@ -31,13 +44,18 @@
 		{ label: 'Start amount', value: money(l.startAmount) },
 		{ label: 'Interest rate', value: l.rate ? `${l.rate}%` : 'None' },
 		{ label: 'Payment', value: `${money(l.payment)} ${l.frequency.toLowerCase()}` },
-		{ label: 'Term', value: `${l.months} months` }
+		{ label: 'Term', value: `${l.months} months` },
+		// The balance is worked out from these terms, taking each payment as made when due.
+		{
+			label: 'Payments made',
+			value: `${l.paid} of ${Math.ceil(l.months / (l.frequency === 'Quarterly' ? 3 : 1))}`
+		}
 	]);
 </script>
 
 <svelte:head><title>{l.name} · Chief</title></svelte:head>
 
-<Screen back="/records/money/liabilities" nav={false}>
+<Screen {back} backLabel={crumbLabel(back, 'Back to Liabilities')} nav={false}>
 	<PageHead
 		eyebrow={l.type}
 		title={l.name}
@@ -50,7 +68,7 @@
 		items={[
 			[short(l.balance), 'Balance'],
 			[money(l.payment), l.frequency],
-			[dayLabel(nextDue(l)), 'Next due']
+			[due ? dayLabel(due) : 'Term over', 'Next due']
 		]}
 	/>
 
@@ -65,7 +83,7 @@
 	{:else}
 		<Row
 			t="alert"
-			href="/records/money/liabilities/{id}/edit"
+			href={editHref}
 			title="Lender"
 			meta="Not linked to an organization"
 			trailing="⚠"
@@ -76,21 +94,32 @@
 			t="warm"
 			href="/records/assets/{l.asset}"
 			title="Secured against"
-			meta={ASSETS[l.asset]?.name ?? l.asset}
+			meta={assetOf(l.asset)?.name ?? l.asset}
 			trailing="↗"
 		/>
 	{:else}
 		<Row
 			t="alert"
-			href="/records/money/liabilities/{id}/edit"
+			href={editHref}
 			title="Secured against"
 			meta="Not tied to an asset"
 			trailing="⚠"
 		/>
 	{/if}
 
-	<SectionHead label="Terms" t="warm" />
+	<SectionHead label="Terms" t="warm" size="large" />
 	<Facts items={terms} />
 
-	<Btn t="warm" href="/records/money/liabilities/{id}/edit" label="Edit liability" />
+	{#if status.source === 'live'}
+		<ConfirmDelete
+			label="Delete liability"
+			title="Delete {l.name}?"
+			meta="If cash entries still point at it, Chief will say so."
+			busy={deleting}
+			error={status.error}
+			onconfirm={remove}
+		/>
+	{/if}
+	<Btn t="warm" href={withNext(`/records/money/amount?dir=out&liability=${id}`, `${$page.url.pathname}${$page.url.search}`)} label="Add a payment on this" />
+	<Btn primary={false} href={editHref} label="Edit liability" />
 </Screen>

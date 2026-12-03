@@ -5,13 +5,13 @@
 	 * section labels, and they should read the same way the context name
 	 * does in the bar above.
 	 */
-	/** @type {{ label: string, count?: number|null, t?: string }} */
-	let { label, count = null, t = 'neutral' } = $props();
+	/** @type {{ label: string, count?: number|null, t?: string, size?: 'default'|'large' }} */
+	let { label, count = null, t = 'neutral', size = 'default' } = $props();
 	import { tone } from './tone.js';
 	const c = $derived(tone(t));
 </script>
 
-<div class="head" style="--t-ink:{c.ink}">
+<div class="head" class:large={size === 'large'} style="--t-ink:{c.ink}">
 	<span class="bar"></span>
 	<h2>{label}</h2>
 	{#if count !== null}<span class="count">{count}</span>{/if}
@@ -50,5 +50,24 @@
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		color: var(--on-field-2);
+	}
+	.head.large {
+		padding: 22px 2px 10px;
+		gap: 10px;
+	}
+	.head.large .bar {
+		width: 5px;
+		height: 22px;
+	}
+	.head.large h2 {
+		font-family: var(--font-display);
+		font-size: 22px;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		text-transform: none;
+	}
+	.head.large .count {
+		font-family: var(--font-display);
+		font-size: 16px;
 	}
 </style>

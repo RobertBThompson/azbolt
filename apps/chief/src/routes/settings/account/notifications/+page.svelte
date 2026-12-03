@@ -1,23 +1,20 @@
 <script>
 	/**
-	 * B8 — G9 Notifications.
-	 * Follows the same "needs action versus updates" split as the inbox.
-	 * Quiet hours apply across channels, while sync failures stay visible
-	 * in-app even when push is off.
+	 * F0 Settings — notification preferences.
+	 *
+	 * Decision 23 covers outgoing notifications later. Nothing here is
+	 * saved yet, so the screen says so instead of showing fake toggles.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Tabs, Row, Btn } from '$lib/kit';
-
-	let active = $state(0);
+	import { Banner, Note } from '$lib/kit';
 </script>
 
 <svelte:head><title>Notifications · Chief</title></svelte:head>
 
 <Screen back="/settings/account" nav={false}>
-	<Tabs items={['Push', 'Email']} {active} onpick={(i) => (active = i)} />
-	<Row title="Placements waiting" meta="Needs action" trailing="On" />
-	<Row title="Tasks and due dates" meta="Reminders" trailing="On" />
-	<Row title="Sync failures" meta="System warning" trailing="On" />
-	<Row title="Quiet hours" meta="10:00 PM–7:00 AM" trailing="›" />
-	<Btn label="Save notification settings" />
+	<Banner title="Notifications" meta="Not built yet" />
+	<Note>
+		Preferences for when Chief notifies you — each time, a digest, or quiet hours — are not built
+		yet. Nothing on this screen is saved, and no notification is being sent from here.
+	</Note>
 </Screen>

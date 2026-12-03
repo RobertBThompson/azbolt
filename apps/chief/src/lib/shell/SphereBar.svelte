@@ -7,30 +7,37 @@
 	 * band of every screen plus the leading slot in the app bar, in three
 	 * redundant channels.
 	 */
-	import { SPHERES } from '$lib/spheres.js';
-	import { shell } from '$lib/state.svelte.js';
+	import { SPHERES, sphereOf } from '$lib/spheres.js';
+	import { shell, status } from '$lib/state.svelte.js';
 	import Icon from '$lib/kit/Icon.svelte';
 
-	/** @type {{ search?: boolean, back?: string|null }} */
-	let { search = false, back = null } = $props();
-	const sphere = $derived(SPHERES[shell.sphere] ?? SPHERES.all);
+	/** @type {{ search?: boolean, back?: string|null, backLabel?: string }} */
+	let { search = false, back = null, backLabel = '' } = $props();
+	// Any sphere key, the Chief's own included; 'all' means no sphere is selected.
+	const sphere = $derived(shell.sphere === 'all' ? SPHERES.all : sphereOf(shell.sphere));
+	const focused = $derived(shell.sphere !== 'all');
 </script>
 
 <div class="band" style="background:{sphere.swatch}"></div>
 
 <header>
 	{#if back}
-		<a class="act back" href={back} aria-label="Back"><span aria-hidden="true">‹</span></a>
+		<a class="act back" href={back} aria-label={backLabel || "Back"}><span aria-hidden="true">‹</span></a>
 	{/if}
 	{#if !back}
 		<span class="mark"><img src="/logo.png" alt="" width="24" height="24" /></span>
 	{/if}
-	<a class="sph" href="/sphere/switch" aria-label="Switch sphere, currently {sphere.name}">
-		<span class="name">{sphere.name}</span>
+	<a
+		class="sph"
+		href="/sphere/switch"
+		aria-label="Switch sphere, currently {sphere.name}"
+	>
+		<span class="name" class:all={!focused}>{sphere.name}</span>
 		<span class="caret" aria-hidden="true"></span>
 	</a>
 	<span class="spacer"></span>
-	{#if search}
+	<!-- Search is still a mock with made-up results: not offered on real records. -->
+	{#if search && status.source !== 'live'}
 		<a class="act" href="/search" aria-label="Search"><Icon name="search" size={19} /></a>
 	{/if}
 	<a class="act avatar" href="/menu" aria-label="Account and settings">
@@ -106,6 +113,12 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	/* "All spheres" is a name, not a sphere's masthead: lighter and not in caps. */
+	.name.all {
+		font-size: 19px;
+		font-weight: 700;
+		letter-spacing: 0.01em;
 	}
 	/* Drawn rather than typed: a text caret came out a different size
 	   and weight in every face. */

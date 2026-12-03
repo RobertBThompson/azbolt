@@ -13,8 +13,13 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { PageHead, Alert, Btn, TypeBadge } from '$lib/kit';
-	import { ORGS, PEOPLE } from '$lib/data.js';
-	import { money, nodeHref, nodeName, ownershipTree } from '$lib/assets.js';
+	import { PEOPLE } from '$lib/data.js';
+	import { currentBook } from '$lib/assets.js';
+	import { linkValue, money, nodeHref, nodeName, ownershipTree, pct } from '$lib/assets.js';
+
+	// The signed-in account's organizations once loaded, the sample ones otherwise.
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+	/** @typedef {{ who: string, role: string }} Member */
 
 	const { rows, loose } = ownershipTree();
 
@@ -25,9 +30,17 @@
 	 * @param {string} org
 	 */
 	function above(org) {
+		if (ORGS[org]?.code === 'C') {
+			const self = ORGS[org].members.find((/** @type {Member} */ m) => m.role === 'self')?.who;
+			return self === 'me'
+				? 'You stand behind it'
+				: self
+					? `${PEOPLE[self]?.name ?? self} stands behind it`
+					: 'An individual';
+		}
 		const owners = (ORGS[org]?.members ?? [])
-			.filter((m) => m.role === 'owner')
-			.map((m) => (m.who === 'me' ? 'You' : (PEOPLE[m.who]?.name ?? m.who)));
+			.filter((/** @type {Member} */ m) => m.role === 'owner')
+			.map((/** @type {Member} */ m) => (m.who === 'me' ? 'You' : (PEOPLE[m.who]?.name ?? m.who)));
 		return owners.length ? `Owned by ${owners.join(' and ')}` : 'Nothing above it';
 	}
 </script>
@@ -51,10 +64,13 @@
 					</span>
 					{#if r.link}
 						<span class="tm">
-							{r.link.role}{r.link.shares !== null ? ` · ${r.link.shares}%` : ''}{r.link
-								.currentValue !== null
-								? ` · ${money(r.link.currentValue)}`
-								: ''}
+							{[
+								r.link.role,
+								r.link.units !== null ? pct(r.link.units) : null,
+								linkValue(r.link) !== null ? money(linkValue(r.link)) : null
+							]
+								.filter(Boolean)
+								.join(' · ')}
 						</span>
 					{:else}
 						<span class="tm">{above(r.node.id)}</span>

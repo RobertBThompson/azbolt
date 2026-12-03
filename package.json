@@ -13,6 +13,7 @@
     "build": "turbo run build",
     "preview": "turbo run preview",
     "check": "turbo run check",
+    "test": "turbo run test",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{js,ts,svelte,json,css,md}\"",
     "clean": "turbo run clean && rm -rf node_modules"
