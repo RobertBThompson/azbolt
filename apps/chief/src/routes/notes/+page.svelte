@@ -18,6 +18,7 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { Icon, Note, SectionHead } from '$lib/kit';
+	import { status } from '$lib/state.svelte.js';
 	import {
 		addAfter,
 		indent,
@@ -31,19 +32,23 @@
 
 	const LENSES = [
 		{ label: 'Notes', href: '/notes', icon: 'notes' },
-		{ label: 'Documents', href: '/documents', icon: 'doc' }
+		// Documents is a prototype check, not offered on real records.
+		...(status.source === 'live' ? [] : [{ label: 'Documents', href: '/documents', icon: 'doc' }])
 	];
 
 	const STORE = 'azbolt.chief.notes';
 
+	// The sample outline is for the sample only: a signed-in account starts
+	// from one empty line, never from made-up notes.
 	const SEED = [
 		node('Storage build-out', 0),
 		node('Walk the site before Friday', 1),
-		node('Carmen has the access code', 2),
+		node('Ask who has the access code', 2),
 		node('Decide on shelving depth', 1),
-		node('Questions for the bishop', 0),
-		node('Welfare visit — who goes', 1)
+		node('Questions for the next meeting', 0),
+		node('Who goes on the visit', 1)
 	];
+	const live = status.source === 'live';
 
 	/** @type {{ id: string, text: string, depth: number }[]} */
 	let list = $state(load());
@@ -62,7 +67,7 @@
 			// Private windows and blocked site data both throw here. An
 			// outline that starts from the seed is a working outline.
 		}
-		return SEED;
+		return live ? [node('', 0)] : SEED;
 	}
 
 	$effect(() => {

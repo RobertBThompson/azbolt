@@ -5,7 +5,8 @@
 #   ./deploy.sh lip              # node app, restarts the service
 #
 # Requires SSH access as a user that can write /var/www/azbolt and (for lip)
-# run `sudo systemctl restart azbolt-lip`.
+# run `sudo systemctl restart azbolt-lip`. For chief it also writes
+# /var/lib/azbolt/chief-pb and runs `sudo systemctl stop|start azbolt-chief-pb`.
 set -euo pipefail
 
 APP="${1:-}"
@@ -25,6 +26,15 @@ pnpm --filter "@azbolt/$APP" build
 
 SRC="$REPO_ROOT/apps/$APP/build/"
 [ -d "$SRC" ] || { echo "no build output at $SRC" >&2; exit 1; }
+
+if [ "$APP" = chief ]; then
+	# Database first: migrations and hooks beside PocketBase, a backup of
+	# pb_data, then a restart that applies any new migration.
+	echo "==> shipping PocketBase migrations and hooks"
+	rsync -az --delete -e ssh "$REPO_ROOT/infra/pocketbase/pb_migrations/" "$HOST:/var/lib/azbolt/chief-pb/pb_migrations/"
+	rsync -az --delete -e ssh "$REPO_ROOT/infra/pocketbase/pb_hooks/" "$HOST:/var/lib/azbolt/chief-pb/pb_hooks/"
+	ssh "$HOST" "bash -s" < "$REPO_ROOT/infra/deploy/restart-chief-pb.sh"
+fi
 
 echo "==> syncing to $HOST:$REMOTE_ROOT/$APP"
 # --delete removes files from the previous build; without it, orphaned

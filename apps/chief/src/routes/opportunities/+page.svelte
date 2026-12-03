@@ -6,6 +6,9 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row, Note } from '$lib/kit';
+	import { OPPORTUNITIES } from '$lib/data.js';
+
+	const noticed = Object.entries(OPPORTUNITIES);
 </script>
 
 <svelte:head><title>Opportunities · Chief</title></svelte:head>
@@ -13,29 +16,11 @@
 <Screen back="/" nav={false}>
 	<Banner
 		t="cool"
-		title="3 things Chief noticed"
+		title="{noticed.length} {noticed.length === 1 ? 'thing' : 'things'} Chief noticed"
 		meta="Patterns across records you already have."
 	/>
-	<Row
-		t="cool"
-		href="/opportunities/idle-equipment"
-		title="Idle equipment"
-		meta="18 items unused since March; Build pilot needs 4"
-		trailing="›"
-	/>
-	<Row
-		t="cool"
-		href="/opportunities/carmen-idle"
-		title="Carmen has no next action"
-		meta="Shared endeavor has been still for 9 days"
-		trailing="›"
-	/>
-	<Row
-		t="cool"
-		href="/opportunities/invoice"
-		title="Invoice due Friday"
-		meta="Azbolt · not matched to any cash entry"
-		trailing="›"
-	/>
+	{#each noticed as [id, o] (id)}
+		<Row t="cool" href="/opportunities/{id}" title={o.name} meta={o.meta} trailing="›" />
+	{/each}
 	<Note>Dismissing one tells Chief why, and that reason is visible in placement rules.</Note>
 </Screen>

@@ -1,81 +1,334 @@
 <script>
 	/**
-	 * Sphere.
+	 * Sphere home, by UX level.
 	 *
-	 * The branch that holds what a sphere *is made of*, as opposed to
-	 * what you are doing right now. Home is Jot; this is the standing
-	 * material behind it — the plans, the areas of living themselves,
-	 * the documents, and the notes.
+	 * "Spheres is mostly a planning area, a filter within the application,
+	 * and a reporting and focus tool."
 	 *
-	 * Four entries and no more. This is a way in, not a dashboard: a
-	 * screen whose whole job is to send you somewhere should not try to
-	 * summarise where it is sending you.
+	 *   1. The Chief's spheres, as a tree: sub-spheres sit under their
+	 *      parent. Add one by name; pick one to focus.
+	 *   2. In a sphere: a business plan in two points, then its
+	 *      sub-spheres, then a switch of its organizations (the 100%
+	 *      children).
+	 *   3. Build it out: a sub-sphere (Yard under Household) can have its
+	 *      own plan.
+	 *   4. Movement: the selected organization's open endeavors and
+	 *      assets. "All" shows every organization in the sphere.
+	 *
+	 * A sphere never holds endeavors or assets itself.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Icon } from '$lib/kit';
-	import { tone } from '$lib/kit/tone.js';
-	import { SPHERES } from '$lib/spheres.js';
-	import { shell } from '$lib/state.svelte.js';
+	import { Alert, Blank, Btn, Expander, Field, Filter, Row, SectionHead, SourceNote } from '$lib/kit';
+	import { holderOf } from '$lib/asset-board.js';
+	import { currentBook } from '$lib/assets.js';
+	import { displaySphereName } from '$lib/foundations.js';
+	import { movementOf, sphereBranches, sphereHome } from '$lib/plans.js';
+	import { reachNote } from '$lib/reach.js';
+	import { sphereOf } from '$lib/spheres.js';
+	import { setSphere, shell, status, work } from '$lib/state.svelte.js';
+	import { addPlan, addSphere, saveOrgSpheres } from '$lib/live.js';
+	import { goto } from '$app/navigation';
 
-	const sphere = $derived(SPHERES[shell.sphere] ?? SPHERES.all);
+	const live = $derived(status.source === 'live');
+	const book = $derived(currentBook());
+	const focus = $derived(shell.sphere);
+	/** @param {string} key */
+	const nameOf = (key) => displaySphereName(sphereOf(key).name);
 
-	/* Tone keys are not token names — warm is --tone-clay — so these go
-	   through the helper rather than being interpolated into a custom
-	   property that may not exist. */
-	const ENTRIES = [
-		{
-			href: '/sphere/switch',
-			icon: 'globe',
-			label: 'Spheres',
-			meta: 'The areas of living themselves, and which one you are in',
-			tone: 'cool'
-		},
-		{
-			href: '/sphere/plans',
-			icon: 'doc',
-			label: 'Business plans',
-			meta: 'Ties to an organization, and pushes out endeavors, tasks and assets',
-			tone: 'warm'
-		},
-		{
-			href: '/documents',
-			icon: 'doc',
-			label: 'Documents',
-			meta: 'Files, wherever they actually live',
-			tone: 'cool'
-		},
-		{
-			href: '/notes',
-			icon: 'notes',
-			label: 'Notes',
-			meta: 'An outline per thought, nested as deep as it needs',
-			tone: 'cool'
+	const branches = $derived(sphereBranches(shell.spheres, shell.sphereParents));
+
+	const home = $derived(
+		focus === 'all'
+			? null
+			: sphereHome(focus, {
+					book,
+					endeavors: work.endeavors,
+					plans: work.plans,
+					parents: shell.sphereParents
+				})
+	);
+	/** Organizations not yet in this sphere, to attach. */
+	const others = $derived(
+		home
+			? Object.keys(book.orgs)
+					.filter((id) => !home.orgs.includes(id) && !home.reached.includes(id))
+					.sort((a, b) => String(book.orgs[a].name).localeCompare(String(book.orgs[b].name)))
+			: []
+	);
+
+	let newSphere = $state('');
+	let newSub = $state('');
+	let planTitle = $state('');
+	let planPurpose = $state('');
+	let busy = $state(false);
+	let attaching = $state(false);
+	let addingSub = $state(false);
+	let orgWanted = $state('all');
+
+	$effect(() => {
+		const orgs = [...(home?.orgs ?? []), ...(home?.reached ?? [])];
+		if (orgs.length === 1) orgWanted = orgs[0];
+		else if (orgWanted !== 'all' && !orgs.includes(orgWanted)) orgWanted = 'all';
+		void focus;
+	});
+
+	const orgItems = $derived(
+		!home
+			? []
+			: [
+					...(home.orgs.length + home.reached.length > 1
+						? [{ key: 'all', label: 'All', count: home.orgs.length + home.reached.length }]
+						: []),
+					...[...home.orgs, ...home.reached].map((id) => ({ key: id, label: String(book.orgs[id]?.name ?? 'Organization') }))
+				]
+	);
+	const orgPick = $derived(
+		home && (orgWanted === 'all' || home.orgs.includes(orgWanted) || home.reached.includes(orgWanted)) ? orgWanted : 'all'
+	);
+	/** How something here is reached, when through ownership (step 5). */
+	const via = (/** @type {import('$lib/assets.js').Node} */ n) => (home ? reachNote(n, focus, home.book) : '');
+	/** @param {string[]} parts */
+	const metaOf = (parts) => parts.filter(Boolean).join(' · ');
+	const shown = $derived(home ? movementOf(home, orgPick, book) : { endeavors: [], assets: [] });
+
+	/** @param {string} key */
+	function pick(key) {
+		setSphere(key);
+		attaching = false;
+		addingSub = false;
+	}
+
+	async function add() {
+		if (!newSphere.trim() || busy) return;
+		busy = true;
+		status.error = '';
+		if (await addSphere(newSphere)) newSphere = '';
+		busy = false;
+	}
+	async function addSub() {
+		if (!newSub.trim() || busy || focus === 'all') return;
+		busy = true;
+		status.error = '';
+		if (await addSphere(newSub, focus)) {
+			newSub = '';
+			addingSub = false;
 		}
-	];
+		busy = false;
+	}
+	async function startPlan() {
+		if (!planTitle.trim() || busy) return;
+		busy = true;
+		status.error = '';
+		const id = await addPlan({ title: planTitle, purpose: planPurpose, sphere: focus });
+		busy = false;
+		if (id) {
+			planTitle = '';
+			planPurpose = '';
+			goto(`/sphere/plans/${id}`);
+		}
+	}
+	/** @param {string} org */
+	async function attach(org) {
+		if (busy || focus === 'all') return;
+		busy = true;
+		const own = /** @type {string[]} */ (book.orgs[org]?.spheres ?? []);
+		await saveOrgSpheres(org, [...new Set([...own, focus])]);
+		orgWanted = org;
+		busy = false;
+	}
 </script>
 
 <svelte:head><title>Sphere · Chief</title></svelte:head>
 
-<Screen>
-	<header class="head">
-		<p class="eyebrow">You are in</p>
-		<h1>{sphere.name}</h1>
-	</header>
+{#snippet sphBtn(/** @type {string} */ key, /** @type {boolean} */ nested)}
+	<button type="button" class="sph" class:sub={nested} onclick={() => pick(key)}>
+		<span class="sw" style="background:{sphereOf(key).swatch}"></span>
+		<span class="nm">{nameOf(key)}</span>
+		<span class="x" aria-hidden="true">›</span>
+	</button>
+{/snippet}
 
-	<ul class="entries">
-		{#each ENTRIES as e (e.href)}
-			<li>
-				<a class="edged" href={e.href} style="--t:{tone(e.tone).ink}">
-					<span class="glyph"><Icon name={e.icon} size={18} /></span>
-					<span class="body">
-						<span class="t">{e.label}</span>
-						<span class="m">{e.meta}</span>
-					</span>
-					<span class="x" aria-hidden="true">›</span>
-				</a>
-			</li>
+{#snippet branch(/** @type {{ key: string, children: any[] }} */ node, /** @type {boolean} */ nested)}
+	<li class="node" class:child={nested}>
+		{@render sphBtn(node.key, nested)}
+		{#if node.children.length}
+			<ul class="kids">
+				{#each node.children as sub (sub.key)}
+					{@render branch(sub, true)}
+				{/each}
+			</ul>
+		{/if}
+	</li>
+{/snippet}
+
+<Screen>
+	{#if focus === 'all' || !home}
+		<header class="head">
+			<h1>Spheres</h1>
+			<p class="lede">Pick one to focus the app, or add one by name.</p>
+		</header>
+
+		<ul class="tree">
+			{#each branches as node (node.key)}
+				{@render branch(node, false)}
+			{:else}
+				<li><Blank>No spheres yet. Name your first one. A name is enough.</Blank></li>
+			{/each}
+		</ul>
+
+		{#if live}
+			<form
+				class="inline"
+				onsubmit={(e) => {
+					e.preventDefault();
+					add();
+				}}
+			>
+				<Field label="New sphere" placeholder="For example: Household" bind:value={newSphere} />
+				<Btn t="cool" type="submit" label={busy ? 'Adding…' : '+ Add sphere'} disabled={!newSphere.trim() || busy} />
+			</form>
+		{/if}
+	{:else}
+		<header class="head">
+			<p class="eyebrow">Sphere</p>
+			<h1>{nameOf(focus)}</h1>
+			<p class="links">
+				{#if home.parent}
+					<button type="button" class="link" onclick={() => pick(/** @type {string} */ (home.parent))}>Part of {nameOf(home.parent)}</button>
+					<span aria-hidden="true">·</span>
+				{/if}
+				<button type="button" class="link" onclick={() => pick('all')}>All spheres</button>
+			</p>
+		</header>
+
+		<!-- Level 2: a business plan in two points -->
+		<SectionHead label="Business plan" t="warm" count={home.plans.length || null} />
+		{#each home.plans as p (p.id)}
+			<Row t="warm" href="/sphere/plans/{p.id}" title={p.title} meta={p.purpose || 'Two points so far. Open it to build it out.'} trailing="›" />
+		{:else}
+			<form
+				class="plan"
+				onsubmit={(e) => {
+					e.preventDefault();
+					startPlan();
+				}}
+			>
+				<p class="hint">Your mind mapping out {nameOf(focus)} and its future. Two points is enough to start.</p>
+				<Field label="Plan title" placeholder="What {nameOf(focus)} is becoming" bind:value={planTitle} />
+				<Field label="Purpose" placeholder="One or two sentences" bind:value={planPurpose} />
+				<Btn t="warm" type="submit" label={busy ? 'Saving…' : 'Start the plan'} disabled={!planTitle.trim() || busy} />
+			</form>
 		{/each}
-	</ul>
+
+		<!-- Level 3: sub-spheres, in their own spot, not under Organizations -->
+		{#if !home.parent}
+			<section class="block">
+				<SectionHead label="Sub-spheres" t="cool" count={home.subs.length || null} />
+				{#if home.subs.length}
+					<ul class="kids under">
+						{#each sphereBranches(home.subs, shell.sphereParents) as node (node.key)}
+							{@render branch(node, true)}
+						{/each}
+					</ul>
+				{/if}
+				<p class="hint">A narrower focus inside {nameOf(focus)}, with its own plan. For example: Yard, or Inside house.</p>
+				{#if live}
+					<button type="button" class="add" aria-expanded={addingSub} onclick={() => (addingSub = !addingSub)}>
+						{addingSub ? 'Done' : '+ Add sub-sphere'}
+					</button>
+					{#if addingSub}
+						<form
+							class="inline"
+							onsubmit={(e) => {
+								e.preventDefault();
+								addSub();
+							}}
+						>
+							<Field label="New sub-sphere" placeholder="For example: Yard" bind:value={newSub} />
+							<Btn t="cool" primary={false} type="submit" label={busy ? 'Adding…' : 'Add'} disabled={!newSub.trim() || busy} />
+						</form>
+					{/if}
+				{/if}
+			</section>
+		{/if}
+
+		<!-- Level 2 / 4: a switch of organizations, with that organization's movement under it -->
+		<section class="block">
+			<SectionHead label="Organizations" t="cool" count={home.orgs.length + home.reached.length || null} />
+			{#if home.orgs.length || home.reached.length}
+				<Filter label="Organizations" items={orgItems} bind:active={orgWanted} t="cool" />
+				{#if orgPick !== 'all'}
+					<a class="open" href="/organizations/{orgPick}">Open {book.orgs[orgPick]?.name} ›</a>
+					{#if via({ cls: 'organization', id: orgPick })}
+						<p class="none">Reached {via({ cls: 'organization', id: orgPick })}.</p>
+					{/if}
+				{:else if home.reached.length}
+					<p class="none">
+						{home.reached.map((id) => book.orgs[id]?.name).join(', ')}
+						{home.reached.length === 1 ? 'is' : 'are'} here through ownership.
+					</p>
+				{/if}
+			{:else}
+				<p class="none">No organizations in {nameOf(focus)} yet.</p>
+			{/if}
+			{#if live && others.length}
+				<button type="button" class="add" aria-expanded={attaching} onclick={() => (attaching = !attaching)}>
+					{attaching ? 'Done' : '+ Attach an organization'}
+				</button>
+			{/if}
+			{#if attaching}
+				<div class="picks">
+					{#each others as oid (oid)}
+						<button type="button" class="pick" disabled={busy} onclick={() => attach(oid)}>{book.orgs[oid]?.name}</button>
+					{/each}
+				</div>
+			{/if}
+
+			{#if shown.endeavors.length}
+				<Expander label="Open endeavors" t="cool" count={shown.endeavors.length} open={shown.endeavors.length <= 4}>
+					{#each shown.endeavors as e (e.id)}
+						<Row
+							t="cool"
+							href="/work/endeavors/{e.id}"
+							title={e.name}
+							meta={metaOf([orgPick === 'all' || orgPick !== e.org ? (book.orgs[e.org]?.name ?? '') : '', e.org ? via({ cls: 'organization', id: e.org }) : ''])}
+							trailing="›"
+						/>
+					{/each}
+				</Expander>
+			{:else if home.orgs.length}
+				<p class="none">No open endeavors{orgPick === 'all' ? '' : ` in ${book.orgs[orgPick]?.name}`} yet.</p>
+			{/if}
+			{#if shown.assets.length}
+				<Expander label="Assets" t="warm" count={shown.assets.length} open={shown.assets.length <= 4}>
+					{#each shown.assets as aid (aid)}
+						<Row
+							t="warm"
+							href="/records/assets/{aid}"
+							title={book.assets[aid]?.name ?? 'Asset'}
+							meta={metaOf([
+								orgPick === 'all' || orgPick !== holderOf(aid, book)?.id ? (holderOf(aid, book)?.name ?? '') : '',
+								via({ cls: 'asset', id: aid })
+							])}
+							trailing="›"
+						/>
+					{/each}
+				</Expander>
+			{:else if home.orgs.length}
+				<p class="none">No assets{orgPick === 'all' ? '' : ` in ${book.orgs[orgPick]?.name}`} yet.</p>
+			{/if}
+		</section>
+	{/if}
+
+	{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
+
+	<nav class="quiet" aria-label="More in Sphere">
+		<a href="/sphere/plans">All business plans</a>
+		<a href="/sphere/switch">Manage spheres</a>
+		{#if status.source !== 'live'}<a href="/documents">Documents</a>{/if}
+		<a href="/notes">Notes</a>
+	</nav>
+	<SourceNote source={status.source} />
 </Screen>
 
 <style>
@@ -93,67 +346,210 @@
 		color: var(--on-field);
 		text-shadow: var(--on-field-shade);
 	}
-	.entries {
+	.eyebrow {
+		margin: 0;
+		font-size: 12.5px;
+		font-weight: 700;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	.lede,
+	.links {
+		margin: 4px 0 0;
+		font-size: 14px;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.links {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+	}
+	.link {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-weight: 700;
+		color: var(--on-field);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.tree,
+	.kids {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: 6px;
 	}
-	a {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		padding: 14px 16px 14px 20px;
-		border: 1px solid var(--glass-line);
-		border-radius: var(--r-md);
-		background: var(--glass);
-		box-shadow: var(--glass-shadow);
-		text-decoration: none;
-		--edge-ink: var(--t);
+	.tree {
+		gap: 10px;
 	}
-	.glyph {
-		width: 42px;
-		height: 42px;
-		border-radius: var(--r-xs);
-		display: grid;
-		place-items: center;
-		background: var(--gloss), linear-gradient(135deg, color-mix(in srgb, var(--t) 72%, #ffffff), var(--t));
-		color: #ffffff;
-		flex: none;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			inset 0 -5px 8px -5px rgba(86, 66, 170, 0.4),
-			0 4px 10px -3px color-mix(in srgb, var(--t) 50%, transparent);
-	}
-	.body {
-		flex: 1;
-		min-width: 0;
+	.node {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 6px;
 	}
-	.t {
-		font-size: 18px;
+	.node.child {
+		position: relative;
+		padding-left: 22px;
+	}
+	.node.child::before {
+		content: '';
+		position: absolute;
+		left: 8px;
+		top: -6px;
+		width: 2px;
+		height: calc(100% + 6px);
+		border-radius: 1px;
+		background: rgba(255, 255, 255, 0.42);
+	}
+	.node.child:last-child::before {
+		height: 32px;
+	}
+	.node.child::after {
+		content: '';
+		position: absolute;
+		left: 8px;
+		top: 24px;
+		width: 14px;
+		height: 2px;
+		border-radius: 1px;
+		background: rgba(255, 255, 255, 0.42);
+	}
+	.kids.under {
+		margin-top: 2px;
+	}
+	.sph {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		width: 100%;
+		min-height: 52px;
+		padding: 0 16px;
+		border: 1px solid var(--glass-line);
+		border-radius: 16px;
+		background: var(--glass);
+		box-shadow:
+			inset 0 1px 0 #ffffff,
+			0 4px 10px -5px rgba(30, 20, 90, 0.45);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.sph.sub {
+		min-height: 44px;
+	}
+	.sph:focus-visible,
+	.link:focus-visible,
+	.add:focus-visible,
+	.pick:focus-visible,
+	.open:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.sw {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		flex: none;
+	}
+	.nm {
+		flex: 1;
+		font-family: var(--font-display);
+		font-size: 17px;
 		font-weight: 700;
 		color: var(--ink);
-		font-family: var(--font-display);
 	}
-	.m {
-		font-size: 14.5px;
-		line-height: 1.4;
-		color: var(--ink-3);
+	.sub .nm {
+		font-size: 15.5px;
 	}
 	.x {
 		color: var(--ink-3);
-		font-size: 24px;
-		font-weight: 500;
+		font-size: 20px;
 	}
-	@media (min-width: 900px) {
-		.entries {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
+	.inline,
+	.plan {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.hint {
+		margin: 0 4px;
+		font-size: 13.5px;
+		line-height: 1.4;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.block .hint {
+		margin-top: 4px;
+	}
+	.block {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		margin-top: 10px;
+		padding-top: 12px;
+		border-top: 1px solid rgba(255, 255, 255, 0.22);
+	}
+	.none {
+		margin: 0 4px;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.open,
+	.add {
+		align-self: flex-start;
+		min-height: 30px;
+		padding: 0 8px;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.picks {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.pick {
+		display: inline-flex;
+		align-items: center;
+		min-height: 30px;
+		padding: 0 11px;
+		border-radius: 999px;
+		border: 1px solid var(--glass-line);
+		background: var(--glass-dim);
+		font: inherit;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--ink-2);
+		cursor: pointer;
+	}
+	.quiet {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px;
+		padding: 8px 4px 0;
+	}
+	.quiet a {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 </style>

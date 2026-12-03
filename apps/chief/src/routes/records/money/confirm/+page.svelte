@@ -1,61 +1,183 @@
 <script>
 	/**
-	 * Money — add a transaction, the rest.
+	 * Money — add a payment, the rest.
 	 *
-	 * The entry is read back as one sentence, and each part of it is a
-	 * short picker underneath. The guesses come from the last similar
-	 * entry, and are right most of the time.
-	 *
-	 * Cash type is the one that matters most: it is what separates money
-	 * that has moved from money that is only expected, and only the first
-	 * kind is counted in cash in, cash out and net.
+	 * Every payment answers three questions: which money account, what
+	 * kind, and what it is for (decision 33). Income lands in an account
+	 * and names its source. Cash type still separates money that has
+	 * moved from money that is only expected (decision 9).
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Select, Field, Btn, Note } from '$lib/kit';
-	import { ORGS } from '$lib/data.js';
+	import { Alert, Banner, Select, Field, Btn, Note } from '$lib/kit';
+	import { currentBook, activeAssets, liabilities as liabilityRows } from '$lib/assets.js';
 	import { page } from '$app/stores';
-	import { CASH_TYPES, EXPENSE_CATEGORIES, FREQUENCIES, direction, money } from '$lib/assets.js';
+	import { goto } from '$app/navigation';
+	import { crumbLabel, returnTo } from '$lib/nav.js';
+	import { todayISO } from '$lib/input.js';
+	import { status } from '$lib/state.svelte.js';
+	import { addCash } from '$lib/live.js';
+	import {
+		CASH_TYPES,
+		FREQUENCIES,
+		direction,
+		money,
+		parseAmount
+	} from '$lib/assets.js';
+	import { PAYMENT_KINDS, isMoneyCategory, paymentKindLabel } from '$lib/money.js';
 
-	const inward = $page.url.searchParams.get('dir') === 'in';
-	const amount = Number($page.url.searchParams.get('amount')) || 1240;
+	const book = currentBook();
+	const ORGS = /** @type {Record<string, any>} */ (book.orgs);
+	const q = $page.url.searchParams;
+	const inward = q.get('dir') === 'in';
+	const checked = parseAmount(q.get('amount'));
+	const amount = checked.ok ? checked.value : null;
+	const presetAccount = q.get('account') ?? '';
+	const presetAsset = q.get('asset') ?? '';
+	const presetLiability = q.get('liability') ?? '';
+	const keep = [
+		presetAccount ? `account=${encodeURIComponent(presetAccount)}` : '',
+		presetAsset ? `asset=${encodeURIComponent(presetAsset)}` : '',
+		presetLiability ? `liability=${encodeURIComponent(presetLiability)}` : '',
+		q.get('next') ? `next=${encodeURIComponent(q.get('next') ?? '')}` : ''
+	]
+		.filter(Boolean)
+		.join('&');
+	const amountHref = `/records/money/amount?dir=${inward ? 'in' : 'out'}${
+		amount !== null ? `&amount=${encodeURIComponent(amount)}` : ''
+	}${keep ? `&${keep}` : ''}`;
 
 	const types = CASH_TYPES.filter((t) => direction(t) === (inward ? 'in' : 'out'));
-	const INCOME = ['Product', 'Services', 'Consulting', 'Other'];
+	const kindOpts = PAYMENT_KINDS.filter((k) => (inward ? k.dir === 'in' : k.dir === 'out')).map((k) => ({
+		value: k.value,
+		label: k.label
+	}));
 	const orgs = Object.entries(ORGS).map(([id, o]) => ({ value: id, label: o.name }));
+	const accounts = activeAssets(book)
+		.filter((a) => isMoneyCategory(a.category))
+		.map((a) => ({ value: a.id, label: a.name }));
+	const allAssets = activeAssets(book).filter((a) => !isMoneyCategory(a.category));
+	const physical = allAssets.filter((a) => a.tangibility === 'Tangible').map((a) => ({ value: a.id, label: a.name }));
+	const policies = allAssets.filter((a) => a.tangibility !== 'Tangible').map((a) => ({ value: a.id, label: a.name }));
+	const assetOpts = allAssets.map((a) => ({ value: a.id, label: a.name }));
+	const liabilityOpts = liabilityRows(undefined, book).map((l) => ({ value: l.id, label: l.name }));
 
+	const live = status.source === 'live';
 	let type = $state(types[0]);
-	let org = $state('azbolt');
-	let category = $state(inward ? 'Services' : 'Office');
-	let frequency = $state('Once');
-	let date = $state('Today');
+	let kind = $state(inward ? 'income' : kindOpts[0]?.value ?? 'bill');
+	let org = $state(Object.hasOwn(ORGS, 'tn') ? 'tn' : book.chief || orgs[0]?.value || '');
+	let account = $state(presetAccount);
+	let asset = $state(presetAsset);
+	let covered = $state('');
+	let liability = $state(presetLiability);
+	let payee = $state('');
+	let label = $state('');
+	let frequency = $state('Monthly');
+	let date = $state(todayISO());
+	let problem = $state('');
+	let saving = $state(false);
+	const frequencies = FREQUENCIES;
+
+	const accountLabel = $derived(kind === 'income' ? 'Into which account' : 'Paid from');
+	const payeeLabel = $derived(kind === 'income' ? 'Source organization' : 'Payee');
+
+	/**
+	 * "Today", "Yesterday", 2026-11-13 or 11/13/2026, as a day.
+	 * @param {string} text
+	 * @returns {Date|null}
+	 */
+	function dayOf(text) {
+		const t = text.trim().toLowerCase();
+		const now = new Date();
+		if (!t || t === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+		if (t === 'yesterday') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+		const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+		if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+		const ms = Date.parse(text);
+		return Number.isNaN(ms) ? null : new Date(ms);
+	}
+
+	async function save() {
+		problem = '';
+		if (!live) return void (problem = 'Sign in to save a payment.');
+		const day = dayOf(date);
+		if (!day) return void (problem = 'Date: pick a day on the calendar.');
+		if (!org) return void (problem = 'Pick the organization whose budget this is on.');
+		if (!account) {
+			return void (problem = kind === 'income' ? 'Pick the money account it lands in.' : 'Pick the money account it is paid from.');
+		}
+		if (kind === 'loan' && !liability) return void (problem = 'A loan payment has to be tied to the liability.');
+		if (kind === 'bill' && !payee) return void (problem = 'A bill has to name who you pay.');
+		if (kind === 'insurance' && !asset) return void (problem = 'Insurance is tied to the policy asset.');
+		if (kind === 'upkeep' && !asset) return void (problem = 'Upkeep is tied to the physical asset it is for.');
+		if (kind === 'income' && !payee) return void (problem = 'Incoming money has to name its source.');
+		if (amount === null) return;
+		saving = true;
+		const ok = await addCash({
+			org,
+			label: label || paymentKindLabel(kind) || type,
+			type,
+			category: paymentKindLabel(kind),
+			amount,
+			date: day,
+			frequency,
+			asset: kind === 'loan' || kind === 'bill' || kind === 'income' ? asset || '' : asset,
+			liability: kind === 'loan' ? liability : '',
+			fromAccount: kind === 'income' ? '' : account,
+			toAccount: kind === 'income' ? account : '',
+			paymentKind: kind,
+			payeeOrg: kind === 'bill' || kind === 'income' ? payee : '',
+			coveredAsset: kind === 'insurance' ? covered : ''
+		});
+		saving = false;
+		if (ok) goto(returnTo($page.url, account ? `/records/money/accounts/${account}` : '/records/money/payments'));
+	}
 
 	const sentence = $derived(
-		[`${inward ? '+' : '−'}${money(amount)}`, type, ORGS[org]?.name ?? 'No organization', category]
+		[`${inward ? '+' : '−'}${money(amount)}`, paymentKindLabel(kind) || type, ORGS[org]?.name ?? 'No organization']
 			.filter(Boolean)
 			.join(' · ')
 	);
 </script>
 
-<svelte:head><title>Confirm · Chief</title></svelte:head>
+<svelte:head><title>Confirm payment · Chief</title></svelte:head>
 
-<Screen back="/records/money/amount" nav={false}>
-	<Banner
-		t="warm"
-		title={sentence}
-		meta="{frequency} · {date.toLowerCase()}. Change any part below."
-	/>
-	<Select label="Cash type" options={types} bind:value={type} />
-	<Select label="Organization" options={orgs} bind:value={org} />
-	<Select label="Category" options={inward ? INCOME : EXPENSE_CATEGORIES} bind:value={category} />
-	<Select label="Frequency" options={FREQUENCIES} bind:value={frequency} />
-	<Field label="Date" placeholder="Today" bind:value={date} />
-	<Btn t="warm" href="/records/money" label="Save transaction" />
-	<Note>
-		{#if type === types[0]}
-			This has moved, so it counts toward {inward ? 'cash in' : 'cash out'} and net.
-		{:else}
-			{type} is expected, not moved. It is listed with the others and left out of the totals until it
-			lands.
+<Screen back={amountHref} backLabel="Back to the amount" nav={false}>
+	{#if amount === null}
+		<Alert
+			title="No amount yet"
+			meta="{checked.ok ? '' : checked.reason} A payment cannot be saved without one."
+		/>
+		<Btn t="warm" href={amountHref} label="Enter the amount" />
+	{:else}
+		<Banner t="warm" title={sentence} meta="{frequency} · {date.toLowerCase()}. Change any part below." />
+		<Select label="Kind" options={kindOpts} bind:value={kind} />
+		<Select label={accountLabel} options={accounts} bind:value={account} />
+		<Select label="Whose budget" options={orgs} bind:value={org} />
+		{#if kind === 'loan'}
+			<Select label="The loan" options={liabilityOpts} bind:value={liability} />
+			<Note>A loan payment is for the liability. The asset the loan is against stays on the liability.</Note>
+		{:else if kind === 'bill'}
+			<Select label={payeeLabel} options={[{ value: '', label: 'Choose who you pay' }, ...orgs]} bind:value={payee} />
+			<Select label="Related asset, if any" options={[{ value: '', label: 'None' }, ...assetOpts]} bind:value={asset} />
+		{:else if kind === 'insurance'}
+			<Select label="The policy" options={[{ value: '', label: 'Choose the policy' }, ...policies, ...assetOpts]} bind:value={asset} />
+			<Select label="What it covers, if recorded" options={[{ value: '', label: 'Not set' }, ...physical]} bind:value={covered} />
+		{:else if kind === 'upkeep'}
+			<Select label="The asset it is for" options={[{ value: '', label: 'Choose the asset' }, ...physical, ...assetOpts]} bind:value={asset} />
+		{:else if kind === 'income'}
+			<Select label={payeeLabel} options={[{ value: '', label: 'Choose the source' }, ...orgs]} bind:value={payee} />
 		{/if}
-	</Note>
+		<Select label="Cash type" options={types} bind:value={type} />
+		<Select label="Frequency" options={frequencies} bind:value={frequency} />
+		<Field label="Date" type="date" hint="The day this payment falls on." bind:value={date} />
+		<Field label="Label" placeholder={kind === 'income' ? 'For example: Paycheck' : 'For example: Car payment'} bind:value={label} />
+		{#if problem}<Alert title="Check the payment" meta={problem} />{/if}
+		{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
+		<Btn t="warm" label={saving ? 'Saving…' : 'Save payment'} onclick={save} disabled={saving} />
+		{#if !live}<Note>Not signed in: nothing is stored.</Note>{/if}
+		<Note>
+			The account's recorded balance does not change when you save this — update the balance on
+			the account when you review it.
+		</Note>
+	{/if}
 </Screen>

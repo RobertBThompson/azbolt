@@ -5,23 +5,39 @@
 	 * Read as a sentence first, then as its terms: the role, the share,
 	 * what it was worth when the link began and what it is worth now.
 	 *
-	 * For an asset the current value is not stored here. It is the
-	 * asset's own value times the share, so the two cannot come to
-	 * disagree. A manager holds no share and so carries no value.
+	 * The current value is never stored here. For an asset it is the
+	 * asset's own value times the share; for an organization it is the
+	 * share of that organization's net worth. Either way it cannot come
+	 * to disagree. A manager holds no share and so carries no value.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { PageHead, Stats, Row, Facts, SectionHead, Btn, Note } from '$lib/kit';
+	import { PageHead, Stats, Row, Facts, SectionHead, Btn, ConfirmDelete, Note } from '$lib/kit';
 	import { page } from '$app/stores';
-	import { LINKS, linkOf, money, nodeHref, nodeName } from '$lib/assets.js';
+import { goto } from '$app/navigation';
+	import { linkValue, money, nodeHref, nodeName, pct } from '$lib/assets.js';
+import { status } from '$lib/state.svelte.js';
+	import { removeAssetLinkRow, removeOrgLinkRow } from '$lib/live.js';
 
-	const l = $derived(linkOf($page.params.id ?? '') ?? LINKS[0]);
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const l = $derived(data.link);
+	const live = status.source === 'live';
+	const rowId = $derived(l.rowId ?? null);
+	let deleting = $state(false);
+	async function remove() {
+		if (!rowId || deleting) return;
+		deleting = true;
+		const ok = l.owned.cls === 'organization' ? await removeOrgLinkRow(rowId) : await removeAssetLinkRow(rowId);
+		deleting = false;
+		if (ok) goto('/records/ownership');
+	}
 	const verb = $derived(
-		l.role === 'Owner' ? 'owns' : l.role === 'Manager' ? 'manages' : 'guarantees'
+		l.role === 'Owner' ? 'owns' : l.role === 'Control' ? 'controls' : 'guarantees'
 	);
 
 	const values = $derived([
 		{ label: 'Start value', value: money(l.startValue) },
-		{ label: 'Current value', value: money(l.currentValue) },
+		{ label: 'Current value', value: money(linkValue(l)) },
 		...(l.disposable !== null ? [{ label: 'Disposable', value: money(l.disposable) }] : []),
 		{ label: 'Since', value: l.since || '—' }
 	]);
@@ -30,11 +46,11 @@
 <svelte:head><title>{nodeName(l.owner)} · {nodeName(l.owned)} · Chief</title></svelte:head>
 
 <Screen back="/records/ownership" nav={false}>
-	<PageHead eyebrow="Ownership" title="{nodeName(l.owner)} {verb} {nodeName(l.owned)}" />
+	<PageHead eyebrow={l.role === 'Control' ? 'Control' : 'Ownership'} title="{nodeName(l.owner)} {verb} {nodeName(l.owned)}" />
 	<Stats
 		items={[
 			[l.role, 'Role'],
-			[l.shares !== null ? `${l.shares}%` : '—', 'Share'],
+			[pct(l.units), 'Share'],
 			['Active', 'Status']
 		]}
 	/>
@@ -76,5 +92,16 @@
 		</Note>
 	{/if}
 
+	<Btn primary={false} href="/records/ownership/{l.id}/edit" label="End this link" />
+	{#if live && rowId}
+		<ConfirmDelete
+			label="Delete this link"
+			title="Delete this ownership link?"
+			meta="Ending it (on the edit screen) keeps it as history. Deleting removes it."
+			busy={deleting}
+			error={status.error}
+			onconfirm={remove}
+		/>
+	{/if}
 	<Btn t="warm" href="/records/ownership/{l.id}/edit" label="Edit ownership" />
 </Screen>

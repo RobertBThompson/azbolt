@@ -29,7 +29,7 @@
  * @type {Record<string, { name: string, swatch: string }>}
  */
 export const SPHERES = {
-	all: { name: 'ALL LIFE', swatch: 'var(--sph-all)' },
+	all: { name: 'All spheres', swatch: 'var(--sph-all)' },
 	family: { name: 'FAMILY', swatch: 'var(--sph-family)' },
 	spouse: { name: 'SPOUSE', swatch: 'var(--sph-spouse)' },
 	children: { name: 'CHILDREN', swatch: 'var(--sph-children)' },

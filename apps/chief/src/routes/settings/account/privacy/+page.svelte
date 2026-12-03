@@ -1,24 +1,19 @@
 <script>
 	/**
-	 * B8 — G10 Privacy policy.
-	 * Leads with version and effective date, then a scannable outline. The
-	 * map does not invent legal copy: implementation renders the approved
-	 * text under these stable section anchors.
+	 * F0 Settings — privacy policy.
+	 *
+	 * There is no published policy to show or download yet.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Row, Btn } from '$lib/kit';
+	import { Banner, Note } from '$lib/kit';
 </script>
 
-<svelte:head><title>Privacy policy · Chief</title></svelte:head>
+<svelte:head><title>Privacy · Chief</title></svelte:head>
 
 <Screen back="/settings/account" nav={false}>
-	<Banner
-		title="Privacy policy · version 2.1"
-		meta="Effective date and prior versions appear here."
-	/>
-	<Row title="What Chief collects" meta="Account, records and device data" trailing="›" />
-	<Row title="How AI uses data" meta="Processing and retained controls" trailing="›" />
-	<Row title="Sharing and providers" meta="Who receives which data" trailing="›" />
-	<Row title="Your choices" meta="Access, export and deletion" trailing="›" />
-	<Btn primary={false} label="Download a copy" />
+	<Banner title="Privacy" meta="Not built yet" />
+	<Note>
+		A privacy policy has not been published yet. There is no version number and no copy to
+		download. This screen will hold the policy once it exists.
+	</Note>
 </Screen>

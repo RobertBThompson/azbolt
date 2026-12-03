@@ -2,14 +2,24 @@
 	/**
 	 * Each stat is a single accessibility element with the label FIRST,
 	 * order swapped from the visual order: "Needs you: 3", not "3, Needs you".
+	 *
+	 * A tile is coloured by what its figure means, never by where it sits:
+	 * neutral unless the screen says 'good' or 'bad' (see signTone in
+	 * tone.js). $0 owed is neutral; a positive cash month is good.
+	 * An optional fourth part is the full figure, read out when the tile
+	 * shows a short one.
+	 *
+	 * @type {{ items?: ([string, string] | [string, string, ('good'|'bad'|'')?, string?])[] }}
 	 */
-	/** @type {{ items?: [string, string][] }} */
 	let { items = [] } = $props();
 </script>
 
-<div class="stats">
-	{#each items as [value, label] (label)}
-		<div class="stat" aria-label="{label}: {value}">
+<div class="stats" style="--n:{items.length}" class:four={items.length === 4}>
+	{#each items as [value, label, tone, full] (label)}
+		<div class="stat" class:good={tone === 'good'} class:bad={tone === 'bad'}>
+			<!-- A plain div may not carry aria-label, so the spoken order
+			     (label first) is real text that only screen readers get. -->
+			<span class="sr">{label}: {full ?? value}</span>
 			<span class="a" aria-hidden="true">{value}</span>
 			<span class="b" aria-hidden="true">{label}</span>
 		</div>
@@ -17,12 +27,34 @@
 </div>
 
 <style>
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+	}
+	/* A grid with shrinkable columns, so a long figure or label wraps inside
+	   its tile instead of being cut off (the screen hides sideways overflow). */
 	.stats {
-		display: flex;
+		display: grid;
+		grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
 		gap: 8px;
 	}
+	/* Four tiles are two by two on a phone. */
+	.stats.four {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	@media (min-width: 34rem) {
+		.stats.four {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
 	.stat {
-		flex: 1;
+		position: relative;
+		min-width: 0;
 		border: 1px solid rgba(255, 255, 255, 0.22);
 		border-radius: var(--r-sm);
 		background: var(--gloss), var(--grad-night);
@@ -31,11 +63,11 @@
 		padding: 11px 6px 10px;
 		text-align: center;
 	}
-	.stat:nth-child(3n + 2) {
-		background: var(--gloss), var(--grad-wine);
+	.stat.good {
+		background: var(--gloss), var(--grad-green);
 	}
-	.stat:nth-child(3n + 3) {
-		background: var(--gloss), var(--grad-blue);
+	.stat.bad {
+		background: var(--gloss), var(--grad-wine);
 	}
 	/* The first figure is the one the eye should land on. */
 	.stat:first-child .a {
@@ -44,10 +76,11 @@
 	.a {
 		display: block;
 		font-family: var(--font-display);
-		font-size: 22px;
+		font-size: clamp(17px, 5.2vw, 22px);
 		font-weight: 700;
 		line-height: 1.1;
 		font-variant-numeric: tabular-nums lining-nums;
+		overflow-wrap: anywhere;
 	}
 	.b {
 		display: block;
@@ -55,5 +88,6 @@
 		color: rgba(255, 255, 255, 0.9);
 		margin-top: 3px;
 		line-height: 1.2;
+		overflow-wrap: anywhere;
 	}
 </style>

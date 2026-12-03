@@ -7,15 +7,26 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row, Btn } from '$lib/kit';
+	import { TASKS } from '$lib/data.js';
+
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	// The load has already refused an id that is not on the calendar.
+	const c = $derived(data.item);
+	const task = $derived(c.task && Object.hasOwn(TASKS, c.task) ? TASKS[c.task] : null);
 </script>
 
 <svelte:head><title>Calendar item · Chief</title></svelte:head>
 
 <Screen back="/work/calendar" nav={false}>
-	<Banner t="cool" title="Talk to Carmen" meta="Task block · Azbolt" />
-	<Row t="cool" title="When" meta="Today · 3:30–3:50 PM" trailing="›" />
-	<Row t="cool" title="Calendar" meta="Google Calendar · two-way" trailing="›" />
-	<Row t="cool" href="/work/tasks/carmen" title="Linked task" meta="Talk to Carmen" trailing="↗" />
-	<Btn t="cool" href="/work/tasks/carmen" label="Open task" />
+	<Banner t="cool" title={c.name} meta={c.kind} />
+	<Row t="cool" title="When" meta={c.when} trailing="›" />
+	<Row t="cool" title="Calendar" meta={c.calendar} trailing="›" />
+	{#if task}
+		<Row t="cool" href="/work/tasks/{c.task}" title="Linked task" meta={task.name} trailing="↗" />
+		<Btn t="cool" href="/work/tasks/{c.task}" label="Open task" />
+	{:else}
+		<Row t="cool" title="Linked task" meta="Not linked to a task" />
+	{/if}
 	<Btn primary={false} href="/work/calendar" label="Remove from calendar" />
 </Screen>

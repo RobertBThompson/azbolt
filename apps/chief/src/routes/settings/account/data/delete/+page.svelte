@@ -1,29 +1,25 @@
 <script>
 	/**
-	 * B8 — G15 Review deletion.
-	 * The first destructive screen explains scope and offers export before
-	 * proceeding. Retention exceptions are policy content that must be
-	 * resolved explicitly; the wireframe refuses to invent them.
+	 * F0 Settings — delete this account.
+	 *
+	 * Account deletion is not built yet. The real account name is shown
+	 * so this is clearly about the signed-in user, but nothing is removed.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Row, Field, Btn } from '$lib/kit';
+	import { Banner, Btn, Note } from '$lib/kit';
+	import { session } from '$lib/session.svelte.js';
 </script>
 
-<svelte:head><title>Review deletion · Chief</title></svelte:head>
+<svelte:head><title>Delete this account · Chief</title></svelte:head>
 
 <Screen back="/settings/account/data" nav={false}>
-	<Alert
-		title="Deletion is permanent"
-		meta="Your account and Chief records will be scheduled for removal after final confirmation."
+	<Banner
+		t="alert"
+		title="Delete this account"
+		meta={session.signedIn ? session.label : 'Not signed in'}
 	/>
-	<Row title="What will be deleted" meta="Account and branch records" trailing="›" />
-	<Row title="Retention exceptions" meta="Show the approved legal policy here" trailing="›" />
-	<Row
-		href="/settings/account/data/export"
-		title="Download first"
-		meta="Prepare a data export"
-		trailing="↗"
-	/>
-	<Field label="Reason · optional" placeholder="Tell us why you are leaving" />
-	<Btn href="/settings/account/data/delete/confirm" label="Continue to confirmation" />
+	<Note>
+		Account deletion is not built yet. Nothing on this account will be removed from this screen.
+	</Note>
+	<Btn href="/settings/account/data/delete/confirm" t="alert" label="Continue" />
 </Screen>

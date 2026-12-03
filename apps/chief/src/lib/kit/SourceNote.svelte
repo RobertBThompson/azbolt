@@ -13,9 +13,9 @@
 </script>
 
 {#if source === 'fixture'}
-	<p class="src">Showing design placeholders — no backend connected.</p>
+	<p class="src" role="status">Showing design placeholders — no backend connected.</p>
 {:else if source === 'anon'}
-	<p class="src">
+	<p class="src" role="status">
 		Showing design placeholders — <a href="/signin">sign in</a> to see your own records.
 	</p>
 {/if}

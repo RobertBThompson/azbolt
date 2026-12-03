@@ -8,10 +8,13 @@
 	import { PageHead, Btn } from '$lib/kit';
 	import AttributeFields from '$lib/asset/AttributeFields.svelte';
 	import { page } from '$app/stores';
-	import { ASSETS } from '$lib/assets.js';
 
 	const id = $page.params.id ?? '';
-	const a = ASSETS[id] ?? ASSETS['nfta-014'];
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	// Seeds the form once; the layout load has refused an unknown id.
+	// svelte-ignore state_referenced_locally
+	const a = data.asset;
 
 	let rights = $state(a.rights);
 	let period = $state(a.period);

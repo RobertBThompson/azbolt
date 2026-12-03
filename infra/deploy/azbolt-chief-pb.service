@@ -11,7 +11,12 @@ Type=simple
 User=deploy
 Group=www-data
 WorkingDirectory=/var/lib/azbolt/chief-pb
-ExecStart=/usr/local/bin/pocketbase serve --http=127.0.0.1:8091 --dir=/var/lib/azbolt/chief-pb/pb_data
+# The schema and the server-side checks ship with each release: the deploy
+# syncs infra/pocketbase/pb_migrations and pb_hooks into this folder and
+# restarts this unit, and PocketBase applies any migration it has not run
+# yet as it starts. Without these two flags the app would run against a
+# database missing its newer fields and checks.
+ExecStart=/usr/local/bin/pocketbase serve --http=127.0.0.1:8091 --dir=/var/lib/azbolt/chief-pb/pb_data --migrationsDir=/var/lib/azbolt/chief-pb/pb_migrations --hooksDir=/var/lib/azbolt/chief-pb/pb_hooks
 Restart=on-failure
 RestartSec=5
 

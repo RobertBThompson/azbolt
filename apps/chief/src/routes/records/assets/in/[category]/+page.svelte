@@ -4,40 +4,57 @@
 	 *
 	 * "all" is every category at once. Search runs over what a person
 	 * would actually type: the name, who holds it, a sphere, a kind of
-	 * claim. The three filters are the three questions asked of a list of
-	 * things you own — all of it, what is proven, what needs looking at.
+	 * claim. Narrowing to assets that need attention, or that have no
+	 * value, arrives from a quiet link — not a filter that barely
+	 * changes the list.
 	 *
 	 * A row that needs attention says why in place of its usual line, so
 	 * the reason is read before the row is opened. Nothing is hidden or
 	 * moved for being flagged.
+	 *
+	 * An asset with no value shows "Needs value" where its amount would
+	 * be (decision 7). ?show=unvalued narrows the list to those, which is
+	 * where every "N without a value" in a total leads.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { PageHead, Field, Tabs, Row, Alert, Btn, Note, Blank } from '$lib/kit';
+	import { PageHead, Field, Row, Banner, Btn, Note, Blank } from '$lib/kit';
 	import { page } from '$app/stores';
 	import {
 		activeAssets,
+		assetEquity,
 		attention,
+		bookEquity,
 		categoryName,
-		isVerified,
-		money,
+		equityLine,
 		ownerLine,
-		sumValue
+		sumValue,
+		valueText
 	} from '$lib/assets.js';
+	import { assetSpheres } from '$lib/assets.js';
+	import { isMoneyCategory } from '$lib/money.js';
 
 	const cat = $derived($page.params.category ?? 'all');
 	const all = $derived(cat === 'all');
-	const inCat = $derived(activeAssets().filter((a) => all || a.category === cat));
+	const inCat = $derived(
+		activeAssets().filter((a) => all || a.category === cat || (isMoneyCategory(cat) && isMoneyCategory(a.category)))
+	);
+	const moneyCat = $derived(isMoneyCategory(cat));
 
 	let q = $state('');
-	let show = $state($page.url.searchParams.get('show') === 'attention' ? 2 : 0);
+	/** Arriving from a total's "without a value" or "need attention" narrows the list. */
+	const unvaluedOnly = $derived($page.url.searchParams.get('show') === 'unvalued');
+	const attentionOnly = $derived($page.url.searchParams.get('show') === 'attention');
+	const sum = $derived(sumValue(inCat));
+	const fig = $derived(bookEquity(new Date(), undefined, inCat.map((a) => a.id)));
+	const attnCount = $derived(inCat.filter((a) => attention(a.id).length).length);
 
 	const list = $derived(
 		inCat.filter((a) => {
-			if (show === 1 && !isVerified(a)) return false;
-			if (show === 2 && !attention(a.id).length) return false;
+			if (unvaluedOnly && a.value !== null) return false;
+			if (attentionOnly && !attention(a.id).length) return false;
 			const needle = q.trim().toLowerCase();
 			if (!needle) return true;
-			const hay = [a.name, ownerLine(a.id), ...a.spheres, ...a.claims.map((c) => c.kind)]
+			const hay = [a.name, ownerLine(a.id), ...assetSpheres(a.id), ...a.claims.map((c) => c.kind)]
 				.join(' ')
 				.toLowerCase();
 			return hay.includes(needle);
@@ -48,26 +65,45 @@
 	const meta = (a) => {
 		const why = attention(a.id);
 		if (why.length) return why.join(' · ');
-		return `${ownerLine(a.id)} · ${money(a.value)}`;
+		return a.value === null ? ownerLine(a.id) : `${ownerLine(a.id)} · ${equityLine(assetEquity(a.id))}`;
 	};
 </script>
 
 <svelte:head><title>{all ? 'All assets' : categoryName(cat)} · Chief</title></svelte:head>
 
-<Screen back="/records/assets" search nav={false}>
+<Screen back="/records/assets" backLabel="Back to Assets" search nav={false}>
 	<PageHead
-		eyebrow="{inCat.length} {inCat.length === 1 ? 'asset' : 'assets'} · {money(sumValue(inCat))}"
+		eyebrow="{inCat.length} {inCat.length === 1 ? 'asset' : 'assets'}"
 		title={all ? 'All assets' : categoryName(cat)}
+		meta={equityLine(fig)}
 	/>
-	<Field label="Search assets" placeholder="Name, organization, sphere, claim" bind:value={q} />
-	<Tabs items={['All', 'Verified', 'Needs attention']} active={show} onpick={(i) => (show = i)} />
+	<Btn t="warm" href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" />
 
-	{#if show === 2 && list.length}
-		<Alert
-			title="{list.length} {list.length === 1 ? 'asset needs' : 'assets need'} attention"
-			meta="Each row says what is missing or stale."
+	{#if moneyCat && !unvaluedOnly && !attentionOnly}
+		<Banner
+			t="warm"
+			href="/records/money"
+			title="Money has its own section"
+			meta="Bank accounts, savings and wallets are listed under Records → Money, with balances and the payments tied to them."
 		/>
 	{/if}
+	{#if unvaluedOnly}
+		<Banner
+			t="warm"
+			title="Without a value"
+			meta="Left out of every total until they have one. Open one to value it."
+		/>
+		<Btn primary={false} href={$page.url.pathname} label="Show all" />
+	{:else if attentionOnly}
+		<Banner
+			t="warm"
+			title="Needs attention"
+			meta="Each row says what is missing or stale. Nothing is marked unverified automatically — Chief says what is stale and lets you decide."
+		/>
+		<Btn primary={false} href={$page.url.pathname} label="Show all" />
+	{/if}
+
+	<Field label="Search assets" placeholder="Name, organization, sphere, claim" bind:value={q} />
 
 	{#each list as a (a.id)}
 		<Row
@@ -75,6 +111,7 @@
 			href="/records/assets/{a.id}"
 			title={a.name}
 			meta={meta(a)}
+			flag={a.value === null ? 'Needs value' : ''}
 			trailing={attention(a.id).length ? '⚠' : '›'}
 		/>
 	{:else}
@@ -83,10 +120,19 @@
 		</Blank>
 	{/each}
 
-	<Btn t="warm" href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" />
-	{#if show === 2}
+	{#if !unvaluedOnly && !attentionOnly && attnCount}
 		<Note>
-			Nothing is marked unverified automatically — Chief says what is stale and lets you decide.
+			<a href="{$page.url.pathname}?show=attention">{attnCount} need attention</a> — each row says why.
 		</Note>
+	{/if}
+	{#if !unvaluedOnly && !attentionOnly && sum.unvalued}
+		<Note>
+			<a href="{$page.url.pathname}?show=unvalued">{sum.unvalued} without a value</a> — not counted in the total above.
+		</Note>
+	{/if}
+	{#if !all && moneyCat}
+		<Note>Money is a fixed category. It cannot be deleted or renamed.</Note>
+	{:else if !all}
+		<Btn primary={false} href="/records/assets/in/{cat}/delete" label="Delete this category" />
 	{/if}
 </Screen>

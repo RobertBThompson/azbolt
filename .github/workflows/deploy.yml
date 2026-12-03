@@ -9,6 +9,8 @@ on:
     paths:
       - 'apps/**'
       - 'packages/**'
+      - 'infra/pocketbase/pb_migrations/**'
+      - 'infra/pocketbase/pb_hooks/**'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
     inputs:
@@ -32,6 +34,8 @@ jobs:
             chief:
               - 'apps/chief/**'
               - 'packages/**'
+              - 'infra/pocketbase/pb_migrations/**'
+              - 'infra/pocketbase/pb_hooks/**'
             chaim:
               - 'apps/chaim/**'
               - 'packages/**'
@@ -62,6 +66,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
+      - name: Test ${{ matrix.app }}
+        run: pnpm --filter "@azbolt/${{ matrix.app }}" run --if-present test
+
       - name: Build ${{ matrix.app }}
         run: pnpm --filter "@azbolt/${{ matrix.app }}" build
 
@@ -71,6 +78,17 @@ jobs:
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      # Chief's database first, then the app that needs it: the migrations
+      # and hooks are copied beside PocketBase, the data folder is backed up,
+      # and the restart applies any migration not yet run. If PocketBase does
+      # not come back healthy the job stops here and the old app stays up.
+      - name: Ship PocketBase migrations and hooks (chief)
+        if: matrix.app == 'chief'
+        run: |
+          rsync -az --delete infra/pocketbase/pb_migrations/ "${{ secrets.DEPLOY_HOST }}:/var/lib/azbolt/chief-pb/pb_migrations/"
+          rsync -az --delete infra/pocketbase/pb_hooks/ "${{ secrets.DEPLOY_HOST }}:/var/lib/azbolt/chief-pb/pb_hooks/"
+          ssh "${{ secrets.DEPLOY_HOST }}" "bash -s" < infra/deploy/restart-chief-pb.sh
 
       - name: Sync
         run: |

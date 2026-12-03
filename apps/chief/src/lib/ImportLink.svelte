@@ -1,0 +1,16 @@
+<script>
+	/**
+	 * TEMPORARY. The one link to the bulk-import page.
+	 * To remove the feature: delete this file, src/routes/import/,
+	 * src/lib/bulk-import.js, src/lib/csv-import.js and csv-import.test.js,
+	 * and the <ImportLink /> line (plus its import) in src/routes/+page.svelte.
+	 * To hide it without deleting: set SHOW_BULK_IMPORT to false.
+	 */
+	import { Row } from '$lib/kit';
+
+	const SHOW_BULK_IMPORT = true;
+</script>
+
+{#if SHOW_BULK_IMPORT}
+	<Row href="/import" title="Bulk import" meta="Testing: fill the records from Excel CSV files" trailing="›" t="cool" />
+{/if}

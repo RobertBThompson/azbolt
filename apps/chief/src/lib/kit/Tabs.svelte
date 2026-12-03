@@ -32,7 +32,8 @@
 		flex: 1 1 auto;
 		min-width: 0;
 		padding: 0 8px;
-		height: 38px;
+		/* 40px: a comfortable tap on a phone (task stages use these). */
+		height: 40px;
 		border: 0;
 		border-radius: 999px;
 		background: transparent;

@@ -21,3 +21,20 @@ export const TONE = {
  * @param {keyof typeof TONE | string} t
  */
 export const tone = (t) => TONE[t] ?? TONE.neutral;
+
+/**
+ * What a signed figure means for a Stats tile: a surplus is good, a
+ * shortfall is bad, nothing at all is neutral. Never use it for a figure
+ * that is only an amount (what is owed is not an alert).
+ * @param {number|null|undefined} n
+ * @returns {'good'|'bad'|''}
+ */
+export const signTone = (n) => (n === null || n === undefined || !Number.isFinite(n) ? '' : n > 0 ? 'good' : n < 0 ? 'bad' : '');
+
+/**
+ * Only a shortfall is flagged; a positive figure stays neutral (equity, net worth).
+
+ * @param {number|null|undefined} n
+ * @returns {'bad'|''}
+ */
+export const lossTone = (n) => (n !== null && n !== undefined && n < 0 ? 'bad' : '');

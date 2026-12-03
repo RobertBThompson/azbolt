@@ -2,203 +2,72 @@
 	/**
 	 * F2 Capture — Sphere It.
 	 *
-	 * The second of a jot's three stages. Everything here is optional and
-	 * nothing blocks: a jot that leaves with no sphere is still a jot, and
-	 * stays in the queue rather than being lost or nagged about.
-	 *
-	 * Order matters. Sphere first, because it narrows everything under it
-	 * — once a jot belongs to Azbolt, the people and assets worth
-	 * offering are Azbolt's. People and assets then attach inside that
-	 * narrowing rather than from the whole directory.
-	 *
-	 * Task It is offered at the end as a choice, not a step. Most jots
-	 * are a record of something, not a commitment to do it, and promoting
-	 * every jot to a task is how a capture tool turns into a nagging
-	 * backlog.
+	 * The jot's own page for the same compact form used on Home:
+	 * organization first, then the spheres tied to that organization,
+	 * then people and assets as quick picks. Task It is a choice at the
+	 * end, not a step.
 	 */
-	import { page } from '$app/stores';
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Btn, Note, Row, SectionHead } from '$lib/kit';
-	import { PLACEABLE } from '$lib/spheres.js';
-	import { UNSPHERED, PEOPLE, ORGS } from '$lib/data.js';
-	import { activeAssets } from '$lib/assets.js';
+	import { page } from '$app/stores';
+	import { goto } from '$app/navigation';
+	import { Alert, Btn, ConfirmDelete } from '$lib/kit';
+	import { status, work } from '$lib/state.svelte.js';
+	import { removeJot } from '$lib/live.js';
+	import { taskItHref } from '$lib/jot-picks.js';
+	import SphereIt from '$lib/SphereIt.svelte';
 
-	const id = $derived($page.params.id ?? '');
-	const jot = $derived(UNSPHERED[id] ?? { text: 'Untitled jot', meta: 'No sphere', thrown: '' });
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const id = $page.params.id ?? '';
+	const jot = $derived(work.jots[id] ?? data.jot);
 
-	/**
-	 * A jot is in All life until it is told otherwise. That is a real
-	 * placement, not an empty one, so there is nothing to clear and
-	 * nothing to warn about.
-	 */
-	let sphere = $state('all');
-	/** @type {string[]} */
-	let who = $state([]);
-	/** @type {string[]} */
-	let assets = $state([]);
+	let deleting = $state(false);
+	let failed = $state(false);
 
-	/** @param {string[]} list @param {string} key */
-	function toggle(list, key) {
-		return list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
+	async function remove() {
+		if (deleting) return;
+		deleting = true;
+		const ok = await removeJot(id);
+		deleting = false;
+		failed = !ok;
+		if (ok) goto('/');
 	}
 
-	const attached = $derived(who.length + assets.length);
+	/** @param {'home'|'task'} next */
+	function done(next) {
+		const j = work.jots[id] ?? jot;
+		goto(next === 'task' ? taskItHref(j, id) : '/');
+	}
 </script>
 
 <svelte:head><title>Sphere it · Chief</title></svelte:head>
 
 <Screen back="/" nav={false}>
-	<blockquote class="jot edged">
-		<p>{jot.text}</p>
-		<span class="said">Your words, kept exactly · thrown {jot.thrown}</span>
-	</blockquote>
+	<!-- On a card, as on Home: its labels and links are drawn for a light
+	     ground and were too faint straight on the field. -->
+	<div class="sheet"><SphereIt {id} {jot} ondone={done} /></div>
 
-	<SectionHead label="Select sphere" t="warm" />
-	<div class="grid">
-		{#each PLACEABLE as [key, sph] (key)}
-			<button
-				type="button"
-				class="pick"
-				class:on={sphere === key}
-				aria-pressed={sphere === key}
-				onclick={() => (sphere = key)}
-			>
-				<span class="swatch" style="background:{sph.swatch}"></span>
-				<span class="nm">{sph.name}</span>
-			</button>
-		{/each}
-	</div>
-
-	<SectionHead label="Any people or organizations" t="cool" />
-	<div class="grid">
-		{#each Object.entries(PEOPLE) as [key, p] (key)}
-			<button
-				type="button"
-				class="pick"
-				class:on={who.includes(key)}
-				aria-pressed={who.includes(key)}
-				onclick={() => (who = toggle(who, key))}
-			>
-				<span class="nm">{p.name}</span>
-			</button>
-		{/each}
-		{#each Object.entries(ORGS) as [key, o] (key)}
-			<button
-				type="button"
-				class="pick"
-				class:on={who.includes(key)}
-				aria-pressed={who.includes(key)}
-				onclick={() => (who = toggle(who, key))}
-			>
-				<span class="nm">{o.name}</span>
-			</button>
-		{/each}
-	</div>
-
-	<SectionHead label="Any assets" t="cool" />
-	<div class="grid">
-		{#each activeAssets() as a (a.id)}
-			<button
-				type="button"
-				class="pick"
-				class:on={assets.includes(a.id)}
-				aria-pressed={assets.includes(a.id)}
-				onclick={() => (assets = toggle(assets, a.id))}
-			>
-				<span class="nm">{a.name}</span>
-			</button>
-		{/each}
-	</div>
-
-	<div class="done">
-		<Btn t="warm" href="/" label={sphere === 'all' ? 'Keep it in all life' : 'Sphere it'} />
-		<Btn primary={false} href="/work/tasks/new" label="Task it" />
-	</div>
-
-	<Note>
-		{attached === 0
-			? 'Nothing attached yet. All life is a real answer, not a blank — a jot can stay there.'
-			: `${attached} attached. Everything here is optional and can change later.`}
-	</Note>
+	<ConfirmDelete
+		label="Delete jot"
+		title="Delete this jot?"
+		meta="Your original words will be gone."
+		busy={deleting}
+		onconfirm={remove}
+	/>
+	{#if failed}<Alert title="Could not save" meta={status.error || 'Try again.'} />{/if}
+	{#if status.source === 'live'}
+		<Btn primary={false} href="/jot/rules/new?{new URLSearchParams({ jot: id, ...(jot.org ? { org: jot.org } : {}) })}" label="Make a jot placement rule from this" />
+	{/if}
 </Screen>
 
 <style>
-	.jot {
-		margin: 0;
-		background: var(--glass);
-		border-radius: var(--r-md);
-		padding: 14px 16px 14px 20px;
-		border: 1px solid var(--glass-line);
-		box-shadow: var(--glass-shadow);
-		--edge-ink: var(--tone-clay);
-	}
-	.jot p {
-		margin: 0 0 5px;
-		font-family: var(--font-display);
-		font-size: 19px;
-		line-height: 1.35;
-		color: var(--ink);
-		font-weight: 600;
-	}
-	.said {
-		font-family: var(--font-label);
-		font-size: 13px;
-		letter-spacing: 0.05em;
-		color: var(--ink-3);
-		font-weight: 600;
-	}
-	.grid {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 9px;
-	}
-	.pick {
-		display: flex;
-		align-items: center;
-		gap: 7px;
-		min-height: var(--tap-min);
-		padding: 0 16px;
-		border-radius: 999px;
-		border: 1px solid var(--glass-line);
-		background: var(--glass);
-		font-family: inherit;
-		font-size: 16px;
-		color: var(--ink-2);
-		cursor: pointer;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			0 6px 14px -6px rgba(30, 20, 90, 0.5);
-		font-weight: 500;
-	}
-	/* Selected state carries a filled background and a heavier border, so
-	   it survives being read without colour. */
-	.pick.on {
-		border-color: color-mix(in srgb, var(--tone-clay) 60%, #ffffff);
-		background: linear-gradient(180deg, #ffffff 0%, var(--tone-clay-tint) 100%);
-		color: var(--ink);
-		font-weight: 700;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			inset 0 0 0 1.5px color-mix(in srgb, var(--tone-clay) 60%, transparent),
-			0 0 0 3px color-mix(in srgb, var(--tone-clay) 18%, transparent),
-			0 8px 16px -8px color-mix(in srgb, var(--tone-clay) 70%, transparent);
-	}
-	.swatch {
-		width: 12px;
-		height: 12px;
-		border-radius: 50%;
-		flex: none;
-		box-shadow:
-			inset 0 1px 1px rgba(255, 255, 255, 0.55),
-			0 1px 3px rgba(30, 20, 90, 0.35);
-	}
-	.nm {
-		white-space: nowrap;
-	}
-	.done {
+	.sheet {
 		display: flex;
 		flex-direction: column;
-		gap: 9px;
-		padding-top: 6px;
+		gap: 11px;
+		padding: 14px;
+		border-radius: var(--r-sm);
+		background: var(--card);
+		box-shadow: 0 12px 26px -12px rgba(30, 20, 90, 0.45);
 	}
 </style>

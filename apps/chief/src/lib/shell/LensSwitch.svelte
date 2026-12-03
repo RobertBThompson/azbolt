@@ -19,7 +19,7 @@
 	let { label, items, at } = $props();
 </script>
 
-<nav class="track" aria-label={label}>
+<nav class="track" class:many={items.length > 2} aria-label={label}>
 	{#each items as item (item.href)}
 		<a
 			href={item.href}
@@ -90,6 +90,16 @@
 			width: 340px;
 			margin-left: 0;
 		}
+		.track.many {
+			width: 28rem;
+		}
+	}
+	.track.many {
+		width: 92%;
+	}
+	.track.many a {
+		font-size: 15px;
+		padding: 0 8px;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {

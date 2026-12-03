@@ -1,21 +1,20 @@
 <script>
 	/**
-	 * B8 — G14 Export ready.
-	 * Repeats scope and retention before download. Exact archive duration
-	 * and encryption policy are implementation choices, but both must be
-	 * stated here rather than implied.
+	 * F0 Settings — export ready (placeholder).
+	 *
+	 * Kept so old links do not break. There is no file to download.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Row, Btn } from '$lib/kit';
+	import { Banner, Btn, Note } from '$lib/kit';
 </script>
 
-<svelte:head><title>Export ready · Chief</title></svelte:head>
+<svelte:head><title>Export a copy · Chief</title></svelte:head>
 
-<Screen back="/settings/account/data/export" nav={false}>
-	<Banner title="Your export is ready" meta="Encrypted archive · expiry shown before download." />
-	<Row title="Included" meta="Selected branch records and evidence" trailing="›" />
-	<Row title="Excluded" meta="Private notes and unselected data" trailing="›" />
-	<Row title="Format" meta="JSON, CSV and original documents" trailing="›" />
-	<Btn label="Download archive" />
-	<Btn primary={false} href="/settings/account/data/export" label="Prepare another export" />
+<Screen back="/settings/account/data" nav={false}>
+	<Banner title="Export a copy" meta="Not built yet" />
+	<Note>
+		An export is not ready, and there is no file to download. Exporting a copy of this account
+		has not been built yet.
+	</Note>
+	<Btn href="/settings/account/data" primary={false} label="Back to your data" />
 </Screen>

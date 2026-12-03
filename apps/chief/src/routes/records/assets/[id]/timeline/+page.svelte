@@ -7,19 +7,21 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { PageHead, Row, Btn, Blank } from '$lib/kit';
 	import { page } from '$app/stores';
-	import { ASSETS, events } from '$lib/assets.js';
+	import { events } from '$lib/assets.js';
 
 	const id = $derived($page.params.id ?? '');
-	const a = $derived(ASSETS[id] ?? ASSETS['nfta-014']);
-	const history = $derived(events(ASSETS[id] ? id : 'nfta-014'));
+	/** @type {{ data: import('./$types').PageData }} */
+	let { data } = $props();
+	const a = $derived(data.asset);
+	const history = $derived(events(id));
 </script>
 
 <svelte:head><title>Timeline · Chief</title></svelte:head>
 
 <Screen back="/records/assets/{id}" nav={false}>
 	<PageHead eyebrow={a.name} title="Timeline" />
-	{#each history as h (h.type + h.detail)}
-		<Row t="warm" title={h.type} meta={h.detail} trailing={h.when} />
+	{#each history as h (h.key)}
+		<Row t="warm" title={h.line || h.type} meta={h.when} />
 	{:else}
 		<Blank>Nothing recorded yet.</Blank>
 	{/each}

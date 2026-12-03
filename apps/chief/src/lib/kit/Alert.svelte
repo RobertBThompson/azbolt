@@ -1,10 +1,14 @@
 <script>
-	/** Rust is attention required. Never a section colour, never decorative. */
+	/**
+	 * Rust is attention required. Never a section colour, never decorative.
+	 * role="alert": a failed save or a problem is read out by a screen
+	 * reader as it appears, not only when someone happens to reach it.
+	 */
 	/** @type {{ title: string, meta?: string }} */
 	let { title, meta = '' } = $props();
 </script>
 
-<div class="alert">
+<div class="alert" role="alert">
 	<span class="bang" aria-hidden="true">!</span>
 	<span class="body">
 		<span class="t">{title}</span>

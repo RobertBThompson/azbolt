@@ -48,7 +48,16 @@
 		// Filled. A hairline person at 17px reads as a wireframe placeholder;
 		// a solid silhouette reads as somebody.
 		'user-solid':
-			'M12 12.4a4.45 4.45 0 1 0 0-8.9 4.45 4.45 0 0 0 0 8.9ZM12 14.2c-4.3 0-7.3 2.5-7.3 5.6 0 .9.7 1.2 1.5 1.2h11.6c.8 0 1.5-.3 1.5-1.2 0-3.1-3-5.6-7.3-5.6Z'
+			'M12 12.4a4.45 4.45 0 1 0 0-8.9 4.45 4.45 0 0 0 0 8.9ZM12 14.2c-4.3 0-7.3 2.5-7.3 5.6 0 .9.7 1.2 1.5 1.2h11.6c.8 0 1.5-.3 1.5-1.2 0-3.1-3-5.6-7.3-5.6Z',
+		// Call — a handset, so it reads as "phone" at 16px.
+		phone:
+			'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.1-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.6a2 2 0 0 1-.5 2.1L8.1 9.5a16 16 0 0 0 6.4 6.4l1.1-1.1a2 2 0 0 1 2.1-.5c.8.3 1.7.5 2.6.6a2 2 0 0 1 1.7 2Z',
+		// Message — a bubble; sms: hands this to the Messages app.
+		message: 'M4.5 4.5h15A2 2 0 0 1 21.5 6.5v9a2 2 0 0 1-2 2H8l-4.5 3.5V6.5A2 2 0 0 1 4.5 4.5ZM8 9.5h8M8 13h5',
+		// Email — an envelope; mailto: opens the default mail app.
+		mail: 'M3.5 6.5h17v11h-17v-11ZM3.5 6.5 12 13l8.5-6.5',
+		// A Rule — a shield: a boundary that must hold.
+		rule: 'M12 2.8 20 6.4v6.2c0 5.1-3.5 8.4-8 9.6-4.5-1.2-8-4.5-8-9.6V6.4L12 2.8Z'
 	};
 </script>
 

@@ -4,11 +4,12 @@
 	 *   label: string,
 	 *   placeholder?: string,
 	 *   value?: string,
-	 *   type?: 'text'|'email'|'password'|'tel'|'url',
+	 *   type?: 'text'|'email'|'password'|'tel'|'url'|'date'|'money'|'percent',
 	 *   autocomplete?: AutoFill|null,
 	 *   required?: boolean,
 	 *   disabled?: boolean,
-	 *   lines?: number
+	 *   lines?: number,
+	 *   hint?: string
 	 * }}
 	 */
 	let {
@@ -19,8 +20,22 @@
 		autocomplete = null,
 		required = false,
 		disabled = false,
-		lines = 1
+		lines = 1,
+		hint = ''
 	} = $props();
+	import { formatMoneyInput } from '../input.js';
+
+	function blurMoney() {
+		value = formatMoneyInput(value);
+	}
+
+	function blurPercent() {
+		const s = String(value ?? '')
+			.trim()
+			.replace(/%/g, '')
+			.replace(/,/g, '');
+		if (s && Number.isFinite(Number(s))) value = String(Number(s));
+	}
 </script>
 
 <label class="fld">
@@ -52,9 +67,40 @@
 			spellcheck="false"
 			bind:value
 		/>
+	{:else if type === 'date'}
+		<input type="date" {required} {disabled} bind:value />
+	{:else if type === 'money'}
+		<span class="affix">
+			<span class="pre" aria-hidden="true">$</span>
+			<input
+				type="text"
+				inputmode="decimal"
+				placeholder={placeholder || '0'}
+				{required}
+				{disabled}
+				{autocomplete}
+				bind:value
+				onblur={blurMoney}
+			/>
+		</span>
+	{:else if type === 'percent'}
+		<span class="affix">
+			<input
+				type="text"
+				inputmode="decimal"
+				placeholder={placeholder || '0'}
+				{required}
+				{disabled}
+				{autocomplete}
+				bind:value
+				onblur={blurPercent}
+			/>
+			<span class="suf" aria-hidden="true">%</span>
+		</span>
 	{:else}
 		<input {type} {placeholder} {required} {disabled} {autocomplete} bind:value />
 	{/if}
+	{#if hint}<span class="hint">{hint}</span>{/if}
 </label>
 
 <style>
@@ -102,5 +148,45 @@
 	input:disabled,
 	textarea:disabled {
 		opacity: 0.55;
+	}
+	.affix {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 50px;
+		padding: 0 16px;
+		border: 1px solid var(--glass-line);
+		border-radius: var(--r-sm);
+		background: var(--glass);
+		box-shadow: var(--glass-shadow);
+	}
+	.affix input {
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+		padding: 10px 0;
+		min-height: 48px;
+	}
+	.affix input:focus-visible {
+		outline: none;
+	}
+	.affix:focus-within {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.pre,
+	.suf {
+		flex: none;
+		font-size: 16.5px;
+		font-weight: 700;
+		color: var(--ink-2);
+	}
+	.hint {
+		display: block;
+		margin-top: 6px;
+		font-size: 13.5px;
+		line-height: 1.4;
+		color: var(--label-ink, var(--on-field-3));
 	}
 </style>

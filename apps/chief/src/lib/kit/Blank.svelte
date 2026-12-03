@@ -6,11 +6,15 @@
 	 * section left out altogether looks the same as one that failed to
 	 * load; this one is plainly empty on purpose.
 	 */
-	/** @type {{ children: import('svelte').Snippet }} */
-	let { children } = $props();
+	/**
+	 * `onCard` is for a Blank inside a light card (Sphere It, Task It): the
+	 * words are ink on the card, not white on the field.
+	 * @type {{ children: import('svelte').Snippet, onCard?: boolean }}
+	 */
+	let { children, onCard = false } = $props();
 </script>
 
-<p class="blank">{@render children()}</p>
+<p class="blank" class:on-card={onCard}>{@render children()}</p>
 
 <style>
 	.blank {
@@ -22,5 +26,10 @@
 		font-size: 15px;
 		line-height: 1.4;
 		color: var(--on-field);
+	}
+	.blank.on-card {
+		border-color: var(--line-2);
+		background: transparent;
+		color: var(--ink-2);
 	}
 </style>

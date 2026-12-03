@@ -1,6 +1,7 @@
 <script>
 	import { page } from '$app/stores';
 	import Icon from '$lib/kit/Icon.svelte';
+	import { status } from '$lib/state.svelte.js';
 
 	/* The columns and offsets place the tabs along the mobile curve. */
 	const tabs = [
@@ -9,10 +10,11 @@
 		{ label: 'People', href: '/people', icon: 'people', column: 4, y: 15 },
 		{ label: 'Asset', href: '/records', icon: 'asset', column: 5, y: 30 }
 	];
-	const shortcuts = [
+	// Documents is a prototype check, not offered on real records.
+	const shortcuts = $derived([
 		{ label: 'Notes', href: '/notes', icon: 'notes' },
-		{ label: 'Documents', href: '/documents', icon: 'doc' }
-	];
+		...(status.source === 'live' ? [] : [{ label: 'Documents', href: '/documents', icon: 'doc' }])
+	]);
 
 	/** @param {string} href */
 	function active(href) {
