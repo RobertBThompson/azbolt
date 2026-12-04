@@ -13,30 +13,39 @@
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { status, work } from '$lib/state.svelte.js';
-	import { saveReport } from '$lib/live.js';
+	import { reportName, saveReport } from '$lib/live.js';
+	import { currentBook } from '$lib/assets.js';
 
 	/** @type {{ data: import('./$types').PageData }} */
 	let { data } = $props();
 	const id = $page.params.id ?? '';
 	// The load has already refused an id that is not a reporting link.
 	const r = $derived(work.reporting[id] ?? data.report);
-	/** @param {string|null} pid */
-	const personHref = (pid) => (pid && Object.hasOwn(work.people, pid) ? `/people/${pid}` : null);
+	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+	// A person opens their person page; any other organization its own.
+	const whoHref = $derived(
+		r.whoPerson && Object.hasOwn(work.people, r.whoPerson)
+			? `/people/${r.whoPerson}`
+			: r.who && Object.hasOwn(ORGS, r.who)
+				? `/organizations/${r.who}`
+				: null
+	);
 	const first = (/** @type {string} */ name) => name.split(' ')[0];
 	const OTHER = '__words__';
-	const people = $derived(
-		[
-			...Object.entries(work.people)
-				.filter(([pid]) => pid !== r.who)
-				.map(([value, p]) => ({ value, label: p.name })),
-			{ value: OTHER, label: 'Someone not in the Directory' }
-		]
-	);
+	// Both ends are organizations (wave 23); people through their Person Orgs.
+	const people = $derived([
+		...Object.entries(ORGS)
+			.filter(([oid]) => oid !== r.who)
+			.map(([value, o]) => ({ value, label: reportName(value) || o.name, person: Boolean(o.person) }))
+			.sort((a, b) => Number(b.person) - Number(a.person) || a.label.localeCompare(b.label))
+			.map(({ value, label }) => ({ value, label })),
+		{ value: OTHER, label: 'Someone not on file' }
+	]);
 	// Seeds the fields once per record.
 	// svelte-ignore state_referenced_locally
 	let as = $state(data.report.as);
 	// svelte-ignore state_referenced_locally
-	let to = $state(data.report.to && Object.hasOwn(work.people, data.report.to) ? data.report.to : OTHER);
+	let to = $state(data.report.to && Object.hasOwn(currentBook().orgs, data.report.to) ? data.report.to : OTHER);
 	// svelte-ignore state_referenced_locally
 	let words = $state(to !== OTHER || data.report.toName === 'No one yet' ? '' : data.report.toName);
 	let busy = $state(false);
@@ -62,10 +71,10 @@
 	/>
 	<Row
 		t="cool"
-		href={personHref(r.who)}
+		href={whoHref}
 		title="Who"
 		meta={r.whoName}
-		trailing={personHref(r.who) ? '↗' : ''}
+		trailing={whoHref ? '↗' : ''}
 	/>
 	<Select label="Reports to" options={people} bind:value={to} />
 	{#if to === OTHER}<Field label="Their name or role" placeholder="The board" bind:value={words} />{/if}

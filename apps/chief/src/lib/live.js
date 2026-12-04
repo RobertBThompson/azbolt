@@ -194,6 +194,9 @@ async function load() {
 	if (shell.sphere !== 'all' && !shell.spheres.includes(shell.sphere)) setSphere('all');
 	const names = new Map(rows.people.map((p) => [p.id, fullName(p)]));
 	const orgNames = new Map(rows.organizations.map((o) => [o.id, o.name]));
+	/** person id → their Person Org, and back */
+	const personOrgs = new Map(rows.organizations.filter((o) => o.person).map((o) => [o.person, o.id]));
+	const orgPeople = new Map(rows.organizations.filter((o) => o.person).map((o) => [o.id, o.person]));
 	work.endeavors = Object.fromEntries(
 		rows.endeavors.map((r) => {
 			const { id, ...e } = endeavorFromRow(r, (o) => orgNames.get(o) ?? '');
@@ -224,7 +227,11 @@ async function load() {
 	);
 	work.reporting = Object.fromEntries(
 		rows.reporting.map((r) => {
-			const { id, ...x } = reportFromRow(r, (p) => names.get(p) ?? null);
+			const { id, ...x } = reportFromRow(r, (p) => names.get(p) ?? null, {
+				orgName: (o) => orgNames.get(o) ?? null,
+				personOrg: (p) => personOrgs.get(p) ?? null,
+				personOf: (o) => orgPeople.get(o) ?? null
+			});
 			return [id, x];
 		})
 	);
@@ -419,7 +426,13 @@ async function attempt(run) {
 		const said = /** @type {any} */ (first?.[1]);
 		// Chief's own server rules (codes chief_…) say a whole sentence; a
 		// duplicate gets a plain one; anything else names its field.
-		status.error = said?.code?.startsWith?.('chief_')
+		// A collection or field the server does not have yet means its
+		// migration has not run: say that, not PocketBase's own words.
+		const missing =
+			e?.status === 404 && /collection/i.test(String(e?.message ?? e?.response?.message ?? ''));
+		status.error = missing
+			? 'The database needs an update for this. Restart PocketBase so it applies the latest migrations, then try again.'
+			: said?.code?.startsWith?.('chief_')
 			? said.message
 			: said?.code === 'validation_not_unique'
 				? 'That is already recorded.'
@@ -1568,27 +1581,67 @@ export async function pushParagraph(id, pid, kind) {
 
 /* ── Reporting (Structure) ──────────────────────────────────────────── */
 
+/** The person behind an organization, when it is a Person Org. @param {string|null|undefined} org */
+const personBehind = (org) => (org ? (/** @type {any} */ (currentBook().orgs)[org]?.person ?? null) : null);
+
+/** How an organization is named in a reporting line: a Person Org by its person. @param {string|null|undefined} org */
+export function reportName(org) {
+	if (!org) return '';
+	const o = /** @type {any} */ (currentBook().orgs)[org];
+	if (!o) return '';
+	return (o.person ? work.people[o.person]?.name : null) ?? o.name ?? '';
+}
+
+/** @returns {import('./rows.js').ReportCtx} */
+function reportCtx() {
+	const orgs = /** @type {Record<string, any>} */ (currentBook().orgs);
+	return {
+		orgName: (o) => orgs[o]?.name ?? null,
+		personOf: (o) => orgs[o]?.person ?? null,
+		personOrg: (p) => Object.keys(orgs).find((o) => orgs[o]?.person === p) ?? null
+	};
+}
+
 /**
- * @param {{ who: string, to?: string|null, toText?: string, as?: string, org?: string|null, since?: Date|null }} f
+ * A reporting line between two organizations (wave 23); a person's is
+ * their Person Org. `to` is the organization reported to, or `toText`
+ * words when it is not on file.
+ * @param {{ from: string, to?: string|null, toText?: string, as?: string, org?: string|null, since?: Date|null }} f
  * @returns {Promise<string|null>}
  */
 export async function addReport(f) {
-	if (!f.who) {
+	if (!f.from) {
 		status.error = 'Pick who this is about.';
 		return null;
 	}
-	if (f.to && f.to === f.who) {
-		status.error = 'Someone cannot report to themselves.';
+	if (f.to && f.to === f.from) {
+		status.error = 'Nobody reports to themselves.';
 		return null;
 	}
+	const fields = reportToRow({
+		who: personBehind(f.from) ?? '',
+		fromOrg: f.from,
+		toOrg: f.to || null,
+		to: personBehind(f.to),
+		toOrgName: reportName(f.to),
+		toText: f.toText ?? '',
+		as: f.as ?? '',
+		org: f.org ?? null,
+		since: f.since ?? null
+	});
 	if (!isLive()) {
 		const id = `r-${Date.now().toString(36)}`;
 		const nameOf = (/** @type {string} */ p) => work.people[p]?.name ?? null;
-		const { id: _, ...x } = reportFromRow({ id, ...reportToRow(f), since: f.since ? f.since.toISOString() : '' }, nameOf);
+		const { id: _, ...x } = reportFromRow({ id, ...fields, since: f.since ? f.since.toISOString() : '' }, nameOf, reportCtx());
 		work.reporting[id] = x;
 		return id;
 	}
-	const row = await attempt(() => createRow('reporting', { ...reportToRow(f), owner: myId() }));
+	const row = await attempt(() => createRow('reporting', { ...fields, owner: myId() }));
+	// Before wave 23 a link has to start at a person.
+	if (!row && !fields.who && /^who:/.test(status.error)) {
+		status.error =
+			'A reporting line that starts at an organization, not a person, needs the database update (wave 23). Pick a person for now.';
+	}
 	if (row) await refresh();
 	return row?.id ?? null;
 }
@@ -1596,16 +1649,25 @@ export async function addReport(f) {
 /**
  * @param {string} id
  * @param {{ to?: string|null, toText?: string, as?: string, since?: Date|null }} f
+ *   `to` is an organization.
  */
 export async function saveReport(id, f) {
 	const cur = work.reporting[id];
 	if (!cur) return false;
 	if (f.to && f.to === cur.who) {
-		status.error = 'Someone cannot report to themselves.';
+		status.error = 'Nobody reports to themselves.';
 		return false;
 	}
+	/** @type {Parameters<typeof reportToRow>[0]} */
+	const change = { as: f.as, since: f.since };
+	if (f.to !== undefined || f.toText !== undefined) {
+		change.toOrg = f.to || null;
+		change.to = personBehind(f.to);
+		change.toOrgName = reportName(f.to);
+		change.toText = f.toText ?? '';
+	}
 	if (!isLive()) {
-		const toName = f.to ? (work.people[f.to]?.name ?? 'Someone') : String(f.toText ?? cur.toName).trim() || 'No one yet';
+		const toName = f.to ? reportName(f.to) || 'Someone' : String(f.toText ?? cur.toName).trim() || 'No one yet';
 		const as = f.as ?? cur.as;
 		work.reporting[id] = {
 			...cur,
@@ -1616,7 +1678,7 @@ export async function saveReport(id, f) {
 		};
 		return true;
 	}
-	const ok = await attempt(() => updateRow('reporting', id, reportToRow(f)));
+	const ok = await attempt(() => updateRow('reporting', id, reportToRow(change)));
 	if (ok) await refresh();
 	return ok !== null;
 }
@@ -1870,8 +1932,38 @@ export async function setAssetGroup(assetId, groupId) {
 }
 
 /**
- * Renames one of your own categories (plan 7f). Built-in categories and
- * Money keep their names.
+ * Makes an asset a license: a right granted out of another asset (wave
+ * 24), or clears that. Whoever holds the license owns this asset through
+ * its ownership links; the asset it comes out of keeps its own owners.
+ * @param {string} assetId
+ * @param {{ from: string|null, terms?: string, ends?: Date|null }} f
+ */
+export async function saveLicense(assetId, f) {
+	if (!isLive()) return false;
+	if (f.from && f.from === assetId) {
+		status.error = 'An asset cannot be licensed out of itself.';
+		return false;
+	}
+	const ok = await attempt(async () => {
+		const row = await updateRow('assets', assetId, {
+			licensed_from: f.from || '',
+			license_terms: f.from ? String(f.terms ?? '').trim() : '',
+			license_ends: f.from && f.ends ? toPbDay(f.ends) : ''
+		});
+		// A server without wave 24 drops fields it does not know and still
+		// answers: say so, rather than claim it was saved.
+		if (row && !Object.hasOwn(row, 'licensed_from')) {
+			throw new Error('The database needs an update for licenses. Restart PocketBase so it applies the latest migrations, then try again.');
+		}
+		return row;
+	});
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Renames a category (plan 7f): one you made, or one of Chief's own
+ * through an override row of yours. Money keeps its name.
  * @param {string} slug
  * @param {string} name
  */
@@ -1880,8 +1972,12 @@ export async function renameCategory(slug, name) {
 	if (!isLive() || !n || isMoneyCategory(slug)) return false;
 	const ok = await attempt(async () => {
 		const rows = await pb.collection('asset_categories').getFullList({ filter: pb.filter('slug = {:s}', { s: slug }) });
-		if (!rows.length) throw new Error('Only a category you made can be renamed.');
-		return updateRow('asset_categories', rows[0].id, { name: n });
+		const own = rows.find((r) => !r.retired);
+		if (own) return updateRow('asset_categories', own.id, { name: n });
+		// One of Chief's own categories: the new name is kept in a row of
+		// the account's own under the same slug (plan 7f). No migration.
+		if (!ASSET_CATEGORIES.some((c) => c.id === slug)) throw new Error('There is no category with that name to rename.');
+		return createRow('asset_categories', { slug, name: n, retired: false, owner: myId() });
 	});
 	if (ok) await refresh();
 	return ok !== null;

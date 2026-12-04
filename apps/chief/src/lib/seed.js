@@ -595,7 +595,7 @@ export const RELATIONS = {
 	milestones: ['endeavor'],
 	tasks: ['who', 'organization', 'endeavor'],
 	jots: ['organization', 'people', 'assets'],
-	reporting: ['who', 'reports_to', 'organization'],
+	reporting: ['who', 'reports_to', 'organization', 'from_org', 'to_org'],
 	assets: ['parent'],
 	valuations: ['asset'],
 	claims: ['asset'],

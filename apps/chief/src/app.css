@@ -376,3 +376,12 @@ main > div > .head .label {
 	color: var(--ink-3);
 	cursor: pointer;
 }
+
+/* A list screen's top line: the lens switch, and the one round "+"
+   beside it (audit M15 — one way to add, in the same place). */
+.lens-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}

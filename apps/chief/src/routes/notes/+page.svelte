@@ -122,6 +122,7 @@
 	<LensSwitch label="Sphere view" items={LENSES} at="/notes" />
 
 	<SectionHead label="Notes" t="cool" count={list.length} />
+	<p class="local">Saved on this device only, until notes sync.</p>
 
 	<ol class="outline">
 		{#each list as n (n.id)}
@@ -139,12 +140,9 @@
 			</li>
 			{#if focusId === n.id}
 				<li class="tools" style="--d:{n.depth}">
-					<button type="button" onclick={() => (list = outdent(list, n.id))} aria-label="Outdent">
-						&lt;
-					</button>
-					<button type="button" onclick={() => (list = indent(list, n.id))} aria-label="Indent">
-						&gt;
-					</button>
+					<!-- Named, not just arrows: a phone has no Tab key (audit M12). -->
+					<button type="button" class="word" onclick={() => (list = outdent(list, n.id))}>⇤ Out</button>
+					<button type="button" class="word" onclick={() => (list = indent(list, n.id))}>In ⇥</button>
 					<button type="button" onclick={() => (list = moveUp(list, n.id))} aria-label="Move up">
 						↑
 					</button>
@@ -169,9 +167,8 @@
 	</button>
 
 	<Note>
-		Enter adds a line, Tab indents, Shift-Tab outdents, Backspace on an empty line deletes it.
-		Deleting a line keeps whatever was filed under it, one level up. Notes are held in this browser
-		until there is somewhere to put them.
+		Tap a line for its tools. On a keyboard, Enter adds a line, Tab indents and Shift-Tab outdents.
+		Deleting a line keeps whatever was filed under it, one level up.
 	</Note>
 </Screen>
 
@@ -229,13 +226,14 @@
 		color: var(--ink-4);
 	}
 	.tools {
+		flex-wrap: wrap;
 		gap: 7px;
 		padding: 6px 11px 9px calc(16px + var(--d) * 20px);
 		background: var(--tone-cool-tint);
 	}
 	.tools button {
-		min-width: 42px;
-		min-height: 38px;
+		min-width: 44px;
+		min-height: 44px;
 		border: 1px solid var(--line-2);
 		border-radius: var(--r-xs);
 		background: linear-gradient(180deg, #ffffff 0%, #f6f3fd 100%);
@@ -247,6 +245,16 @@
 		box-shadow:
 			inset 0 1px 0 #ffffff,
 			0 2px 6px -2px rgba(60, 44, 140, 0.3);
+	}
+	.tools .word {
+		padding: 0 10px;
+		font-size: 15px;
+	}
+	.local {
+		margin: -4px 2px 0;
+		font-size: 13.5px;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
 	}
 	.tools .del {
 		margin-left: auto;

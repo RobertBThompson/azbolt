@@ -24,11 +24,10 @@
 	<Row
 		href="/settings/account"
 		title="Account & legal"
-		meta="Profile, your records, your data"
+		meta={session.signedIn ? `${session.label} · profile, records, your data` : 'Profile, your records, your data'}
 		trailing="›"
 	/>
 	{#if session.signedIn}
-		<Row href="/settings/account/profile" title="Account" meta={session.label} trailing="›" />
 		<Btn primary={false} label="Sign out" onclick={() => session.signOut()} />
 	{:else}
 		<Btn t="cool" href="/signin?next=/settings/account/profile" label="Sign in" />

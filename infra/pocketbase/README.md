@@ -12,7 +12,7 @@ executable:
 
 ```powershell
 cd C:\dev\pocketbase\chief7171
-.\pocketbase.exe serve --http=0.0.0.0:8091 --migrationsDir C:\dev\azbolt_B\infra\pocketbase\pb_migrations --hooksDir C:\dev\azbolt_B\infra\pocketbase\pb_hooks
+.\pocketbase.exe serve --http=0.0.0.0:8091 --migrationsDir C:\dev\azbolt\infra\pocketbase\pb_migrations --hooksDir C:\dev\azbolt_B\infra\pocketbase\pb_hooks
 ```
 
 - `--http=0.0.0.0:8091` makes it reachable on the LAN; use `127.0.0.1:8091`
@@ -147,7 +147,7 @@ cd C:\dev\pocketbase\chief7171
   `chief_wave20.json` in the data folder, with counts in the log. Way
   back: moved tasks get their person back, the Person Orgs it made are
   deleted when nothing points at them, and the two fields are removed.
-  Reporting lines still point at people.
+  Reporting lines move to organizations in wave 23.
 - `1794607100_chief_wave21.js`: Friend | Associate. `people.friendship_level`
   and `organizations.associate_level` (1 to 10, empty until set) and
   `organizations.work_email` on the associate side. No rows are written.
@@ -158,9 +158,26 @@ cd C:\dev\pocketbase\chief7171
   value and passes on no ownership. Way back: the field (and its rule
   check) is removed and the collection dropped.
 
-Waves 20, 21 and 22 sit in `pending/` until they have been tried on a copy of
-the data. To apply one, back up `pb_data`, move the file into
-`pb_migrations/` and restart PocketBase.
+- `1794607300_chief_wave23.js` (in `pending/`): reporting lines run
+  between organizations. New `reporting.from_org` (deleting it deletes the
+  link, as deleting the person did) and `reporting.to_org`; `who` is no
+  longer required, so a link can start at any organization. Existing links
+  are filled from their people's Person Orgs; the person fields stay. Listed
+  in `chief_wave23.json`. Way back: org-only links get their person back
+  from their Person Org, any that cannot are deleted and listed in
+  `chief_wave23_down.json`, the fields go and the rules are restored.
+- `1794607400_chief_wave24.js` (in `pending/`): licenses. `assets.licensed_from`
+  (the asset a right is granted out of, the owner's own and not itself),
+  `assets.license_terms` and `assets.license_ends`. No rows are written.
+  Way back: the fields are removed and the rules restored from
+  `chief_wave24.json`.
+
+Waves 20 to 22 are in `pb_migrations/`. Waves 23 and 24 sit in `pending/`
+until they have been tried on a copy of the data. To apply one, back up
+`pb_data`, move the file into `pb_migrations/` and restart PocketBase. The
+app works with or without them: before wave 23 a reporting line must start
+at a person, and before wave 24 saving a license says the database needs
+the update.
 
 ### Spheres: one approach everywhere
 
@@ -191,7 +208,7 @@ for that organization, and its parent counts the rest. Asset-to-asset
 links are not used: `parent` says what a thing is part of.
 
 Undo the last one with
-`.\pocketbase.exe migrate down 1 --migrationsDir C:\dev\azbolt_B\infra\pocketbase\pb_migrations`
+`.\pocketbase.exe migrate down 1 --migrationsDir C:\dev\azbolt\infra\pocketbase\pb_migrations`
 (stop `serve` first, then start it again with the full command above).
 
 On the VPS the deploy does the same: it syncs `pb_migrations` and

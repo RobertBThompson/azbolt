@@ -1,7 +1,7 @@
 <script>
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Blank, Btn, Expander, Icon, Row, SectionHead, SourceNote, StateSwitch, Stats, lossTone, signTone } from '$lib/kit';
-	import { currentBook, dayLabel, inSentence, money, short, shortSigned, valueWithUnit } from '$lib/assets.js';
+	import { Alert, Banner, Blank, Btn, Expander, Icon, Row, SectionHead, SourceNote, StateSwitch, Stats } from '$lib/kit';
+	import { currentBook, dayLabel, inSentence, money, short, valueWithUnit } from '$lib/assets.js';
 	import { dashboard, runwayText } from '$lib/dash.js';
 	import { page } from '$app/stores';
 	import { sphereOf } from '$lib/spheres.js';
@@ -230,14 +230,21 @@
 			</div>
 		</div>
 	</div>
+	{/if}
+	<!-- Signed out, Home shows the sample Dash under the welcome rather
+	     than empty dusk (audit M1). -->
 	<div
 		class="dash-panel"
-		role="tabpanel"
+		role={live ? 'tabpanel' : undefined}
 		id="{viewId}-panel-1"
-		aria-labelledby="{viewId}-tab-1"
-		hidden={view !== 1}
+		aria-labelledby={live ? `${viewId}-tab-1` : undefined}
+		hidden={live && view !== 1}
 	>
-		<p class="eyebrow date">{weekday} · {date}</p>
+		{#if live}
+			<p class="eyebrow date">{weekday} · {date}</p>
+		{:else}
+			<SectionHead label="A sample Dash" t="cool" />
+		{/if}
 
 		{#if dash.jots.toSphere.length}
 			<Banner
@@ -247,44 +254,43 @@
 			/>
 		{/if}
 
-		<p class="quietly">
-			Now assets{shell.sphere !== 'all' ? ` in ${sphereOf(shell.sphere).name}` : ''}
-		</p>
-		<Stats
-			items={[
-				[short(dash.figures.value), dash.figures.unvalued ? 'Known value' : 'Value'],
-				[short(dash.figures.owed), 'Owed'],
-				[short(dash.figures.equity), dash.figures.unvalued ? 'Known equity' : 'Equity', lossTone(dash.figures.equity)]
-			]}
-		/>
-		{#if shell.sphere !== 'all' || dash.figures.tokens.length}
-			<p class="tracked shares">
-				<span>
-					{[
-						shell.sphere !== 'all' ? 'Counted by the share this sphere owns' : '',
-						dash.figures.tokens.length
-							? `${dash.figures.tokens.map((t) => valueWithUnit({ unit: t.unit, value: t.total })).join(', ')}, kept out of money`
-							: ''
-					]
-						.filter(Boolean)
-						.join(' · ')}
-				</span>
+		<!-- One lead figure, one line under it, and the definitions behind
+		     a fold (audit M9). -->
+		<section class="lead-fig" aria-label="Net worth">
+			<p class="lf-label">{dash.worth.unvalued ? 'Known net worth' : 'Net worth'} · {dash.chiefName}</p>
+			<p class="lf-num" class:loss={dash.worth.net < 0}>{short(dash.worth.net)}</p>
+			<p class="lf-line">
+				Now assets{shell.sphere !== 'all' ? ` in ${sphereOf(shell.sphere).name}` : ''}: {short(dash.figures.value)} value ·
+				{short(dash.figures.owed)} owed · {short(dash.figures.equity)} equity
 			</p>
-		{/if}
-
-		<Stats
-			items={[
-				// While anything reached has no value, the figure is what is known, and says so.
-				[short(dash.worth.net), dash.worth.unvalued ? 'Known net worth' : 'Net worth', lossTone(dash.worth.net)],
-				[shortSigned(dash.month.net), 'Cash this month', signTone(dash.month.net)]
-			]}
-		/>
-		<p class="tracked">
-			<span>{dash.chiefName}'s share · everything tracked {short(dash.tracked.net)}</span>
 			{#if dash.needsValue}
-				<a href="/records/assets/in/all?show=unvalued">{dash.needsValue} without a value — not counted ›</a>
+				<a class="lf-link" href="/records/assets/in/all?show=unvalued">{dash.needsValue} without a value, not counted ›</a>
 			{/if}
-		</p>
+			<details class="how">
+				<summary>How this is worked out</summary>
+				<dl>
+					<dt>Net worth</dt>
+					<dd>
+						What {dash.chiefName} owns, less what it owes: its share of every asset and organization it
+						owns, whatever stage they are in. It stays the same when you focus a sphere.
+					</dd>
+					<dt>Now assets, owed and equity</dt>
+					<dd>
+						Only assets in the Now stage{shell.sphere !== 'all' ? `, counted by the share ${sphereOf(shell.sphere).name} owns` : ''}.
+						Equity is their value less what is owed against them. It differs from net worth because it
+						leaves out assets in other stages{shell.sphere !== 'all' ? ' and outside this sphere' : ''}.
+					</dd>
+					<dt>Everything tracked</dt>
+					<dd>Every asset on file, whoever owns it: {short(dash.tracked.net)} after debts.</dd>
+					{#if dash.figures.tokens.length}
+						<dt>Kept out of money</dt>
+						<dd>{dash.figures.tokens.map((t) => valueWithUnit({ unit: t.unit, value: t.total })).join(', ')}: counted in their own units, never added to money.</dd>
+					{/if}
+					<dt>Without a value</dt>
+					<dd>An asset with no value recorded is left out of every figure until it has one.</dd>
+				</dl>
+			</details>
+		</section>
 		{#if dash.inFocus}
 			<Row
 				t="cool"
@@ -356,10 +362,79 @@
 		{/if}
 		<SourceNote source={status.source} />
 	</div>
-	{/if}
 </Screen>
 
 <style>
+	.lead-fig {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 16px 18px;
+		border-radius: var(--r-md, 16px);
+		background: var(--glass);
+		border: 1px solid var(--glass-line);
+		box-shadow: var(--pane-shadow, var(--glass-shadow));
+		color: var(--ink);
+	}
+	.lf-label {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--ink-2);
+	}
+	.lf-num {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 40px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 1.05;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.lf-num.loss {
+		color: var(--tone-alert);
+	}
+	.lf-line {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.4;
+		color: var(--ink-2);
+	}
+	.lf-link {
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--tone-cool);
+		text-decoration: none;
+		padding: 4px 0;
+	}
+	.how {
+		margin-top: 6px;
+		font-size: 14px;
+		color: var(--ink-2);
+	}
+	.how summary {
+		min-height: 44px;
+		display: flex;
+		align-items: center;
+		font-weight: 700;
+		color: var(--tone-cool);
+		cursor: pointer;
+	}
+	.how dl {
+		margin: 0;
+		display: grid;
+		gap: 4px;
+	}
+	.how dt {
+		font-weight: 700;
+		color: var(--ink);
+		margin-top: 6px;
+	}
+	.how dd {
+		margin: 0;
+		line-height: 1.45;
+	}
 	.queued {
 		display: block;
 		width: 100%;
@@ -374,30 +449,6 @@
 		color: var(--ink-2);
 		cursor: pointer;
 		box-shadow: var(--pane-shadow, var(--glass-shadow));
-	}
-	.quietly {
-		margin: 0;
-		padding: 0 4px;
-		font-size: 13px;
-		line-height: 1.4;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-	}
-	.tracked {
-		margin: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		font-size: 13px;
-		line-height: 1.4;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-		padding: 0 4px;
-	}
-	.tracked a {
-		color: var(--pop);
-		text-decoration: none;
-		font-weight: 600;
 	}
 	.home-top,
 	.dash-panel:not([hidden]) {

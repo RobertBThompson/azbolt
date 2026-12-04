@@ -23,7 +23,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Btn, Field, SourceNote, SphereTags, StageChip, TypeBadge } from '$lib/kit';
+	import { AddButton, Alert, Field, SourceNote, SphereTags, StageChip, TypeBadge } from '$lib/kit';
 	import { ranked, stageEdge, stageSummary } from '$lib/stages.js';
 	import { saveStage } from '$lib/live.js';
 	import { currentBook } from '$lib/assets.js';
@@ -103,8 +103,10 @@
 {/snippet}
 
 <Screen search>
-	<LensSwitch label="Directory view" items={LENSES} at="/organizations" />
-	<Btn t="cool" href="/organizations/new" label="Add organization" />
+	<div class="lens-top">
+		<LensSwitch label="Directory view" items={LENSES} at="/organizations" />
+		<AddButton href="/organizations/new" label="Add organization" />
+	</div>
 	<Field label="Search organizations" placeholder="Name, purpose, sphere" bind:value={query} />
 
 	<div class="filter" role="group" aria-label="Filter by organization type">

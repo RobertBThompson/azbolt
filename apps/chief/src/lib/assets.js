@@ -246,6 +246,7 @@ export const CLAIM_KINDS = [
  *   stage?: AssetStage, stageSetDaysAgo?: number|null,
  *   parent?: string|null, valueMode?: ValueMode,
  *   group?: string|null,
+ *   licensedFrom?: string|null, licenseTerms?: string, licenseEnds?: Date|null,
  *   moneyKind?: string, reviewCadence?: string,
  *   unit?: string, stakeUnits?: number|null
  * }} Asset

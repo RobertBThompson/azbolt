@@ -11,8 +11,16 @@
 	import { shell, status } from '$lib/state.svelte.js';
 	import Icon from '$lib/kit/Icon.svelte';
 
-	/** @type {{ search?: boolean, back?: string|null, backLabel?: string }} */
-	let { search = false, back = null, backLabel = '' } = $props();
+	/**
+	 * `plain` is for screens before sign-in: the mark and the app's name,
+	 * with no sphere switcher or account button, because neither does
+	 * anything yet (audit M6). When the screen shows a labelled back link
+	 * under the bar, the round back button is left off so there is one
+	 * way back, not two (L4).
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, plain?: boolean }}
+	 */
+	let { search = false, back = null, backLabel = '', plain = false } = $props();
+	const roundBack = $derived(!!back && !backLabel);
 	// Any sphere key, the Chief's own included; 'all' means no sphere is selected.
 	const sphere = $derived(shell.sphere === 'all' ? SPHERES.all : sphereOf(shell.sphere));
 	const focused = $derived(shell.sphere !== 'all');
@@ -21,28 +29,39 @@
 <div class="band" style="background:{sphere.swatch}"></div>
 
 <header>
-	{#if back}
-		<a class="act back" href={back} aria-label={backLabel || "Back"}><span aria-hidden="true">‹</span></a>
+	{#if roundBack}
+		<a class="act back" href={back} aria-label="Back"><span aria-hidden="true">‹</span></a>
 	{/if}
-	{#if !back}
-		<span class="mark"><img src="/logo.png" alt="" width="24" height="24" /></span>
+	{#if plain}
+		<span class="sph">
+			<span class="mark"><img src="/logo.png" alt="" width="24" height="24" /></span>
+			<span class="name all">Chief</span>
+		</span>
+	{:else}
+		<!-- The mark and the caret are one link, so the logo that looks
+		     tappable is (audit M7). -->
+		<a
+			class="sph"
+			href="/sphere/switch"
+			aria-label="Switch sphere, currently {sphere.name}"
+		>
+			{#if !roundBack}
+				<span class="mark"><img src="/logo.png" alt="" width="24" height="24" /></span>
+			{/if}
+			<span class="name" class:all={!focused}>{sphere.name}</span>
+			<span class="caret" aria-hidden="true"></span>
+		</a>
 	{/if}
-	<a
-		class="sph"
-		href="/sphere/switch"
-		aria-label="Switch sphere, currently {sphere.name}"
-	>
-		<span class="name" class:all={!focused}>{sphere.name}</span>
-		<span class="caret" aria-hidden="true"></span>
-	</a>
 	<span class="spacer"></span>
-	<!-- Search is still a mock with made-up results: not offered on real records. -->
-	{#if search && status.source !== 'live'}
-		<a class="act" href="/search" aria-label="Search"><Icon name="search" size={19} /></a>
+	{#if !plain}
+		<!-- Search is still a mock with made-up results: not offered on real records. -->
+		{#if search && status.source !== 'live'}
+			<a class="act" href="/search" aria-label="Search"><Icon name="search" size={19} /></a>
+		{/if}
+		<a class="act avatar" href="/menu" aria-label="Account and settings">
+			<Icon name="user-solid" size={20} />
+		</a>
 	{/if}
-	<a class="act avatar" href="/menu" aria-label="Account and settings">
-		<Icon name="user-solid" size={20} />
-	</a>
 </header>
 
 <style>
@@ -73,9 +92,10 @@
 		align-items: center;
 		gap: 8px;
 		min-width: 0;
+		min-height: var(--tap-min, 44px);
 		background: none;
 		border: 0;
-		padding: 6px 0;
+		padding: 4px 0;
 		cursor: pointer;
 	}
 	/* The mark is wine and blue, and the masthead is now indigo: on its
