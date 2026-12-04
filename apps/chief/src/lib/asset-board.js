@@ -3,6 +3,7 @@
  * behind open tasks, recent changes, and Value / Owed / Equity.
  */
 
+import { ranked } from './stages.js';
 import {
 	ASSET_STAGES,
 	activeAssets,
@@ -383,7 +384,11 @@ export function assetHomeList(book, tasks, opts) {
 	const now = opts.now ?? new Date();
 	const allIds = Object.keys(book.assets ?? {});
 	const inSphere = focusAssetIds(allIds, book, sphere, overlaps, opts.focusView);
-	const listed = inSphere.filter((id) => stageOf(assetOf(id, book)) === stage);
+	// 'ranked' (the Asset home since 4 Dec 2026): one list, Now → Soon →
+	// Later, Done kept apart in `done`. Any other stage lists just that one.
+	const order = ranked(inSphere, (id) => stageOf(assetOf(id, book)));
+	const listed =
+		stage === 'ranked' ? order.open : inSphere.filter((id) => stageOf(assetOf(id, book)) === stage);
 	const heldInSphere = inSphere.filter((id) => isHeld(assetOf(id, book)));
 	/** @type {Record<string, number>} */
 	const stageCounts = {};
@@ -392,6 +397,7 @@ export function assetHomeList(book, tasks, opts) {
 	}
 	return {
 		listed,
+		done: order.done,
 		inSphere,
 		todo: workOn(heldInSphere, tasks, book, now),
 		recent: recentChanges(heldInSphere, tasks, now, book),

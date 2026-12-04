@@ -349,3 +349,30 @@ main > div > .head .label {
 .pop-word {
 	color: var(--pop);
 }
+
+/* ── Ranked lists (stages.js) ───────────────────────────────────────
+   One list, Now → Soon → Later. The counts sit above it as a quiet line;
+   Done is behind one plain toggle under it. Shared by Action, Asset,
+   People and Organizations so the four lists behave the same. */
+.stage-counts {
+	margin: 0 4px;
+	font-size: 13.5px;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	color: var(--on-field-2);
+	text-shadow: var(--on-field-shade);
+}
+.show-done {
+	align-self: flex-start;
+	min-height: 40px;
+	padding: 0 14px;
+	border-radius: 999px;
+	border: 1px solid var(--glass-line);
+	background: var(--glass);
+	font-family: var(--font-label);
+	font-size: 13px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--ink-3);
+	cursor: pointer;
+}

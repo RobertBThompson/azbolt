@@ -157,6 +157,16 @@ describe('Asset home list', () => {
 		expect(soon.stageCounts.soon).toBeGreaterThan(0);
 	});
 
+	it('ranks Now, Soon, Later in one list, with Done kept apart', () => {
+		const r = assetHomeList(SAMPLE_BOOK, {}, { stage: 'ranked', sphere: 'all', overlaps: SAMPLE_OVERLAPS, now, focusView });
+		const ranks = r.listed.map((id) => ['now', 'soon', 'later'].indexOf(stageOf(SAMPLE_BOOK.assets[id])));
+		expect(ranks.every((x) => x >= 0)).toBe(true);
+		expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+		expect(r.listed).toContain('storage-racking');
+		expect(r.listed).not.toContain('office-printer');
+		expect(r.done).toContain('office-printer');
+	});
+
 	it('returns no open tasks when none are tied, and tasks when they are', () => {
 		const none = assetHomeList(SAMPLE_BOOK, {}, { stage: 'now', sphere: 'all', overlaps: SAMPLE_OVERLAPS, now, focusView });
 		expect(none.todo).toEqual([]);

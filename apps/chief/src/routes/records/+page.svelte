@@ -3,15 +3,17 @@
 	 * The Asset home, by UX level.
 	 *
 	 * Level 1 is a calm list of names and a way to add one by name.
-	 * Level 2 adds a small stage control on each row and a simple
-	 * Now / Soon / Later / Done filter (Now first). Level 3 shows the
+	 * Level 2 ranks them in one list, Now → Soon → Later, each row with
+	 * its stage on its left edge and a small chip to change it; Done is
+	 * kept apart behind "Show done" (4 Dec 2026, plan section 2, option B). Level 3 shows the
 	 * organization and category as quiet chips. Level 4 brings Open
 	 * tasks and Recent changes in only once they have something to
 	 * show. Value, Owed and Equity stay a small line to the Dash.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { AddButton, Alert, Blank, Expander, Filter, Row, SourceNote } from '$lib/kit';
-	import { ASSET_STAGES, assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
+	import { AddButton, Alert, Blank, Expander, Row, SourceNote } from '$lib/kit';
+	import { assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
+	import { stageSummary } from '$lib/stages.js';
 	import { status, shell, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
 	import { assetHomeList, sphereEquity, tokenTotals, workHint } from '$lib/asset-board.js';
@@ -19,7 +21,7 @@
 	import { sphereName } from '$lib/rows.js';
 	import AssetHomeRow from './AssetHomeRow.svelte';
 
-	let stage = $state('now');
+	let showDone = $state(false);
 	let moreTasks = $state(false);
 	let moreRecent = $state(false);
 	const PEEK = 4;
@@ -29,15 +31,12 @@
 		assetHomeList(book, work.tasks, {
 			sphere: shell.sphere,
 			overlaps: shell.overlaps,
-			stage,
+			stage: 'ranked',
 			now: new Date(),
 			focusView
 		})
 	);
-	const stageName = $derived(ASSET_STAGES.find((s) => s.key === stage)?.label ?? 'Now');
-	const stageItems = $derived(
-		ASSET_STAGES.map((s) => ({ key: s.key, label: s.label, count: home.stageCounts[s.key] ?? 0 }))
-	);
+	const summary = $derived(stageSummary(/** @type {any} */ (home.stageCounts)));
 	// Inside a sphere each asset counts by its share (step 5); tokens apart.
 	const nowIds = $derived(home.inSphere.filter((id) => stageOf(assetOf(id, book)) === 'now'));
 	const fig = $derived(sphereEquity(nowIds, shell.sphere, new Date(), book));
@@ -63,20 +62,31 @@
 		<Alert title={status.error} />
 	{/if}
 
-	{#if !home.emptySphere}
-		<Filter label="Stage" items={stageItems} bind:active={stage} t="warm" />
-	{/if}
-
 	{#if home.emptySphere}
 		<Blank>Name your first asset. A name is enough.</Blank>
-	{:else if !home.listed.length}
-		<Blank>Nothing in {stageName} yet.</Blank>
 	{:else}
-		<div class="list">
-			{#each home.listed as id (id)}
-				<AssetHomeRow {id} {book} focus={shell.sphere} />
-			{/each}
-		</div>
+		{#if summary}<p class="stage-counts">{summary}</p>{/if}
+		{#if !home.listed.length}
+			<Blank>Nothing open. Everything here is done.</Blank>
+		{:else}
+			<div class="list">
+				{#each home.listed as id (id)}
+					<AssetHomeRow {id} {book} focus={shell.sphere} />
+				{/each}
+			</div>
+		{/if}
+		{#if home.done.length}
+			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+				{showDone ? 'Hide done' : `Show done (${home.done.length})`}
+			</button>
+			{#if showDone}
+				<div class="list">
+					{#each home.done as id (id)}
+						<AssetHomeRow {id} {book} focus={shell.sphere} />
+					{/each}
+				</div>
+			{/if}
+		{/if}
 	{/if}
 
 	{#if where && home.hidden > 0}

@@ -132,6 +132,10 @@ cd C:\dev\pocketbase\chief7171
   or deleted). They are listed in the PocketBase log and in
   `chief_wave18_undefaulted.json` in the data folder. Way back: the field
   and the index are removed and those endeavors are marked default again.
+- `1794606900_chief_wave19.js`: `people.stage` and `organizations.stage`
+  (now, soon, later, done), for the one ranked Now / Soon / Later list.
+  No rows are written; an empty stage reads as now. Way back: the two
+  fields are removed.
 
 ### Spheres: one approach everywhere
 

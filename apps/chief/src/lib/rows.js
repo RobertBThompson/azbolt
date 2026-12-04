@@ -26,7 +26,7 @@ const keys = (v) => (Array.isArray(v) ? v.filter((k) => typeof k === 'string' &&
 /**
  * @param {Record<string, any>} r a `people` row
  * @param {(id: string) => string|null} [keyOf] sphere id → key (spheresFromRows)
- * @returns {{ id: string, first: string, first_name: string, last_name: string, name: string, meta: string, spheres: string[], cadence: string, role: string, relationship: string, email: string, phone: string, notes: string, strength?: string, last?: string, next?: string, endeavors?: string }}
+ * @returns {{ id: string, first: string, first_name: string, last_name: string, name: string, meta: string, spheres: string[], cadence: string, role: string, relationship: string, email: string, phone: string, notes: string, stage: string, strength?: string, last?: string, next?: string, endeavors?: string }}
  */
 export function personFromRow(r, keyOf = () => null) {
 	const first = r.first_name ?? r.first ?? '';
@@ -44,7 +44,9 @@ export function personFromRow(r, keyOf = () => null) {
 		relationship: r.relationship ?? '',
 		email: r.email ?? '',
 		phone: r.phone ?? '',
-		notes: r.notes ?? ''
+		notes: r.notes ?? '',
+		// Wave 19. Empty reads as now (stages.js).
+		stage: r.stage || 'now'
 	};
 }
 
@@ -302,7 +304,9 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 			// The person a Person Org stands for (its associate side).
 			person: r.person || null,
 			// How many units it is divided into for stakes; null is 10,000.
-			stakeUnits: Number(r.stake_units) > 0 ? Number(r.stake_units) : null
+			stakeUnits: Number(r.stake_units) > 0 ? Number(r.stake_units) : null,
+			// Wave 19: Now / Soon / Later. Empty reads as now (stages.js).
+			stage: r.stage || 'now'
 		});
 	}
 	const since = (/** @type {string} */ s) => {

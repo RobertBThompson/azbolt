@@ -25,7 +25,9 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Field, Row, Btn, SourceNote, EmptyLive, SphereTags } from '$lib/kit';
+	import { Alert, Field, Row, Btn, SourceNote, EmptyLive, SphereTags, StageChip } from '$lib/kit';
+	import { ranked, stageEdge, stageSummary } from '$lib/stages.js';
+	import { saveStage } from '$lib/live.js';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { listPeople, seedDirectory } from '$lib/pb.js';
 	import { shell } from '$lib/state.svelte.js';
@@ -43,6 +45,15 @@
 
 	let load = $state(listPeople());
 	let query = $state('');
+	let showDone = $state(false);
+	let moving = $state(false);
+
+	/** @param {string} id @param {import('$lib/stages.js').Stage} stage */
+	async function move(id, stage) {
+		moving = true;
+		if (await saveStage('people', id, stage)) load = listPeople();
+		moving = false;
+	}
 
 	async function seed() {
 		await seedDirectory();
@@ -76,30 +87,51 @@
 			<EmptyLive what="people" onseed={seed} />
 		{:else}
 			{@const shown = visible(data)}
+			{@const order = ranked(shown, (x) => x.item.stage)}
+			{#if stageSummary(order.counts)}<p class="stage-counts">{stageSummary(order.counts)}</p>{/if}
+
+			{#snippet card(/** @type {{ item: any, look: any }} */ { item: p, look })}
+				{@const assoc = personOrgOf(p.id, book)}
+				<div
+					class="person edged"
+					class:dim={look.weight < 1}
+					style="--look-o:{look.opacity}; --look-s:{look.scale}; --edge-ink:{stageEdge(p.stage, 'var(--tone-cool)')}"
+				>
+					<a class="who" href="/people/{p.id}">
+						<span class="nm">{p.name}</span>
+						<span class="mt">{p.meta}</span>
+					</a>
+					<div class="sidechips">
+						<span class="sc">{BRANCHES.contact.label}</span>
+						{#if assoc}<a class="sc assoc" href="/organizations/{assoc}">{BRANCHES.associate.label} ›</a>{/if}
+					</div>
+					{#if source === 'live'}
+						<StageChip t="cool" stage={p.stage} name={p.name} busy={moving} onpick={(s) => move(p.id, s)} />
+					{/if}
+					<div class="foot">
+						<SphereTags keys={p.spheres ?? []} size="sm" />
+						<ContactActions phone={p.phone} email={p.email} name={p.name} />
+					</div>
+				</div>
+			{/snippet}
 
 			<div class="grid">
-				{#each shown as { item: p, look } (p.id)}
-					{@const assoc = personOrgOf(p.id, book)}
-					<div
-						class="person edged"
-						class:dim={look.weight < 1}
-						style="--look-o:{look.opacity}; --look-s:{look.scale}"
-					>
-						<a class="who" href="/people/{p.id}">
-							<span class="nm">{p.name}</span>
-							<span class="mt">{p.meta}</span>
-						</a>
-						<div class="sidechips">
-							<span class="sc">{BRANCHES.contact.label}</span>
-							{#if assoc}<a class="sc assoc" href="/organizations/{assoc}">{BRANCHES.associate.label} ›</a>{/if}
-						</div>
-						<div class="foot">
-							<SphereTags keys={p.spheres ?? []} size="sm" />
-							<ContactActions phone={p.phone} email={p.email} name={p.name} />
-						</div>
-					</div>
+				{#each order.open as entry (entry.item.id)}
+					{@render card(entry)}
 				{/each}
 			</div>
+			{#if order.done.length}
+				<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+					{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+				</button>
+				{#if showDone}
+					<div class="grid">
+						{#each order.done as entry (entry.item.id)}
+							{@render card(entry)}
+						{/each}
+					</div>
+				{/if}
+			{/if}
 
 			{#if shown.length === 0}
 				<p class="none">{query.trim() ? 'Nobody matches that search.' : 'Nobody in this sphere yet.'}</p>

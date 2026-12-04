@@ -1788,6 +1788,19 @@ export async function savePerson(id, f) {
 export const removePerson = (id, opts) => removeOwned('people', id, opts);
 
 /**
+ * Moves a person or an organization to Now, Soon, Later or Done (wave 19).
+ * @param {'people'|'organizations'} collection
+ * @param {string} id
+ * @param {import('./stages.js').Stage} stage
+ */
+export async function saveStage(collection, id, stage) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow(collection, id, { stage }));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
  * @param {string} id
  * @param {{ name: string, blurb?: string }} f
  */

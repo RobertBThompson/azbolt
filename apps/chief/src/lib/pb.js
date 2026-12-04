@@ -109,7 +109,8 @@ export function listPeople() {
 				spheres: p.spheres,
 				cadence: p.cadence,
 				email: p.email && p.email !== '—' ? p.email : '',
-				phone: p.phone ?? ''
+				phone: p.phone ?? '',
+				stage: 'now'
 			}))
 	);
 }

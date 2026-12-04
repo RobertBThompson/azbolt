@@ -1,59 +1,56 @@
 <script>
 	/**
-	 * Action — Now tasks grouped under their endeavor (goal). An endeavor
-	 * belongs to an organization; a task that needs one gets a default on its
-	 * organization (wave 16).
-	 * Soon, Later and Done stay reachable but secondary.
+	 * Action — every open task in one ranked list, Now → Soon → Later
+	 * (4 Dec 2026, plan section 2, option B). Each row shows its stage on
+	 * its left edge and names its endeavor; there are no tabs, so Soon and
+	 * Later are never out of sight. Done is behind "Show done". An endeavor
+	 * belongs to an organization; a task that needs one gets a default on
+	 * its organization (wave 16).
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Tabs, Row, Btn, Blank, SourceNote, SectionHead } from '$lib/kit';
+	import { Row, Btn, Blank, SourceNote } from '$lib/kit';
+	import { ranked, stageSummary } from '$lib/stages.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
 	import { ACTION_LENSES } from '$lib/work-nav.js';
 	import {
-		TASK_STATES,
 		stateCounts,
 		stateLabel,
 		stateOf,
 		taskRows,
 		viewTaskSpheres,
-		tasksIn,
 		waitingLine,
 		waitingTasks,
-		groupByEndeavor,
 		forBy
 	} from '$lib/tasks.js';
 	import { currentBook } from '$lib/assets.js';
 	import { pendingEffect } from '$lib/valuelog.js';
 	import { repeatMark } from '$lib/repeat.js';
 
-	let active = $state(0);
 	let waitingOnly = $state(false);
+	let showDone = $state(false);
 
 	const rows = $derived(taskRows(work.tasks));
 	const counts = $derived(stateCounts(rows));
-	const tabs = $derived(TASK_STATES.map((s) => `${s.label} · ${counts[s.key]}`));
-	const current = $derived(TASK_STATES[active].key);
-	const listed = $derived(waitingOnly ? waitingTasks(rows) : tasksIn(rows, current));
+	const listed = $derived(waitingOnly ? waitingTasks(rows) : rows);
 	const shown = $derived(
 		focusView(listed, (t) => viewTaskSpheres(t, work.endeavors), shell.sphere, shell.overlaps).map(
 			(r) => r.item
 		)
 	);
-	const groups = $derived(
-		groupByEndeavor(shown, work.endeavors, {
-			sphere: shell.sphere !== 'all' ? shell.sphere : ''
-		})
-	);
+	const order = $derived(ranked(shown, stateOf));
+	const summary = $derived(stageSummary(order.counts));
 
 	/** @param {import('$lib/tasks.js').TaskRow} t */
 	const toRecord = (t) => pendingEffect(/** @type {any} */ (t), currentBook());
 	/** @param {import('$lib/tasks.js').TaskRow} t */
 	const meta = (t) => {
 		const p = toRecord(t);
+		const st = stateOf(t);
 		return [
-			waitingOnly ? stateLabel(stateOf(t)) : '',
+			st === 'now' ? '' : stateLabel(st),
+			(t.endeavor && work.endeavors[t.endeavor]?.name) || '',
 			t.when,
 			repeatMark(t.repeat),
 			forBy(t, work.endeavors, currentBook().orgs),
@@ -72,14 +69,6 @@
 <Screen>
 	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work" />
 	<Btn t="cool" href="/work/tasks/new" label="New task" />
-	<Tabs
-		items={tabs}
-		active={waitingOnly ? -1 : active}
-		onpick={(i) => {
-			active = i;
-			waitingOnly = false;
-		}}
-	/>
 	<button
 		type="button"
 		class="waiting"
@@ -88,38 +77,30 @@
 	>
 		{counts.waiting} waiting on someone{waitingOnly ? ' · showing all of them' : ''}
 	</button>
+	{#if summary}<p class="stage-counts">{summary}</p>{/if}
 
-	{#if current === 'now' && !waitingOnly}
-		{#each groups as group (group.id || 'none')}
-			<SectionHead label={group.name} t="cool" count={group.tasks.length} />
-			{#each group.tasks as t (t.id)}
-				<Row
-					t="cool"
-					href="/work/tasks/{t.id}"
-					title={t.name}
-					meta={meta(t)}
-					flag={flagOf(t)}
-					trailing="›"
-				/>
-			{/each}
-		{:else}
-			<Blank>Nothing in Now.</Blank>
-		{/each}
+	{#each order.open as t (t.id)}
+		<Row
+			t="cool"
+			stage={stateOf(t)}
+			href="/work/tasks/{t.id}"
+			title={t.name}
+			meta={meta(t)}
+			flag={flagOf(t)}
+			trailing="›"
+		/>
 	{:else}
-		{#each shown as t (t.id)}
-			<Row
-				t="cool"
-				href="/work/tasks/{t.id}"
-				title={t.name}
-				meta={meta(t)}
-				flag={flagOf(t)}
-				trailing="›"
-			/>
-		{:else}
-			<Blank>
-				{waitingOnly ? 'Nothing is waiting on anyone.' : `Nothing in ${stateLabel(current)}.`}
-			</Blank>
-		{/each}
+		<Blank>{waitingOnly ? 'Nothing is waiting on anyone.' : 'Nothing open. Add a task, or jot one.'}</Blank>
+	{/each}
+	{#if order.done.length}
+		<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+			{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+		</button>
+		{#if showDone}
+			{#each order.done as t (t.id)}
+				<Row t="cool" stage="done" href="/work/tasks/{t.id}" title={t.name} meta={meta(t)} trailing="›" />
+			{/each}
+		{/if}
 	{/if}
 
 	{#if shell.sphere !== 'all' && shown.length < listed.length}

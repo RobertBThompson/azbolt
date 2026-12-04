@@ -12,16 +12,33 @@
 	 * question this list is for: what kind of body is this. The sphere
 	 * each one operates in is shown on the card, since an Organization
 	 * of any type may work across several.
+	 *
+	 * Ranked Now → Soon → Later in one list (wave 19, plan section 2,
+	 * option B): each card's left edge shows its stage and a small chip
+	 * changes it. Done is behind "Show done".
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Btn, Field, SourceNote, SphereTags, TypeBadge } from '$lib/kit';
+	import { Alert, Btn, Field, SourceNote, SphereTags, StageChip, TypeBadge } from '$lib/kit';
+	import { ranked, stageEdge, stageSummary } from '$lib/stages.js';
+	import { saveStage } from '$lib/live.js';
 	import { currentBook } from '$lib/assets.js';
 	import { status } from '$lib/state.svelte.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
 
-	// The signed-in account's organizations once loaded, the sample ones otherwise.
-	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
+	// The signed-in account's organizations once loaded, the sample ones
+	// otherwise. Derived, so a stage change shows as soon as it is saved.
+	const ORGS = $derived(/** @type {Record<string, any>} */ (currentBook().orgs));
+	const live = $derived(status.source === 'live');
+	let showDone = $state(false);
+	let moving = $state(false);
+
+	/** @param {string} id @param {import('$lib/stages.js').Stage} stage */
+	async function move(id, stage) {
+		moving = true;
+		await saveStage('organizations', id, stage);
+		moving = false;
+	}
 
 	const LENSES = [
 		{ label: 'People', href: '/people', icon: 'people' },
@@ -32,8 +49,8 @@
 	let code = $state('all');
 
 	/** @type {[string, any][]} */
-	const all = Object.entries(ORGS);
-	const codes = [...new Set(all.map(([, o]) => String(o.code)))];
+	const all = $derived(Object.entries(ORGS));
+	const codes = $derived([...new Set(all.map(([, o]) => String(o.code)))]);
 
 	const shown = $derived(
 		all.filter(([, o]) => {
@@ -43,9 +60,32 @@
 			return `${o.name} ${o.blurb} ${o.charter} ${o.spheres.join(' ')}`.toLowerCase().includes(q);
 		})
 	);
+	const order = $derived(ranked(shown, ([, o]) => o.stage));
+	const summary = $derived(stageSummary(order.counts));
 </script>
 
 <svelte:head><title>Organizations · Chief</title></svelte:head>
+
+{#snippet card(/** @type {[string, any]} */ [id, o])}
+	<div class="org edged" style="--edge-ink:{stageEdge(o.stage, 'var(--tone-cool)')}">
+		<a class="open" href="/organizations/{id}">
+			<span class="top">
+				<TypeBadge code={o.code} showName={false} />
+				<span class="nm">{o.name}</span>
+				<span class="persp">{perspective(o)}</span>
+			</span>
+			<span class="charter">{o.charter}</span>
+			<SphereTags keys={o.spheres} size="sm" />
+			<span class="foot">
+				{o.members.length} member{o.members.length === 1 ? '' : 's'}
+				{#if o.resolution !== 'known'}· <em>{o.resolution}</em>{/if}
+			</span>
+		</a>
+		{#if live}
+			<StageChip t="cool" stage={o.stage} name={o.name} busy={moving} onpick={(s) => move(id, s)} />
+		{/if}
+	</div>
+{/snippet}
 
 <Screen search>
 	<LensSwitch label="Directory view" items={LENSES} at="/organizations" />
@@ -62,26 +102,28 @@
 		{/each}
 	</div>
 
+
 	{#if shown.length === 0}
 		<p class="none">No organizations of that type.</p>
 	{:else}
+		{#if summary}<p class="stage-counts">{summary}</p>{/if}
 		<div class="grid">
-			{#each shown as [id, o] (id)}
-				<a class="org edged" href="/organizations/{id}">
-					<span class="top">
-						<TypeBadge code={o.code} showName={false} />
-						<span class="nm">{o.name}</span>
-						<span class="persp">{perspective(o)}</span>
-					</span>
-					<span class="charter">{o.charter}</span>
-					<SphereTags keys={o.spheres} size="sm" />
-					<span class="foot">
-						{o.members.length} member{o.members.length === 1 ? '' : 's'}
-						{#if o.resolution !== 'known'}· <em>{o.resolution}</em>{/if}
-					</span>
-				</a>
+			{#each order.open as entry (entry[0])}
+				{@render card(entry)}
 			{/each}
 		</div>
+		{#if order.done.length}
+			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+				{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+			</button>
+			{#if showDone}
+				<div class="grid">
+					{#each order.done as entry (entry[0])}
+						{@render card(entry)}
+					{/each}
+				</div>
+			{/if}
+		{/if}
 	{/if}
 
 	<SourceNote source={status.source} />
@@ -142,6 +184,13 @@
 		box-shadow: var(--glass-shadow);
 		text-decoration: none;
 		--edge-ink: var(--tone-cool);
+	}
+	.open {
+		display: flex;
+		flex-direction: column;
+		gap: 7px;
+		color: inherit;
+		text-decoration: none;
 	}
 	.top {
 		display: flex;
