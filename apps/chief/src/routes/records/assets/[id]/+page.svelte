@@ -192,7 +192,7 @@
 
 <Screen back="/records/assets/in/{a.category}" backLabel="Back to {a.category === 'money' ? 'Money' : categoryName(a.category)}" nav={false}>
 	<section class="blk">
-		<PageHead eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
+		<PageHead plain eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
 		{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
 		<SphereTags keys={assetSpheres(id)} />
 

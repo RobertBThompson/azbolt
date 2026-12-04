@@ -160,7 +160,7 @@
 		<Alert title="No such account" meta="This is not a money account, or it is no longer on file." />
 		<Btn t="warm" href="/records/money" label="Back to Money" />
 	{:else}
-		<PageHead eyebrow={kindLabel(a.moneyKind) || 'Money account'} title={a.name} />
+		<PageHead plain eyebrow={kindLabel(a.moneyKind) || 'Money account'} title={a.name} />
 		<Facts
 			items={[
 				{ label: 'Balance', value: typeof a.value === 'number' ? money(a.value) : 'No balance yet' },

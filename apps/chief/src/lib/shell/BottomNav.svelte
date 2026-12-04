@@ -24,11 +24,9 @@
 		const path = $page.url.pathname;
 		if (href === '/') return path === '/';
 		if (href.startsWith('/sphere')) href = '/sphere';
-		// Notes and Documents belong to the Sphere branch without living
-		// under its path, so Sphere stays current while they are open.
-		if (href === '/sphere') {
-			return path.startsWith('/sphere') || path === '/notes' || path === '/documents';
-		}
+		// Notes has its own circle under the mark, which shows as current
+		// (design audit L11), so it no longer lights the Sphere tab.
+		if (href === '/sphere') return path.startsWith('/sphere') || path === '/documents';
 		return path === href || path.startsWith(href + '/');
 	}
 </script>
@@ -285,6 +283,15 @@
 	}
 	.quick a:nth-child(2) {
 		margin-top: 12px;
+	}
+	/* Drawn at 30px, tapped across about 44 (design audit M7). */
+	.quick a {
+		position: relative;
+	}
+	.quick a::before {
+		content: '';
+		position: absolute;
+		inset: -7px -3px;
 	}
 	.quick a.red {
 		background: radial-gradient(circle at 34% 22%, #f2b0b0 0%, #c23a3a 38%, #4a1414 100%);

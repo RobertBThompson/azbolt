@@ -114,7 +114,7 @@
 <svelte:head><title>{e.name} · Chief</title></svelte:head>
 
 <Screen back={returnTo($page.url, '/work/endeavors')} backLabel={crumbLabel(returnTo($page.url, '/work/endeavors'), 'Back to Endeavors')} nav={false}>
-	<PageHead title={e.name} eyebrow="Endeavor" meta={e.outcome || 'No outcome written yet.'} />
+	<PageHead plain title={e.name} eyebrow="Endeavor" meta={e.outcome || 'No outcome written yet.'} />
 	<div class="stage" role="group" aria-label="Stage">
 		{#each ENDEAVOR_STATES as s (s.key)}
 			<button type="button" class:on={stage === s.key} aria-pressed={stage === s.key} disabled={staging} onclick={() => setStage(s.key)}>{s.label}</button>

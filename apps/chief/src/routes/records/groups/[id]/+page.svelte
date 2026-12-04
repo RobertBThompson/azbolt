@@ -95,7 +95,7 @@
 				</div>
 			</form>
 		{:else}
-			<PageHead eyebrow={group.kind ? `Group · ${group.kind}` : 'Group'} title={group.name} meta={totalLine} />
+			<PageHead plain eyebrow={group.kind ? `Group · ${group.kind}` : 'Group'} title={group.name} meta={totalLine} />
 			{#if live}<button type="button" class="link" onclick={startEdit}>Rename or change kind</button>{/if}
 		{/if}
 		<Note>A group is for browsing. It adds no value of its own, and each asset keeps its own owners.</Note>

@@ -56,7 +56,7 @@
 <svelte:head><title>{l.name} · Chief</title></svelte:head>
 
 <Screen {back} backLabel={crumbLabel(back, 'Back to Liabilities')} nav={false}>
-	<PageHead
+	<PageHead plain
 		eyebrow={l.type}
 		title={l.name}
 		meta="{ORGS[l.borrower]?.name ?? l.borrower} owes this"

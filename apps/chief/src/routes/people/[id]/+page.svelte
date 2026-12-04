@@ -210,7 +210,7 @@
 <svelte:head><title>{display} - Chief</title></svelte:head>
 
 <Screen back="/people" backLabel="Back to People" nav={false}>
-	<PageHead title={display} eyebrow="Person" meta={role || person.role || ''} />
+	<PageHead plain title={display} eyebrow="Person" meta={role || person.role || ''} />
 	<ContactActions phone={phone || person.phone} email={email || person.email} name={display} />
 	<Facts
 		items={[

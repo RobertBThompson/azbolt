@@ -173,7 +173,7 @@
 <svelte:head><title>{task.name} · Chief</title></svelte:head>
 
 <Screen back={returnTo($page.url, '/work')} backLabel={crumbLabel(returnTo($page.url, '/work'), 'Back to Work')} nav={false}>
-	<PageHead title={task.name} eyebrow="Task" meta={waitingLine(task) ? `${stateLabel} · waiting` : stateLabel} />
+	<PageHead plain title={task.name} eyebrow="Task" meta={waitingLine(task) ? `${stateLabel} · waiting` : stateLabel} />
 	{#if task.tags.length}<Chips t="cool" items={task.tags} />{/if}
 	<Facts items={summary} />
 	{#if stateOf(task) !== 'done'}

@@ -69,14 +69,16 @@
 <Screen>
 	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work" />
 	<Btn t="cool" href="/work/tasks/new" label="New task" />
-	<button
-		type="button"
-		class="waiting"
-		aria-pressed={waitingOnly}
-		onclick={() => (waitingOnly = !waitingOnly)}
-	>
-		{counts.waiting} waiting on someone{waitingOnly ? ' · showing all of them' : ''}
-	</button>
+	{#if counts.waiting || waitingOnly}
+		<button
+			type="button"
+			class="waiting"
+			aria-pressed={waitingOnly}
+			onclick={() => (waitingOnly = !waitingOnly)}
+		>
+			{counts.waiting} waiting on someone{waitingOnly ? ' · showing all of them' : ''}
+		</button>
+	{/if}
 	{#if summary}<p class="stage-counts">{summary}</p>{/if}
 
 	{#each order.open as t (t.id)}

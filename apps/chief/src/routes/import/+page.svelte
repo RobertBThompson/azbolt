@@ -71,7 +71,7 @@
 
 <svelte:head><title>Bulk import · Chief</title></svelte:head>
 
-<Screen back="/" nav={false}>
+<Screen back="/settings/account/data" backLabel="Back to Your data" nav={false}>
 	<Banner
 		t="cool"
 		title="Bulk import"

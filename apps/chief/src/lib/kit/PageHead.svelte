@@ -7,17 +7,22 @@
 	 * boxed: an optional line saying what kind of thing it is, the name,
 	 * and an optional sentence under it.
 	 */
-	/** @type {{ title: string, eyebrow?: string, meta?: string }} */
-	let { title, eyebrow = '', meta = '' } = $props();
+	/**
+	 * `plain` is for a record's own name (an asset, a person, an
+	 * organization): one colour, no marigold word (design audit M3). The
+	 * lit last word stays for titles the app writes.
+	 * @type {{ title: string, eyebrow?: string, meta?: string, plain?: boolean }}
+	 */
+	let { title, eyebrow = '', meta = '', plain = false } = $props();
 	/* The last word is lit in marigold; the words read the same. */
-	const cut = $derived(title.lastIndexOf(' '));
+	const cut = $derived(plain ? -1 : title.lastIndexOf(' '));
 	const lead = $derived(cut > 0 ? title.slice(0, cut + 1) : '');
 	const last = $derived(cut > 0 ? title.slice(cut + 1) : title);
 </script>
 
 <header class="head">
 	{#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
-	<h1>{lead}<span class="pop-word">{last}</span></h1>
+	{#if plain}<h1>{title}</h1>{:else}<h1>{lead}<span class="pop-word">{last}</span></h1>{/if}
 	{#if meta}<p class="meta">{meta}</p>{/if}
 </header>
 

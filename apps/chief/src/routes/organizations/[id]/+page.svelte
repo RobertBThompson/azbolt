@@ -173,7 +173,7 @@
 			<TypeBadge code={org.code} />
 			<span class="persp">{persp}</span>
 		</div>
-		<PageHead title={org.name} meta={org.charter} />
+		<PageHead plain title={org.name} meta={org.charter} />
 		{#if contactKnown}
 			<p class="side">{BRANCHES.associate.long}. Tasks and assets are tied here. <a href="/people/{contact}">Open their {BRANCHES.contact.label.toLowerCase()} side ›</a></p>
 		{/if}
