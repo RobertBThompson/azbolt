@@ -110,15 +110,18 @@
 			</a>
 		{/each}
 
+		<!-- Named, not just drawn (audit L1): each circle has its label
+		     under it, and the current one is lit the way a current tab is. -->
 		<div class="quick">
 			{#each shortcuts as shortcut (shortcut.href)}
+				{@const on = $page.url.pathname === shortcut.href}
 				<a
 					href={shortcut.href}
 					class:red={shortcut.tone === 'red'}
-					aria-label={shortcut.label}
-					aria-current={$page.url.pathname === shortcut.href ? 'page' : undefined}
+					class:on
+					aria-current={on ? 'page' : undefined}
 				>
-					<Icon name={shortcut.icon} size={16} />
+					<span class="orb"><Icon name={shortcut.icon} size={15} /></span>
 					<span class="quick-label">{shortcut.label}</span>
 				</a>
 			{/each}
@@ -250,25 +253,32 @@
 		color: var(--ink);
 	}
 
-	/* Two beads under the mark. Blue so they read as actions against the
-	   tabs' plain glyphs, and small enough that the mark stays the thing
-	   your eye lands on. Lit from the top left like everything else. */
+	/* Three named beads in an arc under the mark. Blue so they read as
+	   actions against the tabs' plain glyphs, small enough that the mark
+	   stays the thing your eye lands on. */
 	.quick {
 		grid-column: 3;
 		grid-row: 1;
 		justify-self: center;
-		margin-top: 46px;
+		margin-top: 36px;
 		display: flex;
 		align-items: flex-start;
-		/* Three in an arc under the mark: the middle one sits lowest. */
-		gap: 6px;
+		gap: 2px;
 	}
 	.quick a {
-		width: 30px;
-		height: 30px;
-		min-height: 30px;
-		min-width: 30px;
+		width: 36px;
+		min-height: 44px;
 		padding: 0;
+		gap: 1px;
+	}
+	/* The middle one sits lowest. */
+	.quick a:nth-child(2) {
+		margin-top: 6px;
+	}
+	.orb {
+		width: 28px;
+		height: 28px;
+		flex: none;
 		border-radius: 50%;
 		display: grid;
 		place-items: center;
@@ -278,36 +288,37 @@
 			inset 0 1px 0 rgba(255, 255, 255, 0.65),
 			inset 0 -5px 8px -5px rgba(8, 26, 60, 0.7),
 			0 0 0 2px rgba(255, 255, 255, 0.8),
-			0 7px 14px -4px rgba(29, 72, 119, 0.9),
-			0 0 14px rgba(96, 156, 236, 0.5);
+			0 6px 12px -4px rgba(29, 72, 119, 0.9),
+			0 0 12px rgba(96, 156, 236, 0.45);
 	}
-	.quick a:nth-child(2) {
-		margin-top: 12px;
-	}
-	/* Drawn at 30px, tapped across about 44 (design audit M7). */
-	.quick a {
-		position: relative;
-	}
-	.quick a::before {
-		content: '';
-		position: absolute;
-		inset: -7px -3px;
-	}
-	.quick a.red {
+	.quick a.red .orb {
 		background: radial-gradient(circle at 34% 22%, #f2b0b0 0%, #c23a3a 38%, #4a1414 100%);
 		box-shadow:
 			inset 0 1px 0 rgba(255, 255, 255, 0.65),
 			inset 0 -5px 8px -5px rgba(60, 8, 8, 0.7),
 			0 0 0 2px rgba(255, 255, 255, 0.8),
-			0 7px 14px -4px rgba(119, 29, 29, 0.9),
-			0 0 14px rgba(236, 96, 96, 0.5);
+			0 6px 12px -4px rgba(119, 29, 29, 0.9),
+			0 0 12px rgba(236, 96, 96, 0.45);
 	}
-	.quick a[aria-current='page'] {
+	.quick-label {
+		font-family: var(--font-display);
+		font-size: 10.5px;
+		font-weight: 600;
+		line-height: 1.15;
+		white-space: nowrap;
+		color: var(--ink-2);
+	}
+	/* Current: the tabs' marigold, as a ring, and the label in ink. */
+	.quick a.on .orb {
 		box-shadow:
 			inset 0 1px 0 rgba(255, 255, 255, 0.65),
 			0 0 0 2px #ffffff,
-			0 0 0 4px #26527d,
-			0 7px 14px -4px rgba(29, 72, 119, 0.9);
+			0 0 0 4px var(--pop),
+			var(--glow-pop);
+	}
+	.quick a.on .quick-label {
+		font-weight: 700;
+		color: var(--ink);
 	}
 
 	/* The mark sits on the crest, overlapping the curve it rises from:
@@ -349,8 +360,7 @@
 		width: 42px;
 		height: 42px;
 	}
-	.jot-label,
-	.quick-label {
+	.jot-label {
 		display: none;
 	}
 
@@ -454,24 +464,30 @@
 			padding-top: 6px;
 			border-top: 1px solid var(--line-3);
 		}
-		.quick a[aria-current='page'] {
-			box-shadow: none;
-		}
 		/* In the rail the three are plain rows, evenly spaced: no arc, and
-		   the Game shows its red on the icon only, not as a filled pill. */
+		   the Game shows its red on the icon only, not as a filled orb. */
+		.quick a {
+			width: 100%;
+		}
 		.quick a:nth-child(2) {
 			margin-top: 0;
 		}
-		.quick a::before {
-			display: none;
-		}
-		.quick a.red {
+		.orb,
+		.quick a.red .orb,
+		.quick a.on .orb {
+			width: 22px;
+			height: 22px;
 			background: transparent;
 			box-shadow: none;
-			color: var(--ink-2);
+			color: inherit;
 		}
-		.quick a.red :global(svg) {
+		.quick a.red .orb {
 			color: var(--tone-alert);
+		}
+		.quick-label,
+		.quick a.on .quick-label {
+			font: inherit;
+			color: inherit;
 		}
 		.quick a.red:hover {
 			background: var(--wash-2);

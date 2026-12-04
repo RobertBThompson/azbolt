@@ -12,6 +12,16 @@
 	import TaskIt from '$lib/TaskIt.svelte';
 
 	const viewId = 'home-view';
+	import { onMount } from 'svelte';
+	// From about 1200px Jot and Dash sit side by side (audit M8).
+	let wide = $state(false);
+	onMount(() => {
+		const q = window.matchMedia('(min-width: 75rem)');
+		const set = () => (wide = q.matches);
+		set();
+		q.addEventListener('change', set);
+		return () => q.removeEventListener('change', set);
+	});
 	let view = $state($page.url.searchParams.get('view') === 'dash' ? 1 : 0);
 	/** 0 = text, 1 = voice. Text is first because it needs no permission. */
 	let draft = $state('');
@@ -108,138 +118,10 @@
 
 <svelte:head><title>Today · Chief</title></svelte:head>
 
-<Screen horizon>
-	<div class="home-top">
-		{#if live}
-			<div class="home-switch">
-				<StateSwitch
-					a="Jot"
-					b="Dash"
-					aIcon="spark"
-					bIcon="dash"
-					id={viewId}
-					label="Home view"
-					bind:active={view}
-				/>
-			</div>
-		{/if}
-
-		<header class="hello">
-			<p class="eyebrow hello-date">{weekday} · {date}</p>
-			<h1>{greetLead}<span class="pop-word">{greetLast}</span></h1>
-			<p class="lead" class:urgent={lead.tone === 'alert'}>{lead.text}</p>
-		</header>
-	</div>
-
-	{#if !live}
-		<Banner
-			t="cool"
-			title="Welcome to Chief"
-			meta="Sign in to keep your own records. Nothing here is saved until you do."
-		/>
-		<Btn t="cool" href="/signin" label="Sign in" />
-	{:else if emptyLive}
-		<Banner
-			t="cool"
-			title="This account is empty"
-			meta="Set up your first organization, or load the sample to explore."
-		/>
-		<Row href="/onboarding/welcome" title="Set up this account" trailing="›" />
-		<Row href="/settings/account/data/sample" title="Load sample data" trailing="›" />
-	{/if}
-
-	{#if live}
-	<div
-		class="jot-panel"
-		role="tabpanel"
-		id="{viewId}-panel-0"
-		aria-labelledby="{viewId}-tab-0"
-		hidden={view !== 0}
-	>
-		<div class="stages">
-			<Expander
-				label="Throw it"
-				icon="throw"
-				t="brand"
-				lead
-				lede="No title, nothing to choose — it lands in All spheres."
-			>
-				<div class="composer">
-					<textarea
-						rows="3"
-						bind:value={draft}
-						aria-label="Jot text"
-						placeholder="Type a thought. One line is enough."
-						onkeydown={onDraftKey}
-					></textarea>
-
-					<!-- Text only for now: voice capture is not built, so it is not
-					     offered (it used to lead to a mock listening screen). -->
-					<div class="tools">
-						<button class="go" type="button" disabled={!canThrow} onclick={throwIt}>
-							<Icon name="throw" size={18} />
-							Throw it
-						</button>
-					</div>
-					{#if failed}<Alert title="Could not throw it" meta={status.error || 'Try again.'} />{/if}
-				</div>
-			</Expander>
-
-			<div class="rest">
-				<Expander
-					label="Sphere it"
-					icon="sphere"
-					t="cool"
-					count={queue.length}
-					lede="Group your thoughts"
-					open={queue.length > 0}
-				>
-					{#each queue as [id, jot] (id)}
-						{#if id === activeSphereId}
-							<SphereIt
-								{id}
-								{jot}
-								ondone={(next) => {
-									if (next === 'task') {
-										taskJotId = id;
-										queueMicrotask(() =>
-											document.querySelector('.task-it')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-										);
-									}
-								}}
-							/>
-						{:else}
-							<button type="button" class="queued" onclick={() => (sphereJotId = id)}>{jot.text}</button>
-						{/if}
-					{:else}
-						<Blank onCard>Nothing waiting. Every jot has a place.</Blank>
-					{/each}
-				</Expander>
-
-				<Expander label="Task it" icon="task" t="warm" count={toTask.length} lede="Turn into action" open={toTask.length > 0}>
-					{#each toTask as [id, jot] (id)}
-						{#if id === activeTaskId}
-							<TaskIt {...taskProps(jot, id)} stay ondone={() => (taskJotId = '')} />
-						{:else}
-							<button type="button" class="queued" onclick={() => (taskJotId = id)}>{jot.text}</button>
-						{/if}
-					{:else}
-						<Blank onCard>Sphered jots wait here until you make one a task — or never do.</Blank>
-					{/each}
-				</Expander>
-			</div>
-		</div>
-	</div>
-	{/if}
-	<!-- Signed out, Home shows the sample Dash under the welcome rather
-	     than empty dusk (audit M1). -->
-	<div
-		class="dash-panel"
-		role={live ? 'tabpanel' : undefined}
-		id="{viewId}-panel-1"
-		aria-labelledby={live ? `${viewId}-tab-1` : undefined}
-		hidden={live && view !== 1}
-	>
+<!-- The Dash's content. On a wide screen it is the summary column beside
+     Jot, both at once (audit M8); narrower, it is the second view. -->
+{#snippet dashBody()}
+<div class="dash-body">
 		{#if live}
 			<p class="eyebrow date">{weekday} · {date}</p>
 		{:else}
@@ -361,7 +243,149 @@
 			/>
 		{/if}
 		<SourceNote source={status.source} />
+</div>
+{/snippet}
+
+{#snippet dashAside()}
+	<div class="dash-aside">{@render dashBody()}</div>
+{/snippet}
+
+<Screen horizon aside={wide ? dashAside : undefined}>
+	<div class="home-top">
+		{#if live && !wide}
+			<div class="home-switch">
+				<StateSwitch
+					a="Jot"
+					b="Dash"
+					aIcon="spark"
+					bIcon="dash"
+					id={viewId}
+					label="Home view"
+					bind:active={view}
+				/>
+			</div>
+		{/if}
+
+		<header class="hello">
+			<p class="eyebrow hello-date">{weekday} · {date}</p>
+			<h1>{greetLead}<span class="pop-word">{greetLast}</span></h1>
+			<p class="lead" class:urgent={lead.tone === 'alert'}>{lead.text}</p>
+		</header>
 	</div>
+
+	{#if !live}
+		<Banner
+			t="cool"
+			title="Welcome to Chief"
+			meta="Sign in to keep your own records. Nothing here is saved until you do."
+		/>
+		<Btn t="cool" href="/signin" label="Sign in" />
+	{:else if emptyLive}
+		<Banner
+			t="cool"
+			title="This account is empty"
+			meta="Set up your first organization, or load the sample to explore."
+		/>
+		<Row href="/onboarding/welcome" title="Set up this account" trailing="›" />
+		<Row href="/settings/account/data/sample" title="Load sample data" trailing="›" />
+	{/if}
+
+	{#if live}
+	<div
+		class="jot-panel"
+		role={wide ? undefined : 'tabpanel'}
+		id="{viewId}-panel-0"
+		aria-labelledby={wide ? undefined : `${viewId}-tab-0`}
+		hidden={!wide && view !== 0}
+	>
+		<div class="stages">
+			<Expander
+				label="Throw it"
+				icon="throw"
+				t="brand"
+				lead
+				lede="No title, nothing to choose — it lands in All spheres."
+			>
+				<div class="composer">
+					<textarea
+						rows="3"
+						bind:value={draft}
+						aria-label="Jot text"
+						placeholder="Type a thought. One line is enough."
+						onkeydown={onDraftKey}
+					></textarea>
+
+					<!-- Text only for now: voice capture is not built, so it is not
+					     offered (it used to lead to a mock listening screen). -->
+					<div class="tools">
+						<button class="go" type="button" disabled={!canThrow} onclick={throwIt}>
+							<Icon name="throw" size={18} />
+							Throw it
+						</button>
+					</div>
+					{#if failed}<Alert title="Could not throw it" meta={status.error || 'Try again.'} />{/if}
+				</div>
+			</Expander>
+
+			<div class="rest">
+				<Expander
+					label="Sphere it"
+					icon="sphere"
+					t="cool"
+					count={queue.length}
+					lede="Group your thoughts"
+					open={queue.length > 0}
+				>
+					{#each queue as [id, jot] (id)}
+						{#if id === activeSphereId}
+							<SphereIt
+								{id}
+								{jot}
+								ondone={(next) => {
+									if (next === 'task') {
+										taskJotId = id;
+										queueMicrotask(() =>
+											document.querySelector('.task-it')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+										);
+									}
+								}}
+							/>
+						{:else}
+							<button type="button" class="queued" onclick={() => (sphereJotId = id)}>{jot.text}</button>
+						{/if}
+					{:else}
+						<Blank onCard>Nothing waiting. Every jot has a place.</Blank>
+					{/each}
+				</Expander>
+
+				<Expander label="Task it" icon="task" t="warm" count={toTask.length} lede="Turn into action" open={toTask.length > 0}>
+					{#each toTask as [id, jot] (id)}
+						{#if id === activeTaskId}
+							<TaskIt {...taskProps(jot, id)} stay ondone={() => (taskJotId = '')} />
+						{:else}
+							<button type="button" class="queued" onclick={() => (taskJotId = id)}>{jot.text}</button>
+						{/if}
+					{:else}
+						<Blank onCard>Sphered jots wait here until you make one a task — or never do.</Blank>
+					{/each}
+				</Expander>
+			</div>
+		</div>
+	</div>
+	{/if}
+	<!-- Signed out, Home shows the sample Dash under the welcome rather
+	     than empty dusk (audit M1). -->
+	{#if !wide}
+		<div
+			class="dash-panel"
+			role={live ? 'tabpanel' : undefined}
+			id="{viewId}-panel-1"
+			aria-labelledby={live ? `${viewId}-tab-1` : undefined}
+			hidden={live && view !== 1}
+		>
+			{@render dashBody()}
+		</div>
+	{/if}
 </Screen>
 
 <style>
@@ -451,7 +475,7 @@
 		box-shadow: var(--pane-shadow, var(--glass-shadow));
 	}
 	.home-top,
-	.dash-panel:not([hidden]) {
+	.dash-body {
 		display: flex;
 		flex-direction: column;
 		gap: 11px;

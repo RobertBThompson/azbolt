@@ -94,6 +94,7 @@
 		<Alert title={status.error} />
 	{/if}
 
+	<div class="gcards">
 	{#each cards as c (c.key)}
 		<section class="gcard" class:money={c.money} aria-label={c.name}>
 			{#if c.href}
@@ -121,6 +122,7 @@
 	{:else}
 		<Blank>Name your first asset. A name is enough.</Blank>
 	{/each}
+	</div>
 
 	<div class="actions">
 		{#if live}<a class="quiet" href="/records/groups/new">+ New group</a>{/if}
@@ -135,41 +137,52 @@
 		<p class="aside">{home.hidden} more {home.hidden === 1 ? 'asset is' : 'assets are'} in other spheres.</p>
 	{/if}
 
-	{#if home.todo.length}
-		<Expander label="Open tasks" t="cool" count={home.todo.length} open={true}>
-			{#each taskRows as t (t.id)}
-				<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta={taskMeta(t)} trailing="›" />
-			{/each}
-			{#if home.todo.length > PEEK && !moreTasks}
-				<button type="button" class="more" onclick={() => (moreTasks = true)}>
-					{home.todo.length - PEEK} more
-				</button>
-			{/if}
-		</Expander>
-	{/if}
+	<!-- Tasks, recent changes and the jumps are the screen's summary: a
+	     column of their own on a wide screen (audit M8), at the end here
+	     on anything narrower. -->
+	{#snippet aside()}
+		{#if home.todo.length}
+			<Expander label="Open tasks" t="cool" count={home.todo.length} open={true}>
+				{#each taskRows as t (t.id)}
+					<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta={taskMeta(t)} trailing="›" />
+				{/each}
+				{#if home.todo.length > PEEK && !moreTasks}
+					<button type="button" class="more" onclick={() => (moreTasks = true)}>
+						{home.todo.length - PEEK} more
+					</button>
+				{/if}
+			</Expander>
+		{/if}
 
-	{#if home.recent.length}
-		<Expander label="Recent changes" t="warm" count={home.recent.length} open={false}>
-			{#each recentRows as row (row.id)}
-				<Row t={row.kind === 'task' ? 'cool' : 'warm'} href={row.href} title={row.line} trailing={row.when} />
-			{/each}
-			{#if home.recent.length > PEEK && !moreRecent}
-				<button type="button" class="more" onclick={() => (moreRecent = true)}>
-					{home.recent.length - PEEK} more
-				</button>
-			{/if}
-		</Expander>
-	{/if}
+		{#if home.recent.length}
+			<Expander label="Recent changes" t="warm" count={home.recent.length} open={false}>
+				{#each recentRows as row (row.id)}
+					<Row t={row.kind === 'task' ? 'cool' : 'warm'} href={row.href} title={row.line} trailing={row.when} />
+				{/each}
+				{#if home.recent.length > PEEK && !moreRecent}
+					<button type="button" class="more" onclick={() => (moreRecent = true)}>
+						{home.recent.length - PEEK} more
+					</button>
+				{/if}
+			</Expander>
+		{/if}
 
-	<nav class="jumps" aria-label="More in Asset">
-		<a href="/records/money">Money accounts</a>
-		<a href="/records/ownership">Ownership</a>
-		<a href="/records/assets">Categories and totals</a>
-	</nav>
+		<nav class="jumps" aria-label="More in Asset">
+			<a href="/records/money">Money accounts</a>
+			<a href="/records/ownership">Ownership</a>
+			<a href="/records/assets">Categories and totals</a>
+		</nav>
+	{/snippet}
 	<SourceNote source={status.source} />
 </Screen>
 
 <style>
+	.gcards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+		gap: 11px;
+		align-items: start;
+	}
 	/* A whole, as one card with its assets inside. Money is green. */
 	.gcard {
 		display: flex;
