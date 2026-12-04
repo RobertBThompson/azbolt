@@ -66,7 +66,7 @@
 
 <svelte:head><title>Sign in · Chief</title></svelte:head>
 
-<Screen back="/menu" nav={false}>
+<Screen back="/menu" nav={false} plain={!session.signedIn}>
 	{#if session.signedIn}
 		<Banner title="Signed in" meta={session.label} />
 
@@ -166,6 +166,9 @@
 				disabled={!ready}
 				label={session.busy ? 'Working…' : creating ? 'Create account' : 'Sign in'}
 			/>
+			{#if !ready && !session.busy}
+				<p class="why">Enter your email and password{creating ? ', and a name,' : ''} to {creating ? 'create the account' : 'sign in'}.</p>
+			{/if}
 		</form>
 
 		<Note>
@@ -176,6 +179,11 @@
 </Screen>
 
 <style>
+	.why {
+		margin: -4px 2px 0;
+		font-size: 13.5px;
+		color: var(--on-field-2);
+	}
 	form {
 		display: flex;
 		flex-direction: column;

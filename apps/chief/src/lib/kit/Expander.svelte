@@ -152,16 +152,18 @@
 		gap: 3px;
 		min-width: 0;
 	}
-	/* The three stage names are the app's own vocabulary, so they are
-	   set the way nothing else is: heavy caps, tracked wide. */
+	/* Drawn as a heading (audit M4): sentence case at heading size, one
+	   line so a narrow laptop does not wrap it (L9). */
 	.label {
 		margin: 0;
-		font-family: var(--font-label);
-		font-size: 15px;
-		font-weight: 800;
-		line-height: 1.15;
-		letter-spacing: var(--track-stage);
-		text-transform: uppercase;
+		font-family: var(--font-display);
+		font-size: 18px;
+		font-weight: 700;
+		line-height: 1.2;
+		letter-spacing: -0.01em;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		color: color-mix(in srgb, var(--t-ink) 78%, var(--ink));
 	}
 	.lede {

@@ -361,6 +361,24 @@ describe('wave 4: jots, milestones, reporting, cash', () => {
 		expect(reportToRow({ to: null, toText: ' The board ' })).toEqual({ reports_to: '', reports_to_text: 'The board' });
 		expect(reportToRow({ as: 'CEO' })).toEqual({ as: 'CEO' });
 	});
+	it('reporting lines run between organizations; a person through their Person Org (wave 23)', () => {
+		const names = { p1: 'Carmen Ruiz', p2: 'Pamela Anderson' };
+		const nameOf = (/** @type {string} */ p) => names[/** @type {keyof typeof names} */ (p)] ?? null;
+		const orgs = { o1: { name: 'Carmen Ruiz (Person)', person: 'p1' }, o2: { name: 'Pamela Anderson', person: 'p2' }, board: { name: 'The Board', person: null } };
+		/** @type {import('./rows.js').ReportCtx} */
+		const ctx = {
+			orgName: (o) => orgs[/** @type {keyof typeof orgs} */ (o)]?.name ?? null,
+			personOf: (o) => orgs[/** @type {keyof typeof orgs} */ (o)]?.person ?? null,
+			personOrg: (p) => Object.entries(orgs).find(([, o]) => o.person === p)?.[0] ?? null
+		};
+		// Before the wave: people only, read through their Person Orgs.
+		expect(reportFromRow({ id: 'r', who: 'p1', reports_to: 'p2' }, nameOf, ctx)).toMatchObject({ who: 'o1', to: 'o2', whoPerson: 'p1', toPerson: 'p2', toName: 'Pamela Anderson' });
+		// After: an organization with no person, named without " (Person)".
+		expect(reportFromRow({ id: 'r', who: '', from_org: 'board', to_org: 'o1' }, nameOf, ctx)).toMatchObject({ who: 'board', whoName: 'The Board', to: 'o1', toName: 'Carmen Ruiz', toPerson: 'p1' });
+		// Written both ways while the person fields are still required.
+		expect(reportToRow({ who: 'p1', fromOrg: 'o1', toOrg: 'board', to: null, toOrgName: 'The Board' })).toEqual({ who: 'p1', from_org: 'o1', to_org: 'board', reports_to: '', reports_to_text: 'The Board' });
+		expect(reportToRow({ toOrg: null, toText: 'The family' })).toEqual({ to_org: '', reports_to: '', reports_to_text: 'The family' });
+	});
 	it('cash repeats Monthly, Quarterly or Yearly; anything else is Once', () => {
 		const day = new Date(2026, 2, 1);
 		expect(cashToRow({ org: 'o', label: 'Licence', type: 'Actual Expense', amount: 50, date: day, frequency: 'Yearly' }, 'u')).toMatchObject({ frequency: 'Yearly', paid_on: '' });
@@ -397,5 +415,21 @@ describe('sphereLabel', () => {
 		expect(sphereLabel('Sba')).toBe('SBA');
 		expect(sphereLabel('  australian   rugby ')).toBe('AUSTRALIAN RUGBY');
 		expect(sphereLabel('')).toBe('');
+	});
+});
+
+describe('category names', () => {
+	it("one of Chief's own categories can be renamed by a row of the account's own; Money cannot (plan 7f)", () => {
+		const book = bookFromRows({
+			organizations: [{ id: 'chief', name: 'Chief', code: 'C', is_chief: true }],
+			assets: [],
+			asset_categories: [
+				{ id: 'c1', slug: 'equipment', name: 'Tools and gear', retired: false },
+				{ id: 'c2', slug: 'money', name: 'Cash', retired: false }
+			]
+		}, (/** @type {string} */ k) => k);
+		expect(book.categories.find((c) => c.id === 'equipment')?.name).toBe('Tools and gear');
+		expect(book.categories.find((c) => c.id === 'money')?.name).toBe('Money');
+		expect(book.categories.filter((c) => c.id === 'equipment')).toHaveLength(1);
 	});
 });

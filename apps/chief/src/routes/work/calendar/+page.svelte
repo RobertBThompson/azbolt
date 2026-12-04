@@ -9,7 +9,7 @@
 	 * in spheres with no overlap. External calendar sync is not built.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Tabs, Row, Note, Banner } from '$lib/kit';
+	import { Tabs, Row, Btn, Banner } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
 	import { shell, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
@@ -94,9 +94,9 @@
 	<Tabs items={VIEW_LABELS} active={viewAt} onpick={(i) => (viewAt = i)} />
 	<Banner t="cool" title={title} meta={focusLine} />
 	<div class="nav">
-		<button type="button" class="nav-btn" onclick={() => move(-1)}>Earlier</button>
+		<button type="button" class="nav-btn" onclick={() => move(-1)}>Previous {view}</button>
 		<button type="button" class="nav-btn" onclick={today}>Today</button>
-		<button type="button" class="nav-btn" onclick={() => move(1)}>Later</button>
+		<button type="button" class="nav-btn" onclick={() => move(1)}>Next {view}</button>
 	</div>
 	{#if view === 'month'}
 		<div class="month" aria-hidden="true">
@@ -127,16 +127,25 @@
 			</div>
 		{/each}
 	{:else}
-		<Note>
-			Nothing dated in this {view === 'day' ? 'day' : view}. Tasks need a date, and only payments
-			tied to an account, a kind and what they are for are listed. Lunch is not.
-		</Note>
+		<div class="empty">
+			<p>Nothing dated this {view}. Tasks with a date and scheduled payments show here.</p>
+			<Btn t="cool" href="/work/tasks/new" label="Add a task with a date" />
+		</div>
 	{/each}
-
-	<Note>Connecting an outside calendar is not built yet. These dates come from your records in Chief.</Note>
 </Screen>
 
 <style>
+	.empty {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.empty p {
+		margin: 4px 2px 0;
+		font-size: 15px;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
 	.nav {
 		display: flex;
 		gap: 8px;

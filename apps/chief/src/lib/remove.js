@@ -40,7 +40,8 @@ export const CASCADE = {
 	organizations: [
 		{ collection: 'org_links', field: 'from_org' },
 		{ collection: 'org_links', field: 'to_org' },
-		{ collection: 'asset_links', field: 'from_org' }
+		{ collection: 'asset_links', field: 'from_org' },
+		{ collection: 'reporting', field: 'from_org' }
 	],
 	assets: [
 		{ collection: 'valuations', field: 'asset' },
@@ -189,6 +190,7 @@ export const UNLINKABLE = new Set([
 	'jot_suggestions:rule',
 	'tasks:who',
 	'reporting:reports_to',
+	'reporting:to_org',
 	'reporting:organization',
 	'assets:parent'
 ]);
@@ -207,6 +209,7 @@ const WHY = {
 	'endeavors:organization': 'This endeavor belongs to it',
 	'organizations:person': 'This is their organization',
 	'reporting:reports_to': 'They report to this person',
+	'reporting:to_org': 'They report to this one',
 	'jot_rules:people': 'This rule names them',
 	'jot_rules:assets': 'This rule names the asset',
 	'jot_rules:organization': 'This rule files jots with it',

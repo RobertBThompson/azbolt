@@ -212,7 +212,7 @@
 	{#if hubAsked || focus === 'all' || !home}
 		<header class="head">
 			<h1>Spheres</h1>
-			<p class="lede">Pick one to focus the app, or add one by name.</p>
+			<p class="lede">{live ? 'Pick one to focus the app, or add one by name.' : 'Sample spheres. Sign in to see and add your own.'}</p>
 		</header>
 
 		<ul class="tree">

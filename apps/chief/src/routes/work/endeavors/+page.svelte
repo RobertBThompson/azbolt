@@ -9,7 +9,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Hero, Banner, Row, Seg, Alert, Btn, Note, SourceNote, Blank, StageCard } from '$lib/kit';
+	import { AddButton, Hero, Banner, Row, Seg, Alert, Btn, Note, SourceNote, Blank, StageCard } from '$lib/kit';
 	import { ranked, stageSummary } from '$lib/stages.js';
 	import { saveEndeavorState } from '$lib/live.js';
 	import { page } from '$app/stores';
@@ -64,7 +64,10 @@
 <svelte:head><title>Endeavors · Chief</title></svelte:head>
 
 <Screen>
-	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/endeavors" />
+	<div class="lens-top">
+		<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/endeavors" />
+		<AddButton href="/work/endeavors/new" label="New endeavor" />
+	</div>
 
 	{#if view === 'empty'}
 		<!-- The empty state is the glossary: this is where the word
@@ -100,7 +103,6 @@
 		/>
 		<Note>Nothing is overwritten until you choose. Both versions stay in placement history.</Note>
 	{:else}
-		<Btn t="cool" href="/work/endeavors/new" label="New endeavor" />
 		{#if summary}<p class="stage-counts">{summary}</p>{/if}
 		{#each order.open as e (e.id)}
 			<StageCard

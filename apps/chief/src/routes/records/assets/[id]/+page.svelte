@@ -40,6 +40,7 @@
 	import {
 		ASSET_STAGES,
 		assetEquity,
+		activeAssets,
 		assetOf,
 		assetRow,
 		assetSpheres,
@@ -124,6 +125,12 @@
 	const parentAsset = $derived(parent ? assetOf(parent) : null);
 	const parts = $derived(partsOf(id).map((p) => assetRow(p)));
 	const byParts = $derived(valueModeOf(a) === 'parts');
+	// Licenses (wave 24), both sides: what this is licensed out of, and the
+	// licenses granted out of it, each with who holds it.
+	const licensedFrom = $derived(a.licensedFrom ? assetOf(a.licensedFrom) : null);
+	const granted = $derived(activeAssets().filter((x) => x.licensedFrom === id));
+	/** @param {Date|null|undefined} d */
+	const endsText = (d) => (d ? `ends ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}` : '');
 	const headMeta = $derived(
 		(a.storage || '').trim() ||
 			(a.blurb || '').replace(/\s*Nobody has been written down as its owner\.?/i, '').trim()
@@ -192,7 +199,10 @@
 
 <Screen back="/records/assets/in/{a.category}" backLabel="Back to {a.category === 'money' ? 'Money' : categoryName(a.category)}" nav={false}>
 	<section class="blk">
-		<PageHead plain eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
+		<div class="title-row">
+			<PageHead plain eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
+			<a class="edit" href="/records/assets/{id}/edit" aria-label="Edit {a.name}">Edit</a>
+		</div>
 		{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
 		<SphereTags keys={assetSpheres(id)} />
 		<!-- Its group: the whole it belongs to on the Asset home (a book, an app, a property). -->
@@ -263,8 +273,9 @@
 						}
 					]}
 		/>
+		<!-- The screen's one full-width action (audit M2). The rest sit on
+		     their section heads or in the title row. -->
 		<Btn t="warm" href={withNext(`/records/assets/${id}/valuation`, `/records/assets/${id}`)} label="Update value" />
-		<Btn primary={false} href="/records/assets/{id}/edit" label="Edit asset" />
 		{#if parent && parentAsset}
 			<Row
 				t="warm"
@@ -306,7 +317,7 @@
 		{/if}
 	</section>
 	<section class="blk">
-		<SectionHead label="Owed against it" t="warm" count={owed.length} />
+		<SectionHead label="Owed against it" t="warm" count={owed.length} action={{ href: loanHref, label: '+ Add', aria: 'Add a loan or mortgage against this' }} />
 		{#each owed as l (l.id)}
 			<Row
 				t="warm"
@@ -318,9 +329,39 @@
 		{:else}
 			<Blank>Nothing is owed against it.</Blank>
 		{/each}
-		<Btn t="warm" href={loanHref} label="Add a loan or mortgage against this" />
-		<Btn t="cool" href={withNext(`/work/tasks/new?asset=${id}`, `/records/assets/${id}`)} label="Add a task for this asset" />
+		<a class="add-part" href={withNext(`/work/tasks/new?asset=${id}`, `/records/assets/${id}`)}>+ Add a task for this asset</a>
 	</section>
+	{#if licensedFrom || granted.length || status.source === 'live'}
+		<section class="blk">
+			<SectionHead
+				label="Licenses"
+				t="warm"
+				count={granted.length + (licensedFrom ? 1 : 0) || null}
+				action={status.source === 'live' ? { href: `/records/assets/${id}/license`, label: licensedFrom ? 'Edit' : 'Set', aria: 'Record this as a license out of another asset' } : null}
+			/>
+			{#if licensedFrom}
+				<Row
+					t="warm"
+					href="/records/assets/{a.licensedFrom}"
+					title="Licensed out of {licensedFrom.name}"
+					meta={[a.licenseTerms, endsText(a.licenseEnds)].filter(Boolean).join(' · ') || 'A right granted out of it'}
+					trailing="›"
+				/>
+			{/if}
+			{#each granted as g (g.id)}
+				<Row
+					t="warm"
+					href="/records/assets/{g.id}"
+					title={g.name}
+					meta={[`Held by ${ownerLine(g.id) || 'no owner written down'}`, g.licenseTerms, endsText(g.licenseEnds)].filter(Boolean).join(' · ')}
+					trailing="›"
+				/>
+			{/each}
+			{#if !licensedFrom && !granted.length}
+				<Blank>Not a license, and none granted out of it. A license is an asset of its own: make it, then set what it is granted out of.</Blank>
+			{/if}
+		</section>
+	{/if}
 	<section class="blk">
 		<SectionHead label="Linked endeavors" t="cool" count={a.endeavors.length} />
 		{#each a.endeavors as e (e)}
@@ -336,18 +377,15 @@
 		{/each}
 	</section>
 	<section class="blk">
-		<SectionHead label="Timeline" t="warm" count={history.length} />
+		<SectionHead label="Timeline" t="warm" count={history.length} action={history.length > 3 ? { href: `/records/assets/${id}/timeline`, label: 'See all' } : null} />
 		{#each history.slice(0, 3) as h (h.key)}
 			<Row t="warm" title={h.line || h.type} meta={h.when} />
 		{:else}
 			<Blank>Nothing recorded yet.</Blank>
 		{/each}
-		{#if history.length > 3}
-			<Btn primary={false} href="/records/assets/{id}/timeline" label="Whole timeline" />
-		{/if}
 	</section>
 	<section class="blk">
-		<SectionHead label="Claims & files" t="warm" count={a.claims.length} />
+		<SectionHead label="Claims & files" t="warm" count={a.claims.length} action={{ href: `/records/assets/${id}/proof/new`, label: '+ Add', aria: 'Add proof' }} />
 		{#each a.claims as c (c.kind)}
 			<Row
 				t="warm"
@@ -359,12 +397,10 @@
 		{:else}
 			<Blank>No proof on file yet. Add a deed, title or other document if you have one.</Blank>
 		{/each}
-		<Btn primary={false} href="/records/assets/{id}/proof/new" label="Add proof" />
 	</section>
 	<section class="blk">
-		<SectionHead label="Attributes" t="warm" />
+		<SectionHead label="Attributes" t="warm" action={{ href: `/records/assets/${id}/details`, label: 'Edit', aria: 'Edit attributes' }} />
 		<Facts items={facts} />
-		<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
 	</section>
 	<section class="blk">
 		{#if status.source === 'live'}
@@ -383,11 +419,35 @@
 				/>
 			{/if}
 		{/if}
-		<Btn t="ai" primary={false} href="/jot" label="Jot an asset update" />
+		<a class="add-part" href="/jot">Jot an asset update</a>
 	</section>
 </Screen>
 
 <style>
+	.title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+	}
+	.title-row > :global(:first-child) {
+		flex: 1;
+		min-width: 0;
+	}
+	.edit {
+		flex: none;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		padding: 0 16px;
+		margin-top: 4px;
+		border-radius: 999px;
+		font-weight: 700;
+		font-size: 15px;
+		color: var(--on-field);
+		text-decoration: none;
+		background: rgba(255, 255, 255, 0.12);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+	}
 	.group-pick {
 		display: flex;
 		flex-direction: column;
@@ -401,7 +461,10 @@
 	}
 	.add-part {
 		align-self: flex-start;
-		padding: 6px 4px;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		padding: 0 4px;
 		font-size: 14px;
 		font-weight: 700;
 		color: var(--on-field);

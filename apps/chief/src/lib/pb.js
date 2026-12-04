@@ -69,7 +69,13 @@ export const hasSession = () => Boolean(pb.authStore.token);
  * @returns {Promise<{ data: T, source: Source }>}
  */
 async function readOr(live, fixture) {
-	const up = await backendUp();
+	let up = await backendUp();
+	// "Down" is remembered for the page; PocketBase may have come back
+	// since (a restart). Ask once more before giving up.
+	if (!up) {
+		forgetBackend();
+		up = await backendUp();
+	}
 	// Signed in: the account's own rows or an error the screen shows with
 	// a retry. Never the placeholders.
 	if (hasSession()) {

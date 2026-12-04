@@ -15,10 +15,7 @@
 
 <Screen back="/onboarding" nav={false}>
 	<Banner title="Welcome" meta="Your records stay on this account, and only this account can see them." />
-	<Note>
-		Chief is invite-only in this install: an account already has to exist, or a superuser has to
-		create one. Continue with Apple or Google is not offered because it is not built.
-	</Note>
+	<Note>Sign in with the account that was set up for you.</Note>
 
 	{#if session.signedIn}
 		<Btn t="cool" href="/onboarding/focus" label="Continue" />

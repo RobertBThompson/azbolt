@@ -11,7 +11,7 @@
 	   value"). It is printed flat in the trailing place and is never
 	   tappable on its own — the row is still the one action. */
 	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, flag?: string, aside?: string, stage?: string }} */
-	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = true, icon = '', hue = 'wine', flag = '', aside = '', stage = '' } = $props();
+	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = false, icon = '', hue = 'wine', flag = '', aside = '', stage = '' } = $props();
 	import Icon from './Icon.svelte';
 	import { tone } from './tone.js';
 	import { stageEdge } from '../stages.js';

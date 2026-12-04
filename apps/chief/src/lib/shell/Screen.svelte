@@ -8,9 +8,10 @@
 	 * asks for it; every other screen gets the same field with only the
 	 * glow, so the one place you land each morning is the one that looks
 	 * like a morning.
-	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, children: import('svelte').Snippet }}
+	 * `plain` strips the bar to the mark and name, for sign-in (M6).
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, children: import('svelte').Snippet }}
 	 */
-	let { search = false, back = null, backLabel = '', nav = true, horizon = false, children } = $props();
+	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, children } = $props();
 
 	/*
 	 * Every screen has exactly one h1. Screens that show their name in a
@@ -23,12 +24,18 @@
 	let mainEl = $state();
 	let needH1 = $state(false);
 	let heading = $state('');
+	// A banner that already says the screen's name counts as its title.
+	let named = $state(false);
 	onMount(() => {
 		if (!mainEl) return;
 		const el = mainEl;
 		const check = () => {
 			needH1 = !el.querySelector('h1:not(.auto-h1)');
 			heading = document.title.replace(/\s*·\s*Chief\s*$/, '').trim() || 'Chief';
+			const want = heading.toLowerCase();
+			named = [...el.querySelectorAll('.ban .t, h2')].some(
+				(n) => (n.textContent ?? '').trim().toLowerCase() === want
+			);
 		};
 		check();
 		const watch = new MutationObserver(check);
@@ -117,13 +124,15 @@
 			</svg>
 		{/if}
 	</div>
-	<SphereBar {search} {back} {backLabel} />
+	<SphereBar {search} {back} {backLabel} {plain} />
 	<div class="body">
 		{#if back && backLabel}
 			<nav class="crumbs" aria-label="Breadcrumb"><a class="crumb" href={back}>{backLabel}</a></nav>
 		{/if}
 		<main bind:this={mainEl}>
-			{#if needH1}<h1 class="auto-h1">{heading}</h1>{/if}
+			<!-- A sub-screen with no heading of its own shows its title (L8);
+			     top-level screens keep it for screen readers only. -->
+			{#if needH1}<h1 class="auto-h1" class:shown={!!back && !named}>{heading}</h1>{/if}
 			{@render children()}
 		</main>
 		{#if nav}<BottomNav />{/if}
@@ -226,7 +235,23 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.auto-h1 {
+	.auto-h1.shown {
+		position: static;
+		width: auto;
+		height: auto;
+		margin: 2px 2px 0;
+		overflow: visible;
+		clip: auto;
+		white-space: normal;
+		font-family: var(--font-display);
+		font-size: 24px;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		line-height: 1.15;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.auto-h1:not(.shown) {
 		position: absolute;
 		width: 1px;
 		height: 1px;

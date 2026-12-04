@@ -390,6 +390,10 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 			parent: r.parent || null,
 			// Wave 22: the one group it is in, for browsing. Adds no value.
 			group: r.group || null,
+			// Wave 24: a license is a right granted out of another asset.
+			licensedFrom: r.licensed_from || null,
+			licenseTerms: String(r.license_terms ?? '').trim(),
+			licenseEnds: pbDay(r.license_ends),
 			valueMode: r.value_mode === 'parts' ? 'parts' : 'whole',
 			moneyKind: r.money_kind || '',
 			reviewCadence: r.review_cadence || ''
@@ -401,8 +405,16 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 	);
 	const custom = (rows.asset_categories ?? []).filter((r) => !r.retired && r.slug && r.slug !== 'money');
 	const known = new Set(ASSET_CATEGORIES.map((c) => c.id));
+	// A row with a built-in category's slug and not retired is the
+	// account's own name for it (plan 7f). The slug, and every asset
+	// filed under it, stay as they are. Money keeps its name.
+	const renamed = new Map(
+		custom.filter((r) => known.has(String(r.slug)) && String(r.name ?? '').trim()).map((r) => [String(r.slug), String(r.name).trim()])
+	);
 	const categories = [
-		...ASSET_CATEGORIES.filter((c) => c.id === 'money' || !retired.has(c.id)),
+		...ASSET_CATEGORIES.filter((c) => c.id === 'money' || !retired.has(c.id)).map((c) =>
+			renamed.has(c.id) ? { ...c, name: /** @type {string} */ (renamed.get(c.id)) } : c
+		),
 		...custom
 			.filter((c) => !known.has(c.slug) && !retired.has(c.slug))
 			.map((c) => ({ id: String(c.slug), name: String(c.name || c.slug) })),
@@ -1072,47 +1084,81 @@ export const milestoneToRow = (m, owner) => ({
  * @typedef {{
  *   name: string, meta: string, who: string|null, whoName: string,
  *   to: string|null, toName: string, as: string, effective: string,
- *   org?: string|null
+ *   org?: string|null, whoPerson?: string|null, toPerson?: string|null
  * }} Report
  *   The sample's shape (data.js REPORTING), so both read the same screens.
+ *   Since wave 23 a reporting line runs between organizations: `who` and
+ *   `to` are organization ids (a person's are their Person Org), and
+ *   `whoPerson` / `toPerson` the people behind them, when there are any.
+ *   Rows from before the wave, or a sample, fall back to people.
  */
+
+/**
+ * @typedef {{
+ *   orgName?: (orgId: string) => string|null,
+ *   personOrg?: (personId: string) => string|null,
+ *   personOf?: (orgId: string) => string|null
+ * }} ReportCtx
+ */
+
+/** An organization's name without the " (Person)" a clash added. @param {string|null|undefined} n */
+const bareName = (n) => String(n ?? '').replace(/\s*\(Person\)(\s+\w{4})?$/, '').trim();
 
 /**
  * @param {Record<string, any>} r a `reporting` row
  * @param {(personId: string) => string|null} nameOf
+ * @param {ReportCtx} [ctx]
  * @returns {Report & { id: string }}
  */
-export function reportFromRow(r, nameOf) {
-	const whoName = nameOf(r.who) ?? 'Someone';
-	const to = r.reports_to || null;
-	const toName = (to ? nameOf(to) : null) ?? (String(r.reports_to_text ?? '').trim() || 'No one yet');
+export function reportFromRow(r, nameOf, ctx = {}) {
+	const whoPerson = r.who || (r.from_org ? (ctx.personOf?.(r.from_org) ?? null) : null) || null;
+	const toPerson = r.reports_to || (r.to_org ? (ctx.personOf?.(r.to_org) ?? null) : null) || null;
+	const fromOrg = r.from_org || (whoPerson ? (ctx.personOrg?.(whoPerson) ?? null) : null) || null;
+	const toOrg = r.to_org || (toPerson ? (ctx.personOrg?.(toPerson) ?? null) : null) || null;
+	const nameAt = (/** @type {string|null} */ org, /** @type {string|null} */ person) =>
+		(person ? nameOf(person) : null) ?? (org ? bareName(ctx.orgName?.(org)) || null : null);
+	const whoName = nameAt(fromOrg, whoPerson) ?? 'Someone';
+	const to = toOrg ?? toPerson;
+	const toName = (to ? nameAt(toOrg, toPerson) : null) ?? (String(r.reports_to_text ?? '').trim() || 'No one yet');
 	const since = pbDay(r.since);
 	const as = String(r.as ?? '').trim();
 	return {
 		id: r.id,
 		name: whoName,
 		meta: [as, `reports to ${to ? toName.split(' ')[0] : toName.toLowerCase()}`].filter(Boolean).join(' · '),
-		who: r.who,
+		who: fromOrg ?? whoPerson,
 		whoName,
 		to,
 		toName,
 		as,
 		effective: since ? `Current · since ${since.getDate()} ${MONTHS[since.getMonth()]} ${since.getFullYear()}` : 'Current',
-		org: r.organization || null
+		org: r.organization || null,
+		whoPerson,
+		toPerson
 	};
 }
 
 /**
  * @param {{ who?: string, to?: string|null, toText?: string, as?: string,
- *           org?: string|null, since?: Date|null }} f
- *   `to` is a person; `toText` the words used when the one reported to
- *   is not in the Directory. One or the other is stored, never both.
+ *           org?: string|null, since?: Date|null,
+ *           fromOrg?: string, toOrg?: string|null, toOrgName?: string }} f
+ *   `who` / `to` are people; `fromOrg` / `toOrg` organizations (wave 23).
+ *   Both are written while the person fields are still the server's
+ *   required ones, so a link saves before and after the wave. When the
+ *   one reported to is an organization with no person, its name is kept
+ *   as the words too, which is what a server before the wave shows.
+ *   `toText` is the words used when the one reported to is not on file.
  */
 export function reportToRow(f) {
 	/** @type {Record<string, any>} */
 	const row = {};
 	if (f.who !== undefined) row.who = f.who;
-	if (f.to !== undefined || f.toText !== undefined) {
+	if (f.fromOrg !== undefined) row.from_org = f.fromOrg || '';
+	if (f.toOrg !== undefined) {
+		row.to_org = f.toOrg || '';
+		row.reports_to = f.to || '';
+		row.reports_to_text = f.toOrg ? (f.to ? '' : String(f.toOrgName ?? '').trim()) : String(f.toText ?? '').trim();
+	} else if (f.to !== undefined || f.toText !== undefined) {
 		row.reports_to = f.to || '';
 		row.reports_to_text = f.to ? '' : String(f.toText ?? '').trim();
 	}

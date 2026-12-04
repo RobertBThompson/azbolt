@@ -125,15 +125,17 @@
 						{#if p.meta}<span class="mt">{p.meta}</span>{/if}
 					</a>
 					<!-- Friend | Associate: one name, two sides. Left opens the person, right their Person Org. -->
-					<div class="halves">
+					<!-- With no associate side yet, the friend side takes the full
+					     width and a small link offers the other (audit M17). -->
+					<div class="halves" class:solo={!assoc}>
 						<div class="half" aria-label="{BRANCHES.contact.label} side">
 							<a class="lv" href="/people/{p.id}" aria-label="Friendship with {p.name}">
 								<Level label="Friendship" value={p.friendship} />
 							</a>
 							<ContactActions phone={p.phone} email={p.email} name={p.name} emailLabel="Personal email" show={['phone', 'email']} />
 						</div>
+						{#if assoc}
 						<div class="half assoc" aria-label="{BRANCHES.associate.label} side">
-							{#if assoc}
 								<a class="lv" href="/organizations/{assoc}" aria-label="Associate level with {p.name}">
 									<Level label="Associate" value={ao?.associateLevel} />
 								</a>
@@ -141,11 +143,10 @@
 									<ContactActions email={ao?.workEmail ?? ''} name={p.name} emailLabel="Work email" show={['email']} />
 									{#if n}<a class="tasks" href="/organizations/{assoc}">{n} {n === 1 ? 'task' : 'tasks'}</a>{/if}
 								</div>
-							{:else}
-								<a class="lv faint" href="/people/{p.id}">Add the associate side</a>
-							{/if}
 						</div>
+						{/if}
 					</div>
+					{#if !assoc}<a class="add-assoc" href="/people/{p.id}">Add associate</a>{/if}
 					{#if source === 'live'}
 						<div class="foot">
 							<StageChip t="cool" stage={p.stage} name={p.name} busy={moving} onpick={(s) => move(p.id, s)} />
@@ -183,10 +184,17 @@
 
 			<SourceNote {source} />
 		{/if}
-	{:catch}
+	{:catch e}
+		<!-- Say what the server said, so a problem other than the connection
+		     (a rule, a missing field) can be told apart. -->
 		<Alert
 			title="Could not load people"
-			meta="Your records could not be reached. Check the connection, then reload."
+			meta={[
+				'Your records could not be reached. Check the connection, then reload.',
+				e?.status ? `Server said ${e.status}: ${e?.response?.message || e?.message || ''}` : e?.message && e.message !== 'Your records could not be reached.' ? e.message : ''
+			]
+				.filter(Boolean)
+				.join(' ')}
 		/>
 	{/await}
 
@@ -230,6 +238,17 @@
 		justify-content: space-between;
 		gap: 10px;
 	}
+	.halves.solo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.add-assoc {
+		align-self: flex-start;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--tone-cool);
+		text-decoration: none;
+		padding: 6px 2px;
+	}
 	.halves {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -249,12 +268,6 @@
 		min-height: 32px;
 		color: inherit;
 		text-decoration: none;
-	}
-	.lv.faint {
-		font-size: 13px;
-		color: var(--ink-3);
-		text-decoration: underline;
-		text-underline-offset: 3px;
 	}
 	.assoc-foot {
 		display: flex;

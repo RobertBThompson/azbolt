@@ -9,7 +9,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Btn, Blank, SourceNote, StageCard } from '$lib/kit';
+	import { AddButton, Blank, SourceNote, StageCard } from '$lib/kit';
 	import { saveTask } from '$lib/live.js';
 	import { ranked, stageSummary } from '$lib/stages.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
@@ -78,8 +78,10 @@
 <svelte:head><title>Action · Chief</title></svelte:head>
 
 <Screen>
-	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work" />
-	<Btn t="cool" href="/work/tasks/new" label="New task" />
+	<div class="lens-top">
+		<LensSwitch label="Action view" items={ACTION_LENSES} at="/work" />
+		<AddButton href="/work/tasks/new" label="New task" />
+	</div>
 	{#if counts.waiting || waitingOnly}
 		<button
 			type="button"

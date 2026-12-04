@@ -32,7 +32,7 @@
 	} from '$lib/assets.js';
 	import { assetSpheres } from '$lib/assets.js';
 	import { isMoneyCategory } from '$lib/money.js';
-	import { ASSET_CATEGORIES, currentBook as bookNow } from '$lib/assets.js';
+	import { currentBook as bookNow } from '$lib/assets.js';
 	import { renameCategory } from '$lib/live.js';
 	import { status } from '$lib/state.svelte.js';
 	import Alert from '$lib/kit/Alert.svelte';
@@ -43,8 +43,9 @@
 		activeAssets().filter((a) => all || a.category === cat || (isMoneyCategory(cat) && isMoneyCategory(a.category)))
 	);
 	const moneyCat = $derived(isMoneyCategory(cat));
-	// Only a category you made can be renamed (plan 7f); built-in ones keep their names.
-	const ownCat = $derived(!all && !moneyCat && !ASSET_CATEGORIES.some((c) => c.id === cat) && bookNow().categories.some((c) => c.id === cat));
+	// Any category in use can be renamed (plan 7f), Chief's own included;
+	// Money keeps its name.
+	const ownCat = $derived(!all && !moneyCat && bookNow().categories.some((c) => c.id === cat));
 	let renaming = $state(false);
 	let newName = $state('');
 	let savingName = $state(false);
@@ -169,8 +170,6 @@
 				}}
 			/>
 		{/if}
-	{:else if !all && !moneyCat && status.source === 'live'}
-		<Note>This is one of Chief's own categories, so its name stays. You can rename the categories you make.</Note>
 	{/if}
 	{#if !all && moneyCat}
 		<Note>Money is a fixed category. It cannot be deleted or renamed.</Note>
