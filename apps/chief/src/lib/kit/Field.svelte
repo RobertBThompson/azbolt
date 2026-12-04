@@ -69,6 +69,17 @@
 		/>
 	{:else if type === 'date'}
 		<input type="date" {required} {disabled} bind:value />
+	{:else if type === 'url'}
+		<input
+			type="url"
+			inputmode="url"
+			{placeholder}
+			{required}
+			{disabled}
+			autocapitalize="none"
+			spellcheck="false"
+			bind:value
+		/>
 	{:else if type === 'money'}
 		<span class="affix">
 			<span class="pre" aria-hidden="true">$</span>

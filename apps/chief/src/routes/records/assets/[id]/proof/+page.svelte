@@ -44,6 +44,9 @@
 		{#each rows as c (c.id)}
 			<div class="claim">
 				<Row t="warm" title={c.kind} meta={c.detail || 'No detail'} trailing={c.verified ? 'Verified' : 'Unchecked'} />
+				{#if c.storage_type === 'url' && c.locator}
+					<a class="open-link" href={c.locator} target="_blank" rel="noopener noreferrer">Open the proof ↗</a>
+				{/if}
 				<ConfirmDelete
 					label="Delete this claim"
 					title="Delete this claim?"
@@ -68,4 +71,14 @@
 
 <style>
 	.claim { display: flex; flex-direction: column; gap: 8px; }
+	.open-link {
+		align-self: flex-start;
+		padding: 4px;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
 </style>

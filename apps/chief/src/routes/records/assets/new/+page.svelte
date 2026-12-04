@@ -36,7 +36,9 @@
 	// The Chief's own organization unless another is picked.
 	let owner = $state(holdingOrgId(currentBook()));
 	let value = $state('');
-	let parent = $state('');
+	// "Add a part" on an asset, and "New asset" on a group, arrive with these.
+	let parent = $state($page.url.searchParams.get('parent') ?? '');
+	const group = $page.url.searchParams.get('group') ?? '';
 	let mode = $state('whole');
 	/** @type {import('$lib/assets.js').AssetStage} */
 	let stage = $state('now');
@@ -80,6 +82,7 @@
 			org: owner || holdingOrgId(currentBook()) || undefined,
 			value: amount && amount.ok ? amount.value : null,
 			parent: parent || null,
+			...(group ? { group } : {}),
 			valueMode: mode === 'parts' ? 'parts' : 'whole',
 			stage,
 			...(money ? { liquidity: 'Liquid', tangibility: 'Intangible' } : {})

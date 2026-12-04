@@ -810,7 +810,7 @@ async function saveHolding(from, held, terms) {
  * @param {{ name: string, category: string, org?: string, value?: number|null,
  *           parent?: string|null, valueMode?: 'whole'|'parts', notes?: string,
  *           liquidity?: string, tangibility?: string, moneyKind?: string,
- *           reviewCadence?: string, stage?: import('./assets.js').AssetStage }} f
+ *           reviewCadence?: string, stage?: import('./assets.js').AssetStage, group?: string|null }} f
  * @returns {Promise<string|null>} the new asset's id
  */
 export async function addAsset(f) {
@@ -1809,6 +1809,84 @@ export async function saveIsMe(orgId, on) {
 	return ok !== null;
 }
 
+/* ── Asset groups (wave 22) ─────────────────────────────────────────── */
+
+/**
+ * A group: a whole that assets belong to for browsing ("The Heart of
+ * Joseph"). It adds no value and passes on no ownership.
+ * @param {{ name: string, kind?: string }} f
+ * @returns {Promise<string|null>}
+ */
+export async function addGroup(f) {
+	const name = String(f.name ?? '').trim();
+	if (!isLive() || !name) return null;
+	const row = await attempt(() => createRow('asset_groups', { name, kind: String(f.kind ?? '').trim(), notes: '', owner: myId() }));
+	if (row) await refresh();
+	return row?.id ?? null;
+}
+
+/**
+ * @param {string} id
+ * @param {{ name?: string, kind?: string }} f
+ */
+export async function saveGroup(id, f) {
+	if (!isLive()) return false;
+	/** @type {Record<string, string>} */
+	const row = {};
+	if (f.name !== undefined) row.name = String(f.name).trim();
+	if (f.kind !== undefined) row.kind = String(f.kind).trim();
+	const ok = await attempt(() => updateRow('asset_groups', id, row));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Deletes a group. Its assets stay, outside any group.
+ * @param {string} id
+ */
+export async function removeGroup(id) {
+	if (!isLive()) return false;
+	const ok = await attempt(async () => {
+		for (const [aid, a] of Object.entries(currentBook().assets)) {
+			if (a.group === id) await updateRow('assets', aid, { group: '' });
+		}
+		await deleteRow('asset_groups', id);
+		return true;
+	});
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Puts an asset in a group, or takes it out with ''.
+ * @param {string} assetId
+ * @param {string} groupId
+ */
+export async function setAssetGroup(assetId, groupId) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow('assets', assetId, { group: groupId || '' }));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Renames one of your own categories (plan 7f). Built-in categories and
+ * Money keep their names.
+ * @param {string} slug
+ * @param {string} name
+ */
+export async function renameCategory(slug, name) {
+	const n = String(name ?? '').trim();
+	if (!isLive() || !n || isMoneyCategory(slug)) return false;
+	const ok = await attempt(async () => {
+		const rows = await pb.collection('asset_categories').getFullList({ filter: pb.filter('slug = {:s}', { s: slug }) });
+		if (!rows.length) throw new Error('Only a category you made can be renamed.');
+		return updateRow('asset_categories', rows[0].id, { name: n });
+	});
+	if (ok) await refresh();
+	return ok !== null;
+}
+
 /**
  * Marks an organization as from outside your world, or not (wave 20).
  * @param {string} orgId
@@ -2027,20 +2105,22 @@ export const removeAssetLinkRow = (id) => removeOwned('asset_links', id);
 export const removeOrgLinkRow = (id) => removeOwned('org_links', id);
 
 /**
- * A proof claim on an asset (kind + a short detail). Files and URLs are
- * still to come; this stores the claim itself.
+ * A proof claim on an asset: its kind, a short detail and, optionally, a
+ * link to where the proof is kept (plan 7d: links only, no uploads).
  * @param {string} asset
- * @param {{ kind: string, detail?: string, verified?: boolean }} f
+ * @param {{ kind: string, detail?: string, verified?: boolean, link?: string }} f
  * @returns {Promise<string|null>}
  */
 export async function addClaim(asset, f) {
 	if (!isLive()) return null;
+	const link = String(f.link ?? '').trim();
 	const row = await attempt(() =>
 		createRow('claims', {
 			asset,
 			kind: f.kind,
 			detail: f.detail ?? '',
 			verified: Boolean(f.verified),
+			...(link ? { storage_type: 'url', locator: link } : {}),
 			owner: myId()
 		})
 	);
