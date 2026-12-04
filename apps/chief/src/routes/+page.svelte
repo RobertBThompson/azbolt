@@ -8,7 +8,6 @@
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { waitingLine } from '$lib/tasks.js';
 	import { throwJot } from '$lib/live.js';
-	import ImportLink from '$lib/ImportLink.svelte';
 	import SphereIt from '$lib/SphereIt.svelte';
 	import TaskIt from '$lib/TaskIt.svelte';
 
@@ -150,7 +149,6 @@
 	{/if}
 
 	{#if live}
-	<ImportLink />
 	<div
 		class="jot-panel"
 		role="tabpanel"

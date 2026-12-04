@@ -16,7 +16,7 @@
 	 * (decision 6). Not signed in, nothing is stored and the screen says so.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Prog, Field, Select, Btn, Note, Expander } from '$lib/kit';
+	import { Field, Select, Btn, Note, Expander } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
 	import { holdingOrgId } from '$lib/foundations.js';
 	import { goto } from '$app/navigation';
@@ -95,9 +95,9 @@
 <svelte:head><title>Add asset · Chief</title></svelte:head>
 
 <Screen {back} backLabel={crumbLabel(back, 'Back to Assets')} nav={false}>
-	<Prog t="warm" title="The record" value={0.5} meta="Step 1 of 2 · only the name is required" />
+	<p class="step">Step 1 of 2</p>
 	<form onsubmit={create}>
-		<Field label="Asset name" placeholder="Required" bind:value={name} required />
+		<Field label="Asset name (required)" placeholder="For example: Family home" bind:value={name} required />
 		<Expander label="Build it out" t="warm" lede="Category, owner, value and stage can wait. It will be held by the Chief organization until you place it.">
 			<Select
 				label="Category"
@@ -130,6 +130,13 @@
 </Screen>
 
 <style>
+	.step {
+		margin: 0 4px;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
 	form {
 		display: flex;
 		flex-direction: column;

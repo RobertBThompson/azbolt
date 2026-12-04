@@ -47,7 +47,7 @@
 		<a class="name" href="/records/assets/{id}">{a.name}</a>
 		<div class="chips">
 			{#if holder}
-				<a class="chip" href={holder.href}>{holder.name}</a>
+				<a class="chip" href={holder.href}>Held by {holder.name}</a>
 			{/if}
 			{#if a.value != null && !isMoneyUnit(a)}
 				<span class="chip">

@@ -69,7 +69,13 @@
 		<Alert title={status.error} />
 	{/if}
 
-	<!-- Money set apart, then the ways into the rest. -->
+	<!-- The total first (design audit H1), then Money set apart and the ways into the rest. -->
+	<a class="equity" href="/?view=dash">
+		<span class="eq-lb">Equity{where ? ' · by share' : ''}</span>
+		<span class="eq-fig">{short(fig.equity)}</span>
+		<span class="eq-meta">Value {short(fig.value.total)} · Owed {short(fig.owed)}{tokens ? ` · ${tokens}` : ''} · Open the Dash ›</span>
+	</a>
+
 	<div class="tiles">
 		<Row t="warm" icon="cash" hue="green" href="/records/money" title="Money" meta="Accounts, balances, payments" trailing="›" />
 		<Row t="warm" icon="asset" hue="clay" href="/records/ownership" title="Ownership" meta="Who holds what" trailing="›" />
@@ -151,17 +157,45 @@
 		</Expander>
 	{/if}
 
-	<p class="report-line">
-		<a href="/?view=dash">
-			Value {short(fig.value.total)} · Owed {short(fig.owed)} · Equity {short(fig.equity)}{tokens ? ` · ${tokens}` : ''}{where
-				? ' · by share'
-				: ''} — on the Dash
-		</a>
-	</p>
 	<SourceNote source={status.source} />
 </Screen>
 
 <style>
+	.equity:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.equity {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 14px 18px;
+		border-radius: var(--r-md);
+		border: 1px solid var(--glass-line);
+		background: var(--glass);
+		box-shadow: var(--glass-shadow);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.eq-lb {
+		font-family: var(--font-label);
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	.eq-fig {
+		font-family: var(--font-display);
+		font-size: 34px;
+		font-weight: 800;
+		line-height: 1.1;
+		font-variant-numeric: tabular-nums;
+	}
+	.eq-meta {
+		font-size: 14px;
+		color: var(--ink-2);
+	}
 	.tiles {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -203,24 +237,6 @@
 		text-align: left;
 	}
 	.more:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-	}
-	.report-line {
-		margin: 8px 4px 0;
-		padding: 0;
-		font-size: 13px;
-		font-weight: 600;
-		line-height: 1.4;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-	}
-	.report-line a {
-		color: inherit;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-	.report-line a:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
 	}

@@ -17,19 +17,14 @@
 <svelte:head><title>Menu · Chief</title></svelte:head>
 
 <Screen back="/" nav={false}>
-	<Banner title={sphere.name} meta="Sphere controls and account actions." />
-	<Row href="/settings" title="Settings" meta="Account, AI and help" trailing="›" />
+	<!-- Three distinct rows (design audit L3): the sphere has its own switcher at the top of every screen. -->
+	<Banner title="Menu" meta="In {sphere.name}" />
+	<Row href="/settings" title="Settings" meta="AI & privacy, rules" trailing="›" />
 	<Row href="/settings/help" title="Help" meta="Quick Jot and how to reach us" trailing="›" />
 	<Row
 		href="/settings/account"
 		title="Account & legal"
 		meta="Profile, your records, your data"
-		trailing="›"
-	/>
-	<Row
-		href="/sphere/switch"
-		title="Switch sphere"
-		meta="Family, Business, Church — the area you are in"
 		trailing="›"
 	/>
 	{#if session.signedIn}

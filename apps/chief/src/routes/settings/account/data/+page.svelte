@@ -7,6 +7,8 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row, Note, Btn } from '$lib/kit';
+	import ImportLink from '$lib/ImportLink.svelte';
+	import { status } from '$lib/state.svelte.js';
 </script>
 
 <svelte:head><title>Your data · Chief</title></svelte:head>
@@ -25,6 +27,7 @@
 		meta="Takes back out only what Load sample data added"
 		trailing="›"
 	/>
+	{#if status.source === 'live'}<ImportLink />{/if}
 	<Row
 		href="/settings/account/data/export"
 		title="Export a copy"
