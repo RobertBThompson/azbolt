@@ -457,5 +457,24 @@
 		.quick a[aria-current='page'] {
 			box-shadow: none;
 		}
+		/* In the rail the three are plain rows, evenly spaced: no arc, and
+		   the Game shows its red on the icon only, not as a filled pill. */
+		.quick a:nth-child(2) {
+			margin-top: 0;
+		}
+		.quick a::before {
+			display: none;
+		}
+		.quick a.red {
+			background: transparent;
+			box-shadow: none;
+			color: var(--ink-2);
+		}
+		.quick a.red :global(svg) {
+			color: var(--tone-alert);
+		}
+		.quick a.red:hover {
+			background: var(--wash-2);
+		}
 	}
 </style>

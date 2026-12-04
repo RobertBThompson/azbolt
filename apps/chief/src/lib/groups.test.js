@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByCategory, groupList, groupMembers, groupTotal } from './groups.js';
+import { assetHomeCards, groupByCategory, groupList, groupMembers, groupTotal } from './groups.js';
 
 /** @returns {any} */
 const book = () => ({
@@ -29,5 +29,21 @@ describe('asset groups', () => {
 		expect(t.total).toBe(20000);
 		expect(t.throughWhole).toBe(1);
 		expect(t.unvalued).toBe(1);
+	});
+});
+
+describe('asset home cards', () => {
+	it('puts Money first, then each group, then the rest, ranked with Done apart', () => {
+		const b = book();
+		b.assets.cash = { name: 'Checking', category: 'money', value: 100 };
+		b.assets.old = { name: 'Old car', category: 'vehicle', value: 1, stage: 'done' };
+		/** @type {Record<string, string>} */
+		const st = { pub: 'soon', old: 'done' };
+		const cards = assetHomeCards(Object.keys(b.assets), b, (id) => st[id] ?? 'now', (c) => c === 'money');
+		expect(cards.map((c) => c.key)).toEqual(['money', 'hoj', 'none']);
+		expect(cards[1].open).toEqual(['copy', 'ms', 'pub']);
+		expect(cards[2].open).toEqual(['other']);
+		expect(cards[2].done).toEqual(['old']);
+		expect(cards[2].name).toBe('Not in a group');
 	});
 });

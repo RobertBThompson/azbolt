@@ -90,7 +90,7 @@
 
 <svelte:head><title>Calendar · Chief</title></svelte:head>
 
-<Screen back="/work" nav={false}>
+<Screen back="/work">
 	<Tabs items={VIEW_LABELS} active={viewAt} onpick={(i) => (viewAt = i)} />
 	<Banner t="cool" title={title} meta={focusLine} />
 	<div class="nav">

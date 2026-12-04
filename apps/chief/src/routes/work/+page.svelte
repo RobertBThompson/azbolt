@@ -9,7 +9,8 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Row, Btn, Blank, SourceNote } from '$lib/kit';
+	import { Btn, Blank, SourceNote, StageCard } from '$lib/kit';
+	import { saveTask } from '$lib/live.js';
 	import { ranked, stageSummary } from '$lib/stages.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
@@ -18,6 +19,7 @@
 		stateCounts,
 		stateLabel,
 		stateOf,
+		withState,
 		taskRows,
 		viewTaskSpheres,
 		waitingLine,
@@ -29,6 +31,15 @@
 	import { repeatMark } from '$lib/repeat.js';
 
 	let waitingOnly = $state(false);
+	let moving = $state(false);
+	/** @param {string} id @param {import('$lib/stages.js').Stage} st */
+	async function move(id, st) {
+		const t = work.tasks[id];
+		if (!t || moving) return;
+		moving = true;
+		await saveTask(id, withState(t, st));
+		moving = false;
+	}
 	let showDone = $state(false);
 
 	const rows = $derived(taskRows(work.tasks));
@@ -82,14 +93,15 @@
 	{#if summary}<p class="stage-counts">{summary}</p>{/if}
 
 	{#each order.open as t (t.id)}
-		<Row
+		<StageCard
 			t="cool"
 			stage={stateOf(t)}
 			href="/work/tasks/{t.id}"
 			title={t.name}
 			meta={meta(t)}
 			flag={flagOf(t)}
-			trailing="›"
+			busy={moving}
+			onpick={(st) => move(t.id, st)}
 		/>
 	{:else}
 		<Blank>{waitingOnly ? 'Nothing is waiting on anyone.' : 'Nothing open. Add a task, or jot one.'}</Blank>
@@ -100,7 +112,7 @@
 		</button>
 		{#if showDone}
 			{#each order.done as t (t.id)}
-				<Row t="cool" stage="done" href="/work/tasks/{t.id}" title={t.name} meta={meta(t)} trailing="›" />
+				<StageCard t="cool" stage="done" href="/work/tasks/{t.id}" title={t.name} meta={meta(t)} busy={moving} onpick={(st) => move(t.id, st)} />
 			{/each}
 		{/if}
 	{/if}

@@ -87,3 +87,48 @@ export function groupList(book) {
 		.map(([id, g]) => ({ id, name: g.name, kind: g.kind, count: groupMembers(id, book).length }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/**
+ * The Asset home as cards (4 Dec 2026): Money first, set apart; then each
+ * group with its assets inside; then the assets in no group. Money assets
+ * always go to the Money card, whatever group they are in. Each card's
+ * assets are ranked Now → Soon → Later, with Done kept apart. Every group
+ * is shown, even an empty one, so a group just made is there to fill.
+ *
+ * @param {string[]} ids the assets in view (the sphere focus applied)
+ * @param {import('./assets.js').Book} book
+ * @param {(id: string) => unknown} stageOfId
+ * @param {(category: string|undefined) => boolean} isMoney
+ * @returns {{ key: string, name: string, kind: string, href: string|null, money: boolean, open: string[], done: string[] }[]}
+ */
+export function assetHomeCards(ids, book, stageOfId, isMoney) {
+	const rank = { now: 0, soon: 1, later: 2, done: 3 };
+	/** @param {string[]} list */
+	const split = (list) => {
+		const sorted = list
+			.map((id, i) => ({ id, i, r: rank[/** @type {keyof typeof rank} */ (String(stageOfId(id) || 'now'))] ?? 0 }))
+			.sort((a, b) => a.r - b.r || a.i - b.i);
+		return { open: sorted.filter((x) => x.r < 3).map((x) => x.id), done: sorted.filter((x) => x.r === 3).map((x) => x.id) };
+	};
+	const groups = book.groups ?? {};
+	/** @type {string[]} */
+	const money = [];
+	/** @type {Record<string, string[]>} */
+	const inGroup = {};
+	/** @type {string[]} */
+	const loose = [];
+	for (const id of ids) {
+		const a = book.assets[id];
+		if (!a) continue;
+		if (isMoney(a.category)) money.push(id);
+		else if (a.group && groups[a.group]) (inGroup[a.group] ??= []).push(id);
+		else loose.push(id);
+	}
+	const cards = [];
+	if (money.length) cards.push({ key: 'money', name: 'Money', kind: '', href: '/records/money', money: true, ...split(money) });
+	for (const g of groupList(book)) {
+		cards.push({ key: g.id, name: g.name, kind: g.kind, href: `/records/groups/${g.id}`, money: false, ...split(inGroup[g.id] ?? []) });
+	}
+	if (loose.length) cards.push({ key: 'none', name: Object.keys(groups).length ? 'Not in a group' : 'Assets', kind: '', href: null, money: false, ...split(loose) });
+	return cards;
+}

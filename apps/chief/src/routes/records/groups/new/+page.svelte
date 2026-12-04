@@ -7,6 +7,8 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, Field, Note } from '$lib/kit';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
+	import { returnTo } from '$lib/nav.js';
 	import { status } from '$lib/state.svelte.js';
 	import { addGroup } from '$lib/live.js';
 
@@ -20,7 +22,8 @@
 		saving = true;
 		const id = await addGroup({ name, kind });
 		saving = false;
-		if (id) goto(`/records/groups/${id}`);
+		// Back where it was opened from (an asset's page), else the new group.
+		if (id) goto(returnTo($page.url, `/records/groups/${id}`));
 	}
 </script>
 

@@ -92,7 +92,7 @@
 		title={all ? 'All assets' : categoryName(cat)}
 		meta={equityLine(fig)}
 	/>
-	<AddButton href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" />
+	<div class="add-row"><AddButton href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" /></div>
 
 	{#if moneyCat && !unvaluedOnly && !attentionOnly}
 		<Banner
@@ -180,6 +180,10 @@
 </Screen>
 
 <style>
+	.add-row {
+		display: flex;
+		justify-content: flex-end;
+	}
 	.rename {
 		display: flex;
 		flex-direction: column;

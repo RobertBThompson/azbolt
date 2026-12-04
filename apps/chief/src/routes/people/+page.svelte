@@ -25,8 +25,11 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Field, Level, Row, Btn, SourceNote, EmptyLive, SphereTags, StageChip } from '$lib/kit';
-	import { ranked, stageEdge, stageSummary } from '$lib/stages.js';
+	import { AddButton, Alert, Field, Level, Row, SourceNote, EmptyLive, StageChip } from '$lib/kit';
+	import { sphereOf } from '$lib/spheres.js';
+	import { work } from '$lib/state.svelte.js';
+	import { stateOf, taskOrg, taskRows } from '$lib/tasks.js';
+	import { ranked, stageStrength, stageSummary } from '$lib/stages.js';
 	import { saveStage } from '$lib/live.js';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { listPeople, seedDirectory } from '$lib/pb.js';
@@ -47,6 +50,23 @@
 	let query = $state('');
 	let showDone = $state(false);
 	let moving = $state(false);
+
+	/** Open tasks on a Person Org: its own and those it does for others. */
+	const openTasks = $derived(taskRows(work.tasks).filter((t) => stateOf(t) !== 'done'));
+	/** @param {string|null} org */
+	const tasksOf = (org) =>
+		org ? openTasks.filter((t) => taskOrg(t, work.endeavors) === org || t.doneBy === org).length : 0;
+	/**
+	 * The card's left edge takes the colour of the person's first sphere
+	 * (no sphere tags on the card: the sphere switcher is the filter), faded
+	 * by stage.
+	 * @param {any} p
+	 */
+	const edgeOf = (p) => {
+		const key = (p.spheres ?? [])[0];
+		const ink = key ? sphereOf(key).swatch : 'var(--tone-cool)';
+		return `color-mix(in srgb, ${ink} ${stageStrength(p.stage)}%, transparent)`;
+	};
 
 	/** @param {string} id @param {import('$lib/stages.js').Stage} stage */
 	async function move(id, stage) {
@@ -75,8 +95,10 @@
 <svelte:head><title>People · Chief</title></svelte:head>
 
 <Screen search>
-	<LensSwitch label="Directory view" items={LENSES} at="/people" />
-	<Btn t="cool" href="/people/add" label="+ Add person" />
+	<div class="top">
+		<LensSwitch label="Directory view" items={LENSES} at="/people" />
+		<AddButton href="/people/add" label="Add person" />
+	</div>
 	<Field label="Search people" placeholder="Name, role, sphere" bind:value={query} />
 
 	{#await load}
@@ -92,42 +114,43 @@
 			{#snippet card(/** @type {{ item: any, look: any }} */ { item: p, look })}
 				{@const assoc = personOrgOf(p.id, book)}
 				{@const ao = assoc ? /** @type {any} */ (book.orgs[assoc]) : null}
+				{@const n = tasksOf(assoc)}
 				<div
 					class="person edged"
 					class:dim={look.weight < 1}
-					style="--look-o:{look.opacity}; --look-s:{look.scale}; --edge-ink:{stageEdge(p.stage, 'var(--tone-cool)')}"
+					style="--look-o:{look.opacity}; --look-s:{look.scale}; --edge-ink:{edgeOf(p)}"
 				>
-					<!-- Friend | Associate (plan section 6): two halves, each opens its own side. -->
+					<a class="who" href="/people/{p.id}">
+						<span class="nm">{p.name}</span>
+						{#if p.meta}<span class="mt">{p.meta}</span>{/if}
+					</a>
+					<!-- Friend | Associate: one name, two sides. Left opens the person, right their Person Org. -->
 					<div class="halves">
-						<div class="half">
-							<a class="who" href="/people/{p.id}">
-								<span class="side-lb">{BRANCHES.contact.label}</span>
-								<span class="nm">{p.name}</span>
-								{#if p.meta}<span class="mt">{p.meta}</span>{/if}
+						<div class="half" aria-label="{BRANCHES.contact.label} side">
+							<a class="lv" href="/people/{p.id}" aria-label="Friendship with {p.name}">
+								<Level label="Friendship" value={p.friendship} />
 							</a>
-							<Level label="Friendship" value={p.friendship} />
-							<ContactActions phone={p.phone} email={p.email} name={p.name} emailLabel="Personal email" />
+							<ContactActions phone={p.phone} email={p.email} name={p.name} emailLabel="Personal email" show={['phone', 'email']} />
 						</div>
-						<div class="half assoc">
+						<div class="half assoc" aria-label="{BRANCHES.associate.label} side">
 							{#if assoc}
-								<a class="who" href="/organizations/{assoc}">
-									<span class="side-lb">{BRANCHES.associate.label}</span>
-									<span class="nm sm">{ao?.name ?? p.name}</span>
+								<a class="lv" href="/organizations/{assoc}" aria-label="Associate level with {p.name}">
+									<Level label="Associate" value={ao?.associateLevel} />
 								</a>
-								<Level label="Associate" value={ao?.associateLevel} />
-								<ContactActions email={ao?.workEmail ?? ''} name={p.name} emailLabel="Work email" />
+								<div class="assoc-foot">
+									<ContactActions email={ao?.workEmail ?? ''} name={p.name} emailLabel="Work email" show={['email']} />
+									{#if n}<a class="tasks" href="/organizations/{assoc}">{n} {n === 1 ? 'task' : 'tasks'}</a>{/if}
+								</div>
 							{:else}
-								<span class="side-lb">{BRANCHES.associate.label}</span>
-								<span class="mt">No associate side yet. Open {p.first || p.name} to add it.</span>
+								<a class="lv faint" href="/people/{p.id}">Add the associate side</a>
 							{/if}
 						</div>
 					</div>
-					<div class="foot">
-						<SphereTags keys={p.spheres ?? []} size="sm" />
-						{#if source === 'live'}
+					{#if source === 'live'}
+						<div class="foot">
 							<StageChip t="cool" stage={p.stage} name={p.name} busy={moving} onpick={(s) => move(p.id, s)} />
-						{/if}
-					</div>
+						</div>
+					{/if}
 				</div>
 			{/snippet}
 
@@ -182,12 +205,13 @@
 		text-decoration: none;
 		--edge-ink: var(--tone-cool);
 	}
+	/* The stage chip sits at the lower right, as on every ranked card. */
 	.foot {
 		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-		flex-wrap: wrap;
+		justify-content: flex-end;
+	}
+	.foot :global(.stage) {
+		justify-content: flex-end;
 	}
 	/* Close but not in focus: dimmer and smaller, by how close. */
 	.person.dim {
@@ -200,6 +224,12 @@
 	.person.dim .mt {
 		font-size: calc(14.5px * var(--look-s));
 	}
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
 	.halves {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -209,24 +239,41 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 6px;
+		gap: 8px;
 		min-width: 0;
 		padding-right: 12px;
+	}
+	.lv {
+		display: inline-flex;
+		align-items: center;
+		min-height: 32px;
+		color: inherit;
+		text-decoration: none;
+	}
+	.lv.faint {
+		font-size: 13px;
+		color: var(--ink-3);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.assoc-foot {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+	.tasks {
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		text-decoration: none;
+	}
+	.tasks:hover {
+		text-decoration: underline;
 	}
 	.half.assoc {
 		padding: 0 0 0 12px;
 		border-left: 1px solid var(--glass-line);
-	}
-	.side-lb {
-		font-family: var(--font-label);
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--tone-cool);
-	}
-	.nm.sm {
-		font-size: 16px;
 	}
 	.who {
 		max-width: 100%;

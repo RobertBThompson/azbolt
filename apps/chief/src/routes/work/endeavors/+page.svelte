@@ -9,7 +9,9 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Hero, Banner, Filter, Row, Seg, Alert, Btn, Note, SourceNote, Blank } from '$lib/kit';
+	import { Hero, Banner, Row, Seg, Alert, Btn, Note, SourceNote, Blank, StageCard } from '$lib/kit';
+	import { ranked, stageSummary } from '$lib/stages.js';
+	import { saveEndeavorState } from '$lib/live.js';
 	import { page } from '$app/stores';
 	import { currentBook } from '$lib/assets.js';
 	import { focusView } from '$lib/focus.js';
@@ -27,12 +29,17 @@
 	const focused = $derived(
 		focusView(rows, (e) => viewEndeavorSpheres(e, book), shell.sphere, shell.overlaps).map((r) => r.item)
 	);
-	const shownRows = $derived(
-		sortByOrgName(
-			focused.filter((e) => endeavorStateOf(e.state) === active),
-			ORGS
-		)
-	);
+	// One ranked list, Now → Soon → Later, Done apart (plan section 2, option B).
+	const order = $derived(ranked(sortByOrgName(focused, ORGS), (e) => endeavorStateOf(e.state)));
+	const summary = $derived(stageSummary(order.counts));
+	let showDone = $state(false);
+	let moving = $state(false);
+	/** @param {string} id @param {import('$lib/stages.js').Stage} st */
+	async function move(id, st) {
+		moving = true;
+		await saveEndeavorState(id, /** @type {any} */ (st));
+		moving = false;
+	}
 	const hidden = $derived(rows.length - focused.length);
 	/** @param {import('$lib/tasks.js').Endeavor & { id: string }} e */
 	const meta = (e) => {
@@ -50,15 +57,6 @@
 			.join(' · ');
 	};
 
-	/** @type {string} */
-	let active = $state('now');
-	const stageItems = $derived(
-		ENDEAVOR_STATES.map((s) => ({
-			key: s.key,
-			label: s.label,
-			count: focused.filter((e) => endeavorStateOf(e.state) === s.key).length
-		}))
-	);
 	let keep = $state(0);
 	const view = $derived($page.url.searchParams.get('state') ?? 'default');
 </script>
@@ -103,19 +101,30 @@
 		<Note>Nothing is overwritten until you choose. Both versions stay in placement history.</Note>
 	{:else}
 		<Btn t="cool" href="/work/endeavors/new" label="New endeavor" />
-		<Filter label="Stage" items={stageItems} bind:active t="cool" />
-		{#each shownRows as e (e.id)}
-			<Row
+		{#if summary}<p class="stage-counts">{summary}</p>{/if}
+		{#each order.open as e (e.id)}
+			<StageCard
 				t="cool"
+				stage={endeavorStateOf(e.state)}
 				href="/work/endeavors/{e.id}"
 				title={e.name}
-				meta={meta(e)}
-				aside={ORGS[e.org]?.name ?? ''}
-				trailing="›"
+				meta={[ORGS[e.org]?.name ?? '', meta(e)].filter(Boolean).join(' · ')}
+				busy={moving}
+				onpick={(st) => move(e.id, st)}
 			/>
 		{:else}
-			<Blank>Nothing in {ENDEAVOR_STATES.find((s) => s.key === active)?.label ?? 'Now'} yet.</Blank>
+			<Blank>Nothing open yet.</Blank>
 		{/each}
+		{#if order.done.length}
+			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+				{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+			</button>
+			{#if showDone}
+				{#each order.done as e (e.id)}
+					<StageCard t="cool" stage="done" href="/work/endeavors/{e.id}" title={e.name} meta={ORGS[e.org]?.name ?? ''} busy={moving} onpick={(st) => move(e.id, st)} />
+				{/each}
+			{/if}
+		{/if}
 		{#if shell.sphere !== 'all' && hidden}
 			<Note>
 				{hidden} more in organizations whose spheres have no overlap with this one. All spheres shows everyone.
