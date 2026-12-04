@@ -8,33 +8,51 @@
 	import Icon from '$lib/kit/Icon.svelte';
 	import { mailHref, smsHref, telHref } from '$lib/jot-picks.js';
 
-	/** `emailLabel` names the email ("Email at work" on the associate side). */
-	/** @type {{ phone?: string, email?: string, name?: string, emailLabel?: string }} */
-	let { phone = '', email = '', name = '', emailLabel = 'Email' } = $props();
+	/**
+	 * `emailLabel` names the email ("Work email" on the associate side).
+	 * `show` lists which buttons a card always draws ('phone' is call and
+	 * message): one with nothing behind it is drawn very faint and does
+	 * nothing, so the card keeps its shape. Left out, only the buttons with
+	 * something behind them are shown.
+	 * @type {{ phone?: string, email?: string, name?: string, emailLabel?: string, show?: ('phone'|'email')[] }}
+	 */
+	let { phone = '', email = '', name = '', emailLabel = 'Email', show = [] } = $props();
 
 	const tel = $derived(telHref(phone));
 	const sms = $derived(smsHref(phone));
 	const mail = $derived(mailHref(email));
-	const has = $derived(Boolean(tel || sms || mail));
+	const has = $derived(Boolean(tel || sms || mail || show.length));
+	const wantPhone = $derived(Boolean(tel) || show.includes('phone'));
+	const wantMail = $derived(Boolean(mail) || show.includes('email'));
 	const who = $derived(name ? ` ${name}` : '');
 </script>
 
 {#if has}
 	<div class="acts">
-		{#if tel}
-			<a class="act" href={tel} aria-label="Call{who}" title="Call">
-				<Icon name="phone" size={16} />
-			</a>
+		{#if wantPhone}
+			{#if tel}
+				<a class="act" href={tel} aria-label="Call{who}" title="Call">
+					<Icon name="phone" size={16} />
+				</a>
+			{:else}
+				<span class="act off" title="No phone number" aria-hidden="true"><Icon name="phone" size={16} /></span>
+			{/if}
+			{#if sms}
+				<a class="act" href={sms} aria-label="Message{who}" title="Message">
+					<Icon name="message" size={16} />
+				</a>
+			{:else}
+				<span class="act off" title="No phone number" aria-hidden="true"><Icon name="message" size={16} /></span>
+			{/if}
 		{/if}
-		{#if sms}
-			<a class="act" href={sms} aria-label="Message{who}" title="Message">
-				<Icon name="message" size={16} />
-			</a>
-		{/if}
-		{#if mail}
-			<a class="act" href={mail} aria-label="{emailLabel}{who}" title={emailLabel}>
-				<Icon name="mail" size={16} />
-			</a>
+		{#if wantMail}
+			{#if mail}
+				<a class="act" href={mail} aria-label="{emailLabel}{who}" title={emailLabel}>
+					<Icon name="mail" size={16} />
+				</a>
+			{:else}
+				<span class="act off" title="No {emailLabel.toLowerCase()}" aria-hidden="true"><Icon name="mail" size={16} /></span>
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -65,6 +83,14 @@
 		content: '';
 		position: absolute;
 		inset: -6px;
+	}
+	/* Nothing behind it: very faint, and not a button. */
+	.act.off {
+		opacity: 0.22;
+		box-shadow: none;
+	}
+	.act.off::before {
+		display: none;
 	}
 	.act:focus-visible {
 		outline: 2px solid var(--tone-cool);

@@ -1,39 +1,35 @@
 <script>
 	/**
-	 * The Asset home, by UX level.
+	 * The Asset home (4 Dec 2026): group cards.
 	 *
-	 * Level 1 is a calm list of names and a way to add one by name.
-	 * Level 2 ranks them in one list, Now → Soon → Later, each row with
-	 * its stage on its left edge and a small chip to change it; Done is
-	 * kept apart behind "Show done" (4 Dec 2026, plan section 2, option B).
-	 *
-	 * The order down the page (plan 7a): Money set apart, then Groups, then
-	 * Categories, then what is in focus. Level 3 shows the
-	 * organization and category as quiet chips. Level 4 brings Open
-	 * tasks and Recent changes in only once they have something to
-	 * show. Value, Owed and Equity stay a small line to the Dash.
+	 * "Assets" with its "+" beside it, then a card for each whole: Money
+	 * first and in green, set apart from everything else; then each group
+	 * (a book, an app, a property) with its assets inside; then the assets
+	 * in no group. Inside a card the assets are ranked Now → Soon → Later,
+	 * each with its stage chip at the lower right; Done is behind "Show
+	 * done". The sphere switcher at the top is the filter. Open tasks and
+	 * Recent changes come in only once they have something to show.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { AddButton, Alert, Blank, Expander, Row, SectionHead, SourceNote } from '$lib/kit';
-	import { assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
-	import { stageSummary } from '$lib/stages.js';
-	import { groupList } from '$lib/groups.js';
-	import { categoryUse } from '$lib/asset-board.js';
+	import { AddButton, Alert, Blank, Expander, Row, SourceNote, StageCard } from '$lib/kit';
+	import { assetOf, categoryName, currentBook, isMoneyUnit, stageOf, valueWithUnit } from '$lib/assets.js';
+	import { holderOf, assetHomeList, workHint } from '$lib/asset-board.js';
+	import { assetHomeCards } from '$lib/groups.js';
+	import { isMoneyCategory } from '$lib/money.js';
+	import { saveAssetStage } from '$lib/live.js';
 	import { status, shell, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
-	import { assetHomeList, sphereEquity, tokenTotals, workHint } from '$lib/asset-board.js';
 	import { withNext } from '$lib/nav.js';
 	import { sphereName } from '$lib/rows.js';
-	import AssetHomeRow from './AssetHomeRow.svelte';
 
 	let showDone = $state(false);
 	let moreTasks = $state(false);
 	let moreRecent = $state(false);
+	let moving = $state(false);
 	const PEEK = 4;
 
 	const book = $derived(currentBook());
-	const groups = $derived(groupList(book));
-	const cats = $derived(categoryUse(book));
+	const live = $derived(status.source === 'live');
 	const home = $derived(
 		assetHomeList(book, work.tasks, {
 			sphere: shell.sphere,
@@ -43,18 +39,33 @@
 			focusView
 		})
 	);
-	const summary = $derived(stageSummary(/** @type {any} */ (home.stageCounts)));
-	// Inside a sphere each asset counts by its share (step 5); tokens apart.
-	const nowIds = $derived(home.inSphere.filter((id) => stageOf(assetOf(id, book)) === 'now'));
-	const fig = $derived(sphereEquity(nowIds, shell.sphere, new Date(), book));
-	const tokens = $derived(
-		tokenTotals(nowIds, shell.sphere, book)
-			.map((t) => valueWithUnit({ unit: t.unit, value: t.total }))
-			.join(', ')
+	const cards = $derived(
+		assetHomeCards(home.inSphere, book, (id) => stageOf(assetOf(id, book)), (c) => isMoneyCategory(c))
 	);
+	const doneCount = $derived(cards.reduce((n, c) => n + c.done.length, 0));
 	const taskRows = $derived(moreTasks ? home.todo : home.todo.slice(0, PEEK));
 	const recentRows = $derived(moreRecent ? home.recent : home.recent.slice(0, PEEK));
 	const where = $derived(shell.sphere && shell.sphere !== 'all' ? sphereName(shell.sphere) : '');
+
+	/** @param {string} id */
+	function metaOf(id) {
+		const a = assetOf(id, book);
+		if (!a) return '';
+		const holder = holderOf(id, book);
+		return [
+			holder ? `Held by ${holder.name}` : 'Needs an owner',
+			isMoneyCategory(a.category) ? '' : categoryName(a.category, book),
+			a.value != null ? valueWithUnit(a) : ''
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+	/** @param {string} id @param {import('$lib/stages.js').Stage} st */
+	async function move(id, st) {
+		moving = true;
+		await saveAssetStage(id, st);
+		moving = false;
+	}
 
 	/** @param {import('$lib/tasks.js').Task & { id: string }} t */
 	const taskMeta = (t) => [t.when, workHint(t)].filter(Boolean).join(' · ');
@@ -62,70 +73,63 @@
 
 <svelte:head><title>Asset · Chief</title></svelte:head>
 
+{#snippet assetCard(/** @type {string} */ id, /** @type {boolean} */ money)}
+	<StageCard
+		compact
+		t="warm"
+		ink={money ? 'var(--tone-ok)' : ''}
+		href={money ? `/records/money/accounts/${id}` : `/records/assets/${id}`}
+		title={assetOf(id, book)?.name ?? 'Asset'}
+		meta={metaOf(id)}
+		stage={stageOf(assetOf(id, book))}
+		busy={moving}
+		onpick={live ? (st) => move(id, st) : null}
+	/>
+{/snippet}
+
 <Screen>
-	<AddButton href={withNext('/records/assets/new', '/records')} label="Add asset" />
+	<AddButton title="Assets" href={withNext('/records/assets/new', '/records')} label="Add asset" />
 
 	{#if status.error}
 		<Alert title={status.error} />
 	{/if}
 
-	<!-- The total first (design audit H1), then Money set apart and the ways into the rest. -->
-	<a class="equity" href="/?view=dash">
-		<span class="eq-lb">Equity{where ? ' · by share' : ''}</span>
-		<span class="eq-fig">{short(fig.equity)}</span>
-		<span class="eq-meta">Value {short(fig.value.total)} · Owed {short(fig.owed)}{tokens ? ` · ${tokens}` : ''} · Open the Dash ›</span>
-	</a>
-
-	<div class="tiles">
-		<Row t="warm" icon="cash" hue="green" href="/records/money" title="Money" meta="Accounts, balances, payments" trailing="›" />
-		<Row t="warm" icon="asset" hue="clay" href="/records/ownership" title="Ownership" meta="Who holds what" trailing="›" />
-	</div>
-
-	<SectionHead label="Groups" t="warm" count={groups.length || null} />
-	{#each groups as g (g.id)}
-		<Row t="warm" href="/records/groups/{g.id}" title={g.name} meta={[g.kind, `${g.count} ${g.count === 1 ? 'asset' : 'assets'}`].filter(Boolean).join(' · ')} trailing="›" />
-	{:else}
-		<p class="aside">A group gathers the assets of one whole across categories: a book, an app, a property. Each asset keeps its own category and owners.</p>
-	{/each}
-	{#if status.source === 'live'}
-		<a class="new-group" href="/records/groups/new">+ New group</a>
-	{/if}
-
-	{#if cats.length}
-		<Expander label="Categories" t="warm" count={cats.length} open={false}>
-			{#each cats as c (c.id)}
-				<Row t="warm" href={c.id === 'money' ? '/records/money' : `/records/assets/in/${c.id}`} title={c.name} meta="{c.count} {c.count === 1 ? 'asset' : 'assets'}" trailing="›" />
-			{/each}
-		</Expander>
-	{/if}
-
-	<SectionHead label="In focus" t="warm" />
-	{#if home.emptySphere}
-		<Blank>Name your first asset. A name is enough.</Blank>
-	{:else}
-		{#if summary}<p class="stage-counts">{summary}</p>{/if}
-		{#if !home.listed.length}
-			<Blank>Nothing open. Everything here is done.</Blank>
-		{:else}
-			<div class="list">
-				{#each home.listed as id (id)}
-					<AssetHomeRow {id} {book} focus={shell.sphere} />
-				{/each}
-			</div>
-		{/if}
-		{#if home.done.length}
-			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
-				{showDone ? 'Hide done' : `Show done (${home.done.length})`}
-			</button>
-			{#if showDone}
-				<div class="list">
-					{#each home.done as id (id)}
-						<AssetHomeRow {id} {book} focus={shell.sphere} />
-					{/each}
+	{#each cards as c (c.key)}
+		<section class="gcard" class:money={c.money} aria-label={c.name}>
+			{#if c.href}
+				<a class="ghead" href={c.href}>
+					<span class="gname">{c.name}</span>
+					<span class="gmeta">{[c.kind, `${c.open.length} ${c.open.length === 1 ? 'asset' : 'assets'}`].filter(Boolean).join(' · ')} ›</span>
+				</a>
+			{:else}
+				<div class="ghead">
+					<span class="gname">{c.name}</span>
+					<span class="gmeta">{c.open.length} {c.open.length === 1 ? 'asset' : 'assets'}</span>
 				</div>
 			{/if}
+			{#each c.open as id (id)}
+				{@render assetCard(id, c.money)}
+			{:else}
+				<p class="gempty">Nothing here yet. Open an asset and choose this group.</p>
+			{/each}
+			{#if showDone}
+				{#each c.done as id (id)}
+					{@render assetCard(id, c.money)}
+				{/each}
+			{/if}
+		</section>
+	{:else}
+		<Blank>Name your first asset. A name is enough.</Blank>
+	{/each}
+
+	<div class="actions">
+		{#if live}<a class="quiet" href="/records/groups/new">+ New group</a>{/if}
+		{#if doneCount}
+			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+				{showDone ? 'Hide done' : `Show done (${doneCount})`}
+			</button>
 		{/if}
-	{/if}
+	</div>
 
 	{#if where && home.hidden > 0}
 		<p class="aside">{home.hidden} more {home.hidden === 1 ? 'asset is' : 'assets are'} in other spheres.</p>
@@ -157,52 +161,71 @@
 		</Expander>
 	{/if}
 
+	<nav class="jumps" aria-label="More in Asset">
+		<a href="/records/money">Money accounts</a>
+		<a href="/records/ownership">Ownership</a>
+		<a href="/records/assets">Categories and totals</a>
+	</nav>
 	<SourceNote source={status.source} />
 </Screen>
 
 <style>
-	.equity:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-	}
-	.equity {
+	/* A whole, as one card with its assets inside. Money is green. */
+	.gcard {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 14px 18px;
+		gap: 6px;
+		padding: 12px;
 		border-radius: var(--r-md);
-		border: 1px solid var(--glass-line);
-		background: var(--glass);
-		box-shadow: var(--glass-shadow);
-		color: var(--ink);
+		border: 1px solid rgba(255, 255, 255, 0.28);
+		background: rgba(255, 255, 255, 0.1);
+		--pane-line: rgba(30, 20, 90, 0.08);
+		--pane-shadow: none;
+	}
+	.gcard.money {
+		background: linear-gradient(180deg, rgba(39, 111, 68, 0.55), rgba(34, 96, 59, 0.35));
+		border-color: rgba(160, 230, 190, 0.45);
+	}
+	.ghead {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 2px 4px 4px;
+		color: var(--on-field);
 		text-decoration: none;
+		text-shadow: var(--on-field-shade);
 	}
-	.eq-lb {
-		font-family: var(--font-label);
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-3);
-	}
-	.eq-fig {
+	.gname {
 		font-family: var(--font-display);
-		font-size: 34px;
-		font-weight: 800;
-		line-height: 1.1;
-		font-variant-numeric: tabular-nums;
+		font-size: 19px;
+		font-weight: 700;
 	}
-	.eq-meta {
-		font-size: 14px;
-		color: var(--ink-2);
+	.gmeta {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		white-space: nowrap;
 	}
-	.tiles {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-		gap: 8px;
+	a.ghead:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+		border-radius: 6px;
 	}
-	.new-group {
-		align-self: flex-start;
+	.gempty {
+		margin: 0 4px;
+		font-size: 13.5px;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+	.quiet {
 		padding: 6px 4px;
 		font-size: 14px;
 		font-weight: 700;
@@ -210,11 +233,6 @@
 		text-shadow: var(--on-field-shade);
 		text-decoration: underline;
 		text-underline-offset: 3px;
-	}
-	.list {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
 	}
 	.aside {
 		margin: 2px 4px 0;
@@ -239,5 +257,19 @@
 	.more:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
+	}
+	.jumps {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 16px;
+		padding: 8px 4px 0;
+	}
+	.jumps a {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 </style>

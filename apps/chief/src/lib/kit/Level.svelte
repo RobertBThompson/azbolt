@@ -1,24 +1,20 @@
 <script>
 	/**
-	 * A 1–10 level shown small: ten pips, the set ones filled, and the
-	 * number in words for screen readers. Not set reads "Not set".
-	 * Friendship on the Friend side, Associate on the Associate side.
+	 * A 1–10 level as ten bars, the set ones filled (People cards: how
+	 * close a friend, how strong an associate). Not set shows ten faint
+	 * bars, so the card keeps its shape. The number is read out to
+	 * screen readers.
 	 */
 	/** @type {{ label: string, value: number|null|undefined }} */
 	let { label, value } = $props();
 	const n = $derived(typeof value === 'number' && value >= 1 && value <= 10 ? value : 0);
 </script>
 
-<span class="level" role="img" aria-label="{label}: {n ? `${n} of 10` : 'not set'}">
-	<span class="lb" aria-hidden="true">{label}</span>
-	{#if n}
-		<span class="pips" aria-hidden="true">
-			{#each Array.from({ length: 10 }, (_, i) => i) as i (i)}<span class="pip" class:on={i < n}></span>{/each}
-		</span>
-		<span class="num" aria-hidden="true">{n}/10</span>
-	{:else}
-		<span class="unset" aria-hidden="true">Not set</span>
-	{/if}
+<span class="level" class:unset={!n} role="img" aria-label="{label}: {n ? `${n} of 10` : 'not set'}">
+	<span class="bars" aria-hidden="true">
+		{#each Array.from({ length: 10 }, (_, i) => i) as i (i)}<span class="bar" class:on={i < n}></span>{/each}
+	</span>
+	{#if n}<span class="num" aria-hidden="true">{n}</span>{/if}
 </span>
 
 <style>
@@ -26,30 +22,29 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 13px;
-		color: var(--ink-3);
+		min-height: 20px;
 	}
-	.lb {
-		font-weight: 700;
-	}
-	.pips {
+	.bars {
 		display: inline-flex;
+		align-items: flex-end;
 		gap: 2px;
 	}
-	.pip {
-		width: 5px;
-		height: 10px;
+	.bar {
+		width: 6px;
+		height: 16px;
 		border-radius: 2px;
-		background: color-mix(in srgb, var(--tone-cool) 18%, transparent);
+		background: color-mix(in srgb, var(--level-ink, var(--tone-cool)) 16%, transparent);
 	}
-	.pip.on {
-		background: var(--tone-cool);
+	.bar.on {
+		background: var(--level-ink, var(--tone-cool));
+	}
+	.unset .bar {
+		background: color-mix(in srgb, var(--ink-3) 12%, transparent);
 	}
 	.num {
+		font-size: 13px;
 		font-weight: 700;
 		color: var(--ink-2);
-	}
-	.unset {
-		font-style: italic;
+		font-variant-numeric: tabular-nums;
 	}
 </style>

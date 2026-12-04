@@ -104,7 +104,7 @@
 		<Btn primary={false} label="Import from a spreadsheet" />
 	{:else}
 		<PageHead title="Assets" meta="{count} {count === 1 ? 'asset' : 'assets'}" />
-		<AddButton href="/records/assets/new" label="Add asset" />
+		<div class="add-row"><AddButton href="/records/assets/new" label="Add asset" /></div>
 		<Stats
 			items={[
 				// Short figures so a seven-figure sum fits its tile; the full amounts
@@ -169,6 +169,10 @@
 </Screen>
 
 <style>
+	.add-row {
+		display: flex;
+		justify-content: flex-end;
+	}
 	.quiet {
 		margin: 0 2px 8px;
 		font-size: 14.5px;

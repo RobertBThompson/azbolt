@@ -195,6 +195,19 @@
 		<PageHead plain eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
 		{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
 		<SphereTags keys={assetSpheres(id)} />
+		<!-- Its group: the whole it belongs to on the Asset home (a book, an app, a property). -->
+		{#if status.source === 'live'}
+			<div class="group-pick">
+				{#if groupOptions.length}
+					<Select label="Group" options={groupOptions} placeholder="Not in a group" bind:value={groupPick} onchange={pickGroup} />
+				{:else}
+					<p class="group-none">Not in a group yet.</p>
+				{/if}
+				<a class="add-part" href={withNext('/records/groups/new', `/records/assets/${id}`)}>+ New group</a>
+			</div>
+		{:else if a.group && currentBook().groups?.[a.group]}
+			<Row t="warm" href="/records/groups/{a.group}" title="Group" meta={currentBook().groups?.[a.group]?.name ?? ''} trailing="›" />
+		{/if}
 
 		<Tabs
 			items={ASSET_STAGES.map((s) => s.label)}
@@ -281,13 +294,6 @@
 		{/if}
 		{#if status.source === 'live'}
 			<a class="add-part" href={withNext(`/records/assets/new?parent=${id}${a.group ? `&group=${a.group}` : ''}`, `/records/assets/${id}`)}>+ Add a part</a>
-			{#if groupOptions.length}
-				<Select label="Group" options={groupOptions} placeholder="Not in a group" bind:value={groupPick} onchange={pickGroup} />
-			{:else}
-				<a class="add-part" href="/records/groups/new">+ Start a group (a book, an application, a property)</a>
-			{/if}
-		{:else if a.group && currentBook().groups?.[a.group]}
-			<Row t="warm" href="/records/groups/{a.group}" title="Group" meta={currentBook().groups?.[a.group]?.name ?? ''} trailing="›" />
 		{/if}
 		{#if a.tangibility === 'Tangible'}
 			<Row
@@ -382,6 +388,17 @@
 </Screen>
 
 <style>
+	.group-pick {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.group-none {
+		margin: 0 4px;
+		font-size: 14px;
+		color: var(--on-field-2);
+		text-shadow: var(--on-field-shade);
+	}
 	.add-part {
 		align-self: flex-start;
 		padding: 6px 4px;
