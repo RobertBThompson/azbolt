@@ -14,7 +14,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { currentBook } from '$lib/assets.js';
-	import { displaySphereName } from '$lib/foundations.js';
+	import { sphereLabel as capsName } from '$lib/rows.js';
 	import { PLAN_SECTIONS, orgsInSphere, planOrg, sectionLabel } from '$lib/plans.js';
 	import { sphereOf } from '$lib/spheres.js';
 	import { status, work } from '$lib/state.svelte.js';
@@ -24,7 +24,7 @@
 	const plan = $derived(work.plans[id]);
 	const book = $derived(currentBook());
 	const live = $derived(status.source === 'live');
-	const sphereLabel = $derived(plan?.sphere ? displaySphereName(sphereOf(plan.sphere).name) : 'All spheres');
+	const sphereLabel = $derived(plan?.sphere ? capsName(sphereOf(plan.sphere).name) : 'All spheres');
 	const target = $derived(plan ? planOrg(plan, book) : '');
 	const orgChoices = $derived(
 		plan
@@ -85,14 +85,14 @@
 	const sectionOptions = PLAN_SECTIONS.map((s) => ({ value: s.key, label: s.label }));
 </script>
 
-<svelte:head><title>{plan ? plan.title : 'Business plan'} · Chief</title></svelte:head>
+<svelte:head><title>{plan ? plan.title : 'Perfection Plan'} · Chief</title></svelte:head>
 
 <Screen back="/sphere" backLabel="Back to Sphere" nav={false}>
 	{#if !plan}
 		<Banner title="This plan is not here" meta="It may have been removed, or it belongs to another account." />
 		<Btn t="cool" href="/sphere" label="Back to Sphere" />
 	{:else}
-		<p class="eyebrow">Business plan · {sphereLabel}</p>
+		<p class="eyebrow">Perfection Plan · {sphereLabel}</p>
 		<Field label="Plan title" bind:value={title} />
 		<Field label="Purpose" lines={2} placeholder="One or two sentences" bind:value={purpose} />
 		<Btn t="warm" primary={false} label={busy ? 'Saving…' : saved ? 'Saved' : 'Save'} onclick={saveBasics} disabled={!title.trim() || busy} />

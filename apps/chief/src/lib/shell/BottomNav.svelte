@@ -5,21 +5,25 @@
 
 	/* The columns and offsets place the tabs along the mobile curve. */
 	const tabs = [
-		{ label: 'Sphere', href: '/sphere', icon: 'globe', column: 1, y: 30 },
+		{ label: 'Sphere', href: '/sphere?hub=1', icon: 'globe', column: 1, y: 30 },
 		{ label: 'Action', href: '/work', icon: 'action', column: 2, y: 15 },
 		{ label: 'People', href: '/people', icon: 'people', column: 4, y: 15 },
 		{ label: 'Asset', href: '/records', icon: 'asset', column: 5, y: 30 }
 	];
-	// Documents is a prototype check, not offered on real records.
-	const shortcuts = $derived([
-		{ label: 'Notes', href: '/notes', icon: 'notes' },
-		...(status.source === 'live' ? [] : [{ label: 'Documents', href: '/documents', icon: 'doc' }])
-	]);
+	// Three circles in an arc under the mark: Notes, the Game (red, not
+	// built yet) lowest in the middle, Calendar. Documents left the bar;
+	// it is reached from an asset's Claims & files.
+	const shortcuts = [
+		{ label: 'Notes', href: '/notes', icon: 'notes', tone: '' },
+		{ label: 'Game', href: '/game', icon: 'game', tone: 'red' },
+		{ label: 'Calendar', href: '/work/calendar', icon: 'calendar', tone: '' }
+	];
 
 	/** @param {string} href */
 	function active(href) {
 		const path = $page.url.pathname;
 		if (href === '/') return path === '/';
+		if (href.startsWith('/sphere')) href = '/sphere';
 		// Notes and Documents belong to the Sphere branch without living
 		// under its path, so Sphere stays current while they are open.
 		if (href === '/sphere') {
@@ -112,6 +116,7 @@
 			{#each shortcuts as shortcut (shortcut.href)}
 				<a
 					href={shortcut.href}
+					class:red={shortcut.tone === 'red'}
 					aria-label={shortcut.label}
 					aria-current={$page.url.pathname === shortcut.href ? 'page' : undefined}
 				>
@@ -254,17 +259,17 @@
 		grid-column: 3;
 		grid-row: 1;
 		justify-self: center;
-		margin-top: 50px;
+		margin-top: 46px;
 		display: flex;
-		/* Wide enough that the two read as a pair flanking the mark
-		   rather than a stack under it. */
-		gap: 26px;
+		align-items: flex-start;
+		/* Three in an arc under the mark: the middle one sits lowest. */
+		gap: 6px;
 	}
 	.quick a {
-		width: 31px;
-		height: 31px;
-		min-height: 31px;
-		min-width: 31px;
+		width: 30px;
+		height: 30px;
+		min-height: 30px;
+		min-width: 30px;
 		padding: 0;
 		border-radius: 50%;
 		display: grid;
@@ -277,6 +282,18 @@
 			0 0 0 2px rgba(255, 255, 255, 0.8),
 			0 7px 14px -4px rgba(29, 72, 119, 0.9),
 			0 0 14px rgba(96, 156, 236, 0.5);
+	}
+	.quick a:nth-child(2) {
+		margin-top: 12px;
+	}
+	.quick a.red {
+		background: radial-gradient(circle at 34% 22%, #f2b0b0 0%, #c23a3a 38%, #4a1414 100%);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.65),
+			inset 0 -5px 8px -5px rgba(60, 8, 8, 0.7),
+			0 0 0 2px rgba(255, 255, 255, 0.8),
+			0 7px 14px -4px rgba(119, 29, 29, 0.9),
+			0 0 14px rgba(236, 96, 96, 0.5);
 	}
 	.quick a[aria-current='page'] {
 		box-shadow:

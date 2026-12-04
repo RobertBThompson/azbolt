@@ -152,6 +152,15 @@ export const sphereKey = (name) => String(name ?? '').trim().toLowerCase();
 export const sphereName = (key) => sphereKey(key).replace(/\b\w/g, (c) => c.toUpperCase());
 
 /**
+ * A sphere's name as stored and shown: capitals, spaces tidied
+ * ("sba" → "SBA", " australian  rugby " → "AUSTRALIAN RUGBY"). Every
+ * sphere is saved this way (4 Dec 2026 decision), and older rows saved
+ * title-cased are shown this way too, so "Sba" reads "SBA".
+ * @param {string} name
+ */
+export const sphereLabel = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+
+/**
  * @param {Record<string, any>[]} rows `spheres` rows
  */
 export function spheresFromRows(rows) {

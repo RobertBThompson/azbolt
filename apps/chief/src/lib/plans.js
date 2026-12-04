@@ -137,7 +137,7 @@ export function nextParagraphId(list) {
  */
 export function pushName(text) {
 	const t = String(text ?? '').replace(/\s+/g, ' ').trim();
-	if (!t) return 'From the business plan';
+	if (!t) return 'From the Perfection Plan';
 	const first = (t.match(/^.*?[.!?](\s|$)/)?.[0] ?? t).trim().replace(/[.!?]$/, '');
 	if (first.length <= 60) return first;
 	const cut = first.slice(0, 60);

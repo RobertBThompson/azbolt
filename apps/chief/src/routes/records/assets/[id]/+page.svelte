@@ -174,173 +174,196 @@
 <svelte:head><title>{a.name} · Chief</title></svelte:head>
 
 <Screen back="/records/assets/in/{a.category}" backLabel="Back to {a.category === 'money' ? 'Money' : categoryName(a.category)}" nav={false}>
-	<PageHead eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
-	{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
-	<SphereTags keys={assetSpheres(id)} />
+	<section class="blk">
+		<PageHead eyebrow={categoryName(a.category)} title={a.name} meta={headMeta} />
+		{#if marks.length}<Chips t="warm" items={marks} active={-1} />{/if}
+		<SphereTags keys={assetSpheres(id)} />
 
-	<Tabs
-		items={ASSET_STAGES.map((s) => s.label)}
-		active={at < 0 ? 0 : at}
-		onpick={(i) => moveStage(ASSET_STAGES[i].key)}
-	/>
-	{#if stageOf(a) === 'done'}
-		<Banner title="Done" meta="No longer an asset. The record and its history stay." />
-	{:else if why.length}
-		<Alert title="Needs attention" meta={why.join(' · ')} />
-	{/if}
-
-	<Row
-		t="warm"
-		href={ownerHref}
-		title="Owner"
-		meta={owners.length ? ownerMeta : 'Nobody has been written down as its owner'}
-		trailing={owners.length ? '›' : 'Add'}
-	/>
-	{#each control as r (r.node.id)}
-		<Row
-			t="cool"
-			href="/organizations/{r.node.id}"
-			title="Control · {ORGS[r.node.id]?.name ?? 'Organization'}"
-			meta={r.direct ? r.note || 'Decides and manages' : `Through ${r.via.join(' → ')}`}
-			trailing="›"
+		<Tabs
+			items={ASSET_STAGES.map((s) => s.label)}
+			active={at < 0 ? 0 : at}
+			onpick={(i) => moveStage(ASSET_STAGES[i].key)}
 		/>
-	{/each}
-	{#if shareText}
-		<Row t="warm" title="Counted in {sphereName(shell.sphere)}" meta={shareText} />
-	{/if}
-	<Facts
-		items={!isMoneyUnit(a)
-			? [
-					{ label: 'Value', value: valueWithUnit(a) },
-					{ label: 'Counted in', value: `${ASSET_UNITS.find((u) => u.key === a.unit)?.label ?? a.unit} · never added to money totals` }
-				]
-			: isMoneyCategory(a.category)
-			? [
-					{ label: 'Balance', value: valueFact },
-					{ label: 'Owed against it', value: money(fig.owed) },
-					...(fig.value === null
-						? []
-						: [{ label: 'Equity (after debts)', value: money(fig.equity ?? fig.value) }])
-				]
-			: [
-					{ label: 'Value', value: valueFact },
-					{ label: 'Owed against it', value: money(fig.owed) },
-					{
-						label: 'Equity (after debts)',
-						value: fig.equity === null ? '—' : money(fig.equity)
-					}
-				]}
-	/>
-	<Btn t="warm" href={withNext(`/records/assets/${id}/valuation`, `/records/assets/${id}`)} label="Update value" />
-	<Btn primary={false} href="/records/assets/{id}/edit" label="Edit asset" />
-	{#if parent && parentAsset}
+		{#if stageOf(a) === 'done'}
+			<Banner title="Done" meta="No longer an asset. The record and its history stay." />
+		{:else if why.length}
+			<Alert title="Needs attention" meta={why.join(' · ')} />
+		{/if}
+	</section>
+	<section class="blk">
 		<Row
 			t="warm"
-			href="/records/assets/{parent}"
-			title="Part of"
-			meta="{parentAsset.name} · {valueModeOf(parentAsset) === 'whole'
-				? 'valued as a whole'
-				: 'adds up its parts'}"
-			trailing="›"
+			href={ownerHref}
+			title="Owner"
+			meta={owners.length ? ownerMeta : 'Nobody has been written down as its owner'}
+			trailing={owners.length ? '›' : 'Add'}
 		/>
-	{/if}
-	{#if parts.length}
-		<SectionHead label="Parts" t="warm" count={parts.length} />
-		{#each parts as p (p.id)}
+		{#each control as r (r.node.id)}
 			<Row
-				t="warm"
-				href="/records/assets/{p.id}"
-				title={p.name}
-				meta={p.value === null ? 'No value recorded' : money(p.value)}
-				flag={p.value === null && byParts ? 'Needs value' : ''}
+				t="cool"
+				href="/organizations/{r.node.id}"
+				title="Control · {ORGS[r.node.id]?.name ?? 'Organization'}"
+				meta={r.direct ? r.note || 'Decides and manages' : `Through ${r.via.join(' → ')}`}
 				trailing="›"
 			/>
 		{/each}
-		{#if !byParts}
-			<Blank>Valued as a whole: the parts’ own figures are shown, not added again.</Blank>
+		{#if shareText}
+			<Row t="warm" title="Counted in {sphereName(shell.sphere)}" meta={shareText} />
 		{/if}
-	{/if}
-	{#if a.tangibility === 'Tangible'}
-		<Row
-			t="warm"
-			href={status.source === 'live' ? null : `/records/assets/${id}/movement`}
-			title={status.source === 'live' ? 'Storage' : 'Storage and movement'}
-			meta={a.storage || 'Not recorded'}
-			trailing={status.source === 'live' ? '' : a.movement ? '⚠' : '›'}
+		<Facts
+			items={!isMoneyUnit(a)
+				? [
+						{ label: 'Value', value: valueWithUnit(a) },
+						{ label: 'Counted in', value: `${ASSET_UNITS.find((u) => u.key === a.unit)?.label ?? a.unit} · never added to money totals` }
+					]
+				: isMoneyCategory(a.category)
+				? [
+						{ label: 'Balance', value: valueFact },
+						{ label: 'Owed against it', value: money(fig.owed) },
+						...(fig.value === null
+							? []
+							: [{ label: 'Equity (after debts)', value: money(fig.equity ?? fig.value) }])
+					]
+				: [
+						{ label: 'Value', value: valueFact },
+						{ label: 'Owed against it', value: money(fig.owed) },
+						{
+							label: 'Equity (after debts)',
+							value: fig.equity === null ? '—' : money(fig.equity)
+						}
+					]}
 		/>
-	{/if}
-
-	<SectionHead label="Owed against it" t="warm" count={owed.length} />
-	{#each owed as l (l.id)}
-		<Row
-			t="warm"
-			href={withNext(`/records/money/liabilities/${l.id}`, `/records/assets/${id}`)}
-			title={l.name}
-			meta="{money(l.balance)} left · {l.lender ? ORGS[l.lender]?.name : 'lender not linked'}"
-			trailing="›"
-		/>
-	{:else}
-		<Blank>Nothing is owed against it.</Blank>
-	{/each}
-	<Btn t="warm" href={loanHref} label="Add a loan or mortgage against this" />
-	<Btn t="cool" href={withNext(`/work/tasks/new?asset=${id}`, `/records/assets/${id}`)} label="Add a task for this asset" />
-
-	<SectionHead label="Linked endeavors" t="cool" count={a.endeavors.length} />
-	{#each a.endeavors as e (e)}
-		<Row
-			t="cool"
-			href="/work/endeavors/{e}"
-			title={ENDEAVORS[e]?.name ?? e}
-			meta={ENDEAVORS[e]?.next ? `Next: ${ENDEAVORS[e].next}` : ''}
-			trailing="↗"
-		/>
-	{:else}
-		<Blank>Not tied to an endeavor.</Blank>
-	{/each}
-
-	<SectionHead label="Timeline" t="warm" count={history.length} />
-	{#each history.slice(0, 3) as h (h.key)}
-		<Row t="warm" title={h.line || h.type} meta={h.when} />
-	{:else}
-		<Blank>Nothing recorded yet.</Blank>
-	{/each}
-	{#if history.length > 3}
-		<Btn primary={false} href="/records/assets/{id}/timeline" label="Whole timeline" />
-	{/if}
-
-	<SectionHead label="Claims & files" t="warm" count={a.claims.length} />
-	{#each a.claims as c (c.kind)}
-		<Row
-			t="warm"
-			href="/records/assets/{id}/proof"
-			title={c.kind}
-			meta={c.detail}
-			trailing={c.verified ? '✓' : '—'}
-		/>
-	{:else}
-		<Blank>No proof on file yet. Add a deed, title or other document if you have one.</Blank>
-	{/each}
-	<Btn primary={false} href="/records/assets/{id}/proof/new" label="Add proof" />
-
-	<SectionHead label="Attributes" t="warm" />
-	<Facts items={facts} />
-	<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
-
-	{#if status.source === 'live'}
-		{#if lastMoney}
-			<Note>{LAST_MONEY_MESSAGE}</Note>
-		{:else}
-			<ConfirmDelete
-				label="Delete asset"
-				title="Delete {a.name}?"
-				meta="Its valuations, claims and ownership links go with it. If another asset, jot or liability still points at it, Chief will say so."
-				busy={deleting}
-				error={status.error}
-				blocked={status.blocked}
-				onunlink={() => remove({ unlink: true })}
-				onconfirm={remove}
+		<Btn t="warm" href={withNext(`/records/assets/${id}/valuation`, `/records/assets/${id}`)} label="Update value" />
+		<Btn primary={false} href="/records/assets/{id}/edit" label="Edit asset" />
+		{#if parent && parentAsset}
+			<Row
+				t="warm"
+				href="/records/assets/{parent}"
+				title="Part of"
+				meta="{parentAsset.name} · {valueModeOf(parentAsset) === 'whole'
+					? 'valued as a whole'
+					: 'adds up its parts'}"
+				trailing="›"
 			/>
 		{/if}
-	{/if}
-	<Btn t="ai" primary={false} href="/jot" label="Jot an asset update" />
+		{#if parts.length}
+			<SectionHead label="Parts" t="warm" count={parts.length} />
+			{#each parts as p (p.id)}
+				<Row
+					t="warm"
+					href="/records/assets/{p.id}"
+					title={p.name}
+					meta={p.value === null ? 'No value recorded' : money(p.value)}
+					flag={p.value === null && byParts ? 'Needs value' : ''}
+					trailing="›"
+				/>
+			{/each}
+			{#if !byParts}
+				<Blank>Valued as a whole: the parts’ own figures are shown, not added again.</Blank>
+			{/if}
+		{/if}
+		{#if a.tangibility === 'Tangible'}
+			<Row
+				t="warm"
+				href={status.source === 'live' ? null : `/records/assets/${id}/movement`}
+				title={status.source === 'live' ? 'Storage' : 'Storage and movement'}
+				meta={a.storage || 'Not recorded'}
+				trailing={status.source === 'live' ? '' : a.movement ? '⚠' : '›'}
+			/>
+		{/if}
+	</section>
+	<section class="blk">
+		<SectionHead label="Owed against it" t="warm" count={owed.length} />
+		{#each owed as l (l.id)}
+			<Row
+				t="warm"
+				href={withNext(`/records/money/liabilities/${l.id}`, `/records/assets/${id}`)}
+				title={l.name}
+				meta="{money(l.balance)} left · {l.lender ? ORGS[l.lender]?.name : 'lender not linked'}"
+				trailing="›"
+			/>
+		{:else}
+			<Blank>Nothing is owed against it.</Blank>
+		{/each}
+		<Btn t="warm" href={loanHref} label="Add a loan or mortgage against this" />
+		<Btn t="cool" href={withNext(`/work/tasks/new?asset=${id}`, `/records/assets/${id}`)} label="Add a task for this asset" />
+	</section>
+	<section class="blk">
+		<SectionHead label="Linked endeavors" t="cool" count={a.endeavors.length} />
+		{#each a.endeavors as e (e)}
+			<Row
+				t="cool"
+				href="/work/endeavors/{e}"
+				title={ENDEAVORS[e]?.name ?? e}
+				meta={ENDEAVORS[e]?.next ? `Next: ${ENDEAVORS[e].next}` : ''}
+				trailing="↗"
+			/>
+		{:else}
+			<Blank>Not tied to an endeavor.</Blank>
+		{/each}
+	</section>
+	<section class="blk">
+		<SectionHead label="Timeline" t="warm" count={history.length} />
+		{#each history.slice(0, 3) as h (h.key)}
+			<Row t="warm" title={h.line || h.type} meta={h.when} />
+		{:else}
+			<Blank>Nothing recorded yet.</Blank>
+		{/each}
+		{#if history.length > 3}
+			<Btn primary={false} href="/records/assets/{id}/timeline" label="Whole timeline" />
+		{/if}
+	</section>
+	<section class="blk">
+		<SectionHead label="Claims & files" t="warm" count={a.claims.length} />
+		{#each a.claims as c (c.kind)}
+			<Row
+				t="warm"
+				href="/records/assets/{id}/proof"
+				title={c.kind}
+				meta={c.detail}
+				trailing={c.verified ? '✓' : '—'}
+			/>
+		{:else}
+			<Blank>No proof on file yet. Add a deed, title or other document if you have one.</Blank>
+		{/each}
+		<Btn primary={false} href="/records/assets/{id}/proof/new" label="Add proof" />
+	</section>
+	<section class="blk">
+		<SectionHead label="Attributes" t="warm" />
+		<Facts items={facts} />
+		<Btn primary={false} href="/records/assets/{id}/details" label="Edit attributes" />
+	</section>
+	<section class="blk">
+		{#if status.source === 'live'}
+			{#if lastMoney}
+				<Note>{LAST_MONEY_MESSAGE}</Note>
+			{:else}
+				<ConfirmDelete
+					label="Delete asset"
+					title="Delete {a.name}?"
+					meta="Its valuations, claims and ownership links go with it. If another asset, jot or liability still points at it, Chief will say so."
+					busy={deleting}
+					error={status.error}
+					blocked={status.blocked}
+					onunlink={() => remove({ unlink: true })}
+					onconfirm={remove}
+				/>
+			{/if}
+		{/if}
+		<Btn t="ai" primary={false} href="/jot" label="Jot an asset update" />
+	</section>
 </Screen>
+
+<style>
+	/* Each section (its head and its rows) holds together at 6px; the
+	   sections sit 12px apart, so where one ends and the next starts reads
+	   at a glance. */
+	.blk {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.blk + .blk {
+		margin-top: 1px;
+	}
+</style>

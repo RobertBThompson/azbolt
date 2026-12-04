@@ -32,3 +32,4 @@ apps/*/static/icons/
 # be committed, or the server builds an app whose home-screen icon is
 # whatever placeholder happens to be lying around.
 !apps/chief/static/icons/
+vite.config.js.timestamp-*

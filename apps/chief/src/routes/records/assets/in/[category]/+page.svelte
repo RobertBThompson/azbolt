@@ -17,7 +17,7 @@
 	 * where every "N without a value" in a total leads.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { PageHead, Field, Row, Banner, Btn, Note, Blank } from '$lib/kit';
+	import { AddButton, PageHead, Field, Row, Banner, Btn, Note, Blank } from '$lib/kit';
 	import { page } from '$app/stores';
 	import {
 		activeAssets,
@@ -77,7 +77,7 @@
 		title={all ? 'All assets' : categoryName(cat)}
 		meta={equityLine(fig)}
 	/>
-	<Btn t="warm" href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" />
+	<AddButton href="/records/assets/new{all ? '' : `?category=${cat}`}" label="Add asset" />
 
 	{#if moneyCat && !unvaluedOnly && !attentionOnly}
 		<Banner

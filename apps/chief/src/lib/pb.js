@@ -7,7 +7,7 @@ import {
 	personFromRow,
 	personToRow,
 	sphereKey,
-	sphereName,
+	sphereLabel,
 	spheresFromRows
 } from './rows.js';
 
@@ -257,7 +257,7 @@ export async function ensureSpheres(wanted) {
 	const have = new Set(rows.map((r) => sphereKey(r.name)));
 	for (const key of [...new Set(wanted.map(sphereKey))].filter((k) => k && k !== 'all')) {
 		if (have.has(key)) continue;
-		rows.push(await pb.collection('spheres').create({ name: sphereName(key), owner }));
+		rows.push(await pb.collection('spheres').create({ name: sphereLabel(key), owner }));
 		have.add(key);
 	}
 	return spheresFromRows(rows).idOf;
@@ -269,9 +269,19 @@ export async function ensureSpheres(wanted) {
  */
 export function createSphere(name, parent = '') {
 	/** @type {Record<string, string>} */
-	const row = { name: sphereName(name), owner: ownerId() };
+	const row = { name: sphereLabel(name), owner: ownerId() };
 	if (parent) row.parent = parent;
 	return pb.collection('spheres').create(row);
+}
+
+/**
+ * Renames a sphere. Everything points at the record id, so no link
+ * changes; only the name (and so the key the screens use) does.
+ * @param {string} id
+ * @param {string} name
+ */
+export function renameSphereRow(id, name) {
+	return pb.collection('spheres').update(id, { name: sphereLabel(name) });
 }
 
 /**

@@ -24,12 +24,12 @@ import { SPHERES } from './spheres.js';
 /**
  * The sample records, written into a new account as its own.
  *
- * A brand-new account is given the same Chief the sample shows — people,
- * organizations and their spheres, endeavors and tasks, assets with
- * values, proof and owners, liabilities and cash — so there is something
- * real to change. It runs once: only when the account has none of its own
- * records yet and has not been given them before (users.chief_seeded).
- * Spheres already made (the usual seven, say) are reused, not doubled.
+ * The full sample — people, organizations and their spheres, endeavors
+ * and tasks, assets with values, proof and owners, liabilities and cash.
+ * Since 4 Dec 2026 a brand-new account is no longer given it on first
+ * load; it gets the small starter set in starter.js instead, and the
+ * sample is opt-in. canSeed still decides whether an account is new
+ * enough to be started. Spheres already made are reused, not doubled.
  *
  * It takes the PocketBase client as an argument and imports nothing from
  * SvelteKit, so it runs the same in the app and in a test against a

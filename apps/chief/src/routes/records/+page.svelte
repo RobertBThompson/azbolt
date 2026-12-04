@@ -10,7 +10,7 @@
 	 * show. Value, Owed and Equity stay a small line to the Dash.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Blank, Btn, Expander, Filter, Row, SourceNote } from '$lib/kit';
+	import { AddButton, Alert, Blank, Expander, Filter, Row, SourceNote } from '$lib/kit';
 	import { ASSET_STAGES, assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
 	import { status, shell, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
@@ -57,7 +57,7 @@
 <svelte:head><title>Asset · Chief</title></svelte:head>
 
 <Screen>
-	<Btn t="warm" href={withNext('/records/assets/new', '/records')} label="+ Add asset" />
+	<AddButton href={withNext('/records/assets/new', '/records')} label="Add asset" />
 
 	{#if status.error}
 		<Alert title={status.error} />

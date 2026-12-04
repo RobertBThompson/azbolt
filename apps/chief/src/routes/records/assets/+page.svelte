@@ -15,7 +15,7 @@
 	 * and is in its owners' spheres (decision 16).
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Hero, Banner, Row, Btn, Note, SectionHead, PageHead, SourceNote, Stats, lossTone } from '$lib/kit';
+	import { AddButton, Hero, Banner, Row, Btn, Note, SectionHead, PageHead, SourceNote, Stats, lossTone } from '$lib/kit';
 	import { page } from '$app/stores';
 	import { shell, status } from '$lib/state.svelte.js';
 	import { focusTotals } from '$lib/focus.js';
@@ -104,6 +104,7 @@
 		<Btn primary={false} label="Import from a spreadsheet" />
 	{:else}
 		<PageHead title="Assets" meta="{count} {count === 1 ? 'asset' : 'assets'}" />
+		<AddButton href="/records/assets/new" label="Add asset" />
 		<Stats
 			items={[
 				// Short figures so a seven-figure sum fits its tile; the full amounts
@@ -121,7 +122,6 @@
 		{#if focus}
 			<p class="quiet">In {sphereOf(shell.sphere).name} · {focusLine} before debts</p>
 		{/if}
-		<Btn t="warm" href="/records/assets/new" label="Add asset" />
 		<Banner
 			t="warm"
 			href="/records/assets/in/all"
