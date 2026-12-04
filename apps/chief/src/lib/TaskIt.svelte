@@ -1,8 +1,10 @@
 <script>
 	/**
 	 * Task It — the short form: a title and Now / Soon / Later.
-	 * Organization, people, assets and sphere already chosen in Sphere It
-	 * arrive as removable chips, not fields. Everything else is defaulted
+	 * Organization, assets and sphere already chosen in Sphere It arrive
+	 * as removable chips, not fields. A person is never put on a task
+	 * (plan 5c): their Person Org is, as the organization when none was
+	 * chosen, otherwise as Done by. Everything else is defaulted
 	 * and hidden behind More details, and can be changed later on the task
 	 * page. With no endeavor picked, the organization's own default one is
 	 * made when the task is saved (wave 16).
@@ -17,6 +19,7 @@
 	import { sphereOf } from '$lib/spheres.js';
 	import { status, work } from '$lib/state.svelte.js';
 	import { EFFORT_LEVELS, endeavorRows } from '$lib/tasks.js';
+	import { personOrgOf } from '$lib/personorg.js';
 
 	/**
 	 * @type {{
@@ -80,8 +83,14 @@
 		untrack(() => {
 			void key;
 			name = initialName;
-			org = initialOrg && Object.hasOwn(ORGS, initialOrg) ? initialOrg : (book.chief ?? '');
-			people = [...initialPeople].filter((p) => Object.hasOwn(work.people, p));
+			const given = [...initialPeople].filter((p) => Object.hasOwn(work.people, p));
+			// The first person's associate side stands in for them (plan 5c).
+			const pOrg = given.length ? personOrgOf(given[0], book) : null;
+			const chosen = initialOrg && Object.hasOwn(ORGS, initialOrg) ? initialOrg : '';
+			org = chosen || pOrg || (book.chief ?? '');
+			doneBy = chosen && pOrg && pOrg !== chosen ? pOrg : '';
+			// Someone with no Person Org yet stays on the task as before.
+			people = pOrg ? [] : given;
 			assets = [...initialAssets].filter((a) => activeAssets().some((x) => x.id === a));
 			asset = assets[0] ?? '';
 			sphere = initialSphere && initialSphere !== 'all' ? initialSphere : org ? (orgSpheres(org, book)[0] ?? '') : '';

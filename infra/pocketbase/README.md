@@ -136,6 +136,26 @@ cd C:\dev\pocketbase\chief7171
   (now, soon, later, done), for the one ranked Now / Soon / Later list.
   No rows are written; an empty stage reads as now. Way back: the two
   fields are removed.
+- `1794607000_chief_wave20.js`: the People / Organizations model.
+  `organizations.outside` (a lender or payee from outside your world, kept
+  out of the front views) and `organizations.is_me` ("This is me", shown
+  as Us). Every person without a Person Org gets one (same name, type C,
+  their spheres; " (Person)" added if the name is taken). A task's person
+  moves to their Person Org: as its organization when it has neither an
+  organization nor an endeavor, otherwise as Done by when that is empty,
+  otherwise it stays on the person. Everything made or moved is listed in
+  `chief_wave20.json` in the data folder, with counts in the log. Way
+  back: moved tasks get their person back, the Person Orgs it made are
+  deleted when nothing points at them, and the two fields are removed.
+  Reporting lines still point at people.
+- `1794607100_chief_wave21.js`: Friend | Associate. `people.friendship_level`
+  and `organizations.associate_level` (1 to 10, empty until set) and
+  `organizations.work_email` on the associate side. No rows are written.
+  Way back: the three fields are removed.
+
+Waves 20 and 21 sit in `pending/` until they have been tried on a copy of
+the data. To apply one, back up `pb_data`, move the file into
+`pb_migrations/` and restart PocketBase.
 
 ### Spheres: one approach everywhere
 

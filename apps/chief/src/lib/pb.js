@@ -110,7 +110,8 @@ export function listPeople() {
 				cadence: p.cadence,
 				email: p.email && p.email !== '—' ? p.email : '',
 				phone: p.phone ?? '',
-				stage: 'now'
+				stage: 'now',
+				friendship: /** @type {number|null} */ (null)
 			}))
 	);
 }

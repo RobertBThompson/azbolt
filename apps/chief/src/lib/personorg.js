@@ -16,10 +16,12 @@
 
 /** Plain labels for the two sides, in the Chief's own words. */
 export const BRANCHES = {
+	// "Friend" since 4 Dec 2026 (plan section 6): the People card is split
+	// Friend | Associate. The key stays `contact`.
 	contact: {
-		label: 'Contact',
-		long: 'Person (contact)',
-		meta: 'Like your phone contacts: how you reach them.'
+		label: 'Friend',
+		long: 'Person (friend)',
+		meta: 'Like your phone contacts: how you reach them, and how close you are.'
 	},
 	associate: {
 		label: 'Associate',

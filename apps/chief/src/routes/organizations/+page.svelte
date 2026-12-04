@@ -16,6 +16,10 @@
 	 * Ranked Now → Soon → Later in one list (wave 19, plan section 2,
 	 * option B): each card's left edge shows its stage and a small chip
 	 * changes it. Done is behind "Show done".
+	 *
+	 * Person Orgs (reached through People) and outside organizations
+	 * (lenders, payees) are left out by default, each behind its own
+	 * "Show … (n)" (plan 5a, 5b), so the list is the bodies you run.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
@@ -25,6 +29,7 @@
 	import { currentBook } from '$lib/assets.js';
 	import { status } from '$lib/state.svelte.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
+	import { personOfOrg } from '$lib/personorg.js';
 
 	// The signed-in account's organizations once loaded, the sample ones
 	// otherwise. Derived, so a stage change shows as soon as it is saved.
@@ -47,9 +52,19 @@
 
 	let query = $state('');
 	let code = $state('all');
+	let showPersonOrgs = $state(false);
+	let showOutside = $state(false);
 
 	/** @type {[string, any][]} */
-	const all = $derived(Object.entries(ORGS));
+	const every = $derived(Object.entries(ORGS));
+	/** @param {string} id */
+	const isPersonOrg = (id) => !ORGS[id]?.isChief && Boolean(personOfOrg(id, currentBook()));
+	const personOrgCount = $derived(every.filter(([id]) => isPersonOrg(id)).length);
+	const outsideCount = $derived(every.filter(([, o]) => o.outside).length);
+	/** @type {[string, any][]} */
+	const all = $derived(
+		every.filter(([id, o]) => (showOutside || !o.outside) && (showPersonOrgs || !isPersonOrg(id)))
+	);
 	const codes = $derived([...new Set(all.map(([, o]) => String(o.code)))]);
 
 	const shown = $derived(
@@ -102,6 +117,21 @@
 		{/each}
 	</div>
 
+
+	{#if personOrgCount || outsideCount}
+		<div class="more" role="group" aria-label="Also show">
+			{#if personOrgCount}
+				<button type="button" aria-pressed={showPersonOrgs} onclick={() => (showPersonOrgs = !showPersonOrgs)}>
+					{showPersonOrgs ? 'Hide' : 'Show'} person organizations ({personOrgCount})
+				</button>
+			{/if}
+			{#if outsideCount}
+				<button type="button" aria-pressed={showOutside} onclick={() => (showOutside = !showOutside)}>
+					{showOutside ? 'Hide' : 'Show'} outside organizations ({outsideCount})
+				</button>
+			{/if}
+		</div>
+	{/if}
 
 	{#if shown.length === 0}
 		<p class="none">No organizations of that type.</p>
@@ -191,6 +221,25 @@
 		gap: 7px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.more {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.more button {
+		min-height: 36px;
+		padding: 0 12px;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
 	}
 	.top {
 		display: flex;

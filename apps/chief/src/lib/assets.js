@@ -2995,7 +2995,7 @@ export function valuedLine(a, now = new Date()) {
  * be passed in later without changing what the rules are.
  *
  * @typedef {{
- *   orgs: Record<string, { name: string, controlledBy?: string|null, spheres?: string[], person?: string|null, code?: string, stakeUnits?: number|null }>,
+ *   orgs: Record<string, { name: string, controlledBy?: string|null, spheres?: string[], person?: string|null, code?: string, stakeUnits?: number|null, stage?: string, outside?: boolean, isMe?: boolean, isChief?: boolean, workEmail?: string, associateLevel?: number|null }>,
  *   categories: { id: string, name: string }[],
  *   assets: Record<string, Asset>,
  *   orgLinks: Record<string, Partial<Link>>,

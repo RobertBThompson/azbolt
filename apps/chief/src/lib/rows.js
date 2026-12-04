@@ -26,7 +26,7 @@ const keys = (v) => (Array.isArray(v) ? v.filter((k) => typeof k === 'string' &&
 /**
  * @param {Record<string, any>} r a `people` row
  * @param {(id: string) => string|null} [keyOf] sphere id → key (spheresFromRows)
- * @returns {{ id: string, first: string, first_name: string, last_name: string, name: string, meta: string, spheres: string[], cadence: string, role: string, relationship: string, email: string, phone: string, notes: string, stage: string, strength?: string, last?: string, next?: string, endeavors?: string }}
+ * @returns {{ id: string, first: string, first_name: string, last_name: string, name: string, meta: string, spheres: string[], cadence: string, role: string, relationship: string, email: string, phone: string, notes: string, stage: string, friendship: number|null, strength?: string, last?: string, next?: string, endeavors?: string }}
  */
 export function personFromRow(r, keyOf = () => null) {
 	const first = r.first_name ?? r.first ?? '';
@@ -46,8 +46,21 @@ export function personFromRow(r, keyOf = () => null) {
 		phone: r.phone ?? '',
 		notes: r.notes ?? '',
 		// Wave 19. Empty reads as now (stages.js).
-		stage: r.stage || 'now'
+		stage: r.stage || 'now',
+		// Wave 21: 1–10, null until set.
+		friendship: levelOf(r.friendship_level)
 	};
+}
+
+/**
+ * A 1–10 level as stored (wave 21), or null when not set. PocketBase
+ * stores an empty number as 0.
+ * @param {unknown} v
+ * @returns {number|null}
+ */
+export function levelOf(v) {
+	const n = Math.round(Number(v));
+	return n >= 1 && n <= 10 ? n : null;
 }
 
 /**
@@ -91,7 +104,7 @@ export function orgFromRow(r) {
 
 /**
  * @param {{ name: string, code: string, blurb?: string, is_chief?: boolean, person?: string,
- *           spheres?: string[] }} f `spheres` are keys; `idOf` makes them record ids
+ *           spheres?: string[], outside?: boolean }} f `spheres` are keys; `idOf` makes them record ids
  * @param {string} owner
  * @param {(key: string) => string|null} [idOf]
  */
@@ -106,6 +119,8 @@ export function orgToRow(f, owner, idOf = () => null) {
 	};
 	if (f.is_chief) row.is_chief = true;
 	if (f.person) row.person = f.person;
+	// Wave 20: a people-less organization from outside (a lender, a payee).
+	if (f.outside) row.outside = true;
 	if (f.spheres?.length) row.spheres = keys(f.spheres).map(idOf).filter(Boolean);
 	return row;
 }
@@ -306,7 +321,14 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 			// How many units it is divided into for stakes; null is 10,000.
 			stakeUnits: Number(r.stake_units) > 0 ? Number(r.stake_units) : null,
 			// Wave 19: Now / Soon / Later. Empty reads as now (stages.js).
-			stage: r.stage || 'now'
+			stage: r.stage || 'now',
+			// Wave 20: from outside your world (lender, payee), kept out of
+			// front views; and "This is me", shown as Us.
+			outside: Boolean(r.outside),
+			isMe: Boolean(r.is_me),
+			// Wave 21: the associate side's own email and 1–10 level.
+			workEmail: r.work_email ?? '',
+			associateLevel: levelOf(r.associate_level)
 		});
 	}
 	const since = (/** @type {string} */ s) => {

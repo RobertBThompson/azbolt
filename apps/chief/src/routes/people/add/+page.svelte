@@ -12,7 +12,7 @@
 	import { crumbLabel, returnTo } from '$lib/nav.js';
 	import { sphereOf } from '$lib/spheres.js';
 	import { shell, status } from '$lib/state.svelte.js';
-	import { addPerson, addPersonOrg } from '$lib/live.js';
+	import { addPerson } from '$lib/live.js';
 	import { BRANCHES } from '$lib/personorg.js';
 
 	let tab = $state(1);
@@ -26,8 +26,6 @@
 	/** @type {string[]} */
 	let spheres = $state(/** @type {string[]} */ ([]));
 	let saving = $state(false);
-	/** Also give them the associate side (a Person Org). */
-	let associate = $state(false);
 	const live = status.source === 'live';
 
 	/** @param {string} key */
@@ -47,7 +45,6 @@
 			notes: notes.trim(),
 			spheres
 		});
-		if (id && associate) await addPersonOrg(id);
 		saving = false;
 		if (id) goto(returnTo($page.url, `/people/${id}`));
 	}
@@ -69,16 +66,10 @@
 		<Field label="Last name" placeholder="Last name" hint="Optional." bind:value={last} />
 		<Field label="Phone" type="tel" hint="Optional. For example: +1 555 0148." bind:value={phone} />
 		<Field label="Email" type="email" placeholder="name@example.com" hint="Optional." bind:value={email} />
-		<div class="sides" role="radiogroup" aria-label="Which side">
-			<button type="button" role="radio" class="side" class:on={!associate} aria-checked={!associate} onclick={() => (associate = false)}>
-				<span class="st">{BRANCHES.contact.label}</span>
-				<span class="sm">{BRANCHES.contact.meta}</span>
-			</button>
-			<button type="button" role="radio" class="side" class:on={associate} aria-checked={associate} onclick={() => (associate = true)}>
-				<span class="st">{BRANCHES.contact.label} and {BRANCHES.associate.label.toLowerCase()}</span>
-				<span class="sm">{BRANCHES.associate.meta} Adds a Person Org with the same name.</span>
-			</button>
-		</div>
+		<Note>
+			Every person has two sides, made together: <b>{BRANCHES.contact.label}</b>, how you reach them, and
+			<b>{BRANCHES.associate.label}</b>, a Person Org with the same name where tasks and assets are tied.
+		</Note>
 		<Expander label="Build it out" t="cool" lede="Role, how often you stay in touch, notes, and spheres can wait.">
 			<Field label="Role or relationship" placeholder="For example: Operations lead" hint="For example: Operations lead, or Spouse." bind:value={role} />
 			<Field label="Cadence" placeholder="For example: Weekly" hint="How often you mean to be in touch." bind:value={cadence} />
@@ -99,45 +90,6 @@
 </Screen>
 
 <style>
-	.sides {
-		display: grid;
-		gap: 8px;
-	}
-	.side {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		padding: 10px 14px;
-		border-radius: 14px;
-		border: 1px solid var(--glass-line);
-		background: var(--glass);
-		font: inherit;
-		text-align: left;
-		cursor: pointer;
-	}
-	.side.on {
-		box-shadow: inset 0 0 0 2px var(--tone-cool);
-	}
-	.st {
-		font-size: 15px;
-		font-weight: 700;
-		color: var(--ink);
-	}
-	.sm {
-		font-size: 13px;
-		color: var(--ink-3);
-		line-height: 1.35;
-	}
-	.side:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-	}
-	@media (min-width: 720px) {
-		.sides {
-			grid-template-columns: 1fr 1fr;
-		}
-	}
 	.lbl {
 		margin: 4px 0 0;
 		font-size: 13px;

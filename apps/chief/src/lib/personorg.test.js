@@ -12,7 +12,7 @@ const book = {
 
 describe('Person and Person Org', () => {
 	it('names the two sides plainly', () => {
-		expect(BRANCHES.contact.label).toBe('Contact');
+		expect(BRANCHES.contact.label).toBe('Friend');
 		expect(BRANCHES.associate.long).toBe('Person Org (associate)');
 	});
 

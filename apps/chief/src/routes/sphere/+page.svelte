@@ -70,7 +70,8 @@
 	const others = $derived(
 		home
 			? Object.keys(book.orgs)
-					.filter((id) => !home.orgs.includes(id) && !home.reached.includes(id))
+					// Outside organizations (lenders, payees) are not offered (plan 5a).
+					.filter((id) => !home.orgs.includes(id) && !home.reached.includes(id) && !book.orgs[id]?.outside)
 					.sort((a, b) => String(book.orgs[a].name).localeCompare(String(book.orgs[b].name)))
 			: []
 	);

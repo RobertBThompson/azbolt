@@ -24,7 +24,8 @@
 	 * Chief's own organization.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, ConfirmDelete, Field, Note, PageHead, Row, SectionHead, SphereTags, Stats, TypeBadge, lossTone } from '$lib/kit';
+	import { Alert, Btn, ConfirmDelete, Field, Level, Note, PageHead, Row, SectionHead, Select, SphereTags, Stats, TypeBadge, lossTone } from '$lib/kit';
+	import ContactActions from '$lib/ContactActions.svelte';
 	import { PEOPLE } from '$lib/data.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
 	import { currentBook, money, short, orgSpheres, orgWorth, ownedBy, ownersOf, runwayFor } from '$lib/assets.js';
@@ -33,7 +34,7 @@
 	import { endeavorRows, stateOf, taskOrg, taskRows } from '$lib/tasks.js';
 	import { goto } from '$app/navigation';
 	import { returnTo, withNext } from '$lib/nav.js';
-	import { makeChief, removeOrganization, saveOrganization, saveOrgSpheres } from '$lib/live.js';
+	import { makeChief, removeOrganization, saveAssociate, saveIsMe, saveOrganization, saveOrgSpheres, saveOutside } from '$lib/live.js';
 	import { page } from '$app/stores';
 	import { BRANCHES, personOfOrg } from '$lib/personorg.js';
 	import Holdings from './Holdings.svelte';
@@ -47,7 +48,9 @@
 	let { data } = $props();
 	const org = $derived(data.org);
 	const type = $derived(orgType(org.code));
-	const persp = $derived(perspective(org));
+	const persp = $derived(
+		perspective({ ...org, isMe: /** @type {any} */ (currentBook().orgs)[id]?.isMe, isChief: /** @type {any} */ (currentBook().orgs)[id]?.isChief })
+	);
 	// A Person Org's other side: the contact card with the same name.
 	const contact = $derived(personOfOrg(id, book));
 	const contactKnown = $derived(Boolean(contact && (work.people[contact] || /** @type {Record<string, any>} */ (PEOPLE)[contact])));
@@ -106,9 +109,55 @@
 	const runLine = $derived(
 		run.months === null ? 'Open' : run.months >= 24 ? `${Math.round(run.months / 12)} years` : `${Math.round(run.months * 10) / 10} months`
 	);
+	// Its own tasks, and those it does for someone else ("Done by").
 	const orgTasks = $derived(
-		taskRows(work.tasks).filter((t) => taskOrg(t, work.endeavors) === id && stateOf(t) !== 'done')
+		taskRows(work.tasks).filter(
+			(t) => stateOf(t) !== 'done' && (taskOrg(t, work.endeavors) === id || t.doneBy === id)
+		)
 	);
+	// A jot that names a person shows on both sides (4 Dec 2026): here, on
+	// their Person Org, as well as on their contact card.
+	const jotsAbout = $derived(
+		contact ? Object.entries(work.jots).filter(([, j]) => (j.people ?? []).includes(contact)) : []
+	);
+	// "This is me" / ours (wave 20): shown as Us. The Chief's own always is.
+	const liveOrg = $derived(/** @type {Record<string, any>} */ (currentBook().orgs)[id]);
+	const markedUs = $derived(Boolean(liveOrg?.isMe));
+	let markingUs = $state(false);
+	// Outside your world (wave 20): kept out of the front views.
+	const isOutside = $derived(Boolean(liveOrg?.outside));
+	let markingOutside = $state(false);
+	async function toggleOutside() {
+		if (!live || markingOutside) return;
+		markingOutside = true;
+		await saveOutside(id, !isOutside);
+		markingOutside = false;
+	}
+	// Associate side (wave 21): work email and how strong the working tie is.
+	const LEVELS = [...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} of 10` }))];
+	let workEmail = $state('');
+	let assocPick = $state('');
+	let savingAssoc = $state(false);
+	$effect(() => {
+		workEmail = liveOrg?.workEmail ?? '';
+		assocPick = liveOrg?.associateLevel ? String(liveOrg.associateLevel) : '';
+	});
+	/** @param {string} v */
+	async function setAssocLevel(v) {
+		await saveAssociate(id, { level: v ? Number(v) : null });
+	}
+	async function saveWorkEmail() {
+		if (savingAssoc) return;
+		savingAssoc = true;
+		await saveAssociate(id, { workEmail });
+		savingAssoc = false;
+	}
+	async function toggleUs() {
+		if (!live || markingUs) return;
+		markingUs = true;
+		await saveIsMe(id, !markedUs);
+		markingUs = false;
+	}
 	/** @param {string} who */
 	function personHref(who) {
 		if (!who || who === 'me') return null;
@@ -126,10 +175,22 @@
 		</div>
 		<PageHead title={org.name} meta={org.charter} />
 		{#if contactKnown}
-			<p class="side">{BRANCHES.associate.long}. Tasks and assets are tied here. <a href="/people/{contact}">Open their contact card ›</a></p>
+			<p class="side">{BRANCHES.associate.long}. Tasks and assets are tied here. <a href="/people/{contact}">Open their {BRANCHES.contact.label.toLowerCase()} side ›</a></p>
 		{/if}
 		{#if org.resolution !== 'known'}
 			<p class="res">{org.resolution} — a real record that can resolve later</p>
+		{/if}
+		{#if live && !liveOrg?.isChief}
+			<div class="marks">
+				<button type="button" class="us" aria-pressed={markedUs} onclick={toggleUs} disabled={markingUs}>
+					{markedUs ? '✓ Ours: shown as Us' : contact ? 'This is me: show as Us' : 'This is ours: show as Us'}
+				</button>
+				{#if !contact}
+					<button type="button" class="us" aria-pressed={isOutside} onclick={toggleOutside} disabled={markingOutside}>
+						{isOutside ? '✓ Outside: kept out of your lists' : 'Mark as outside (a lender, a payee)'}
+					</button>
+				{/if}
+			</div>
 		{/if}
 	</header>
 	<Stats
@@ -143,6 +204,27 @@
 	{#if worth.unvalued}
 		<Note>{worth.unvalued} asset{worth.unvalued === 1 ? '' : 's'} without a value — left out of the totals above.</Note>
 	{/if}
+	{#if contact}
+		<!-- Associate side (plan section 6): work email and level. The personal phone and email stay on the Friend side. -->
+		<SectionHead label="Associate" t="cool" size="large" />
+		{#if live}
+			<form
+				class="assoc"
+				onsubmit={(e) => {
+					e.preventDefault();
+					saveWorkEmail();
+				}}
+			>
+				<Field label="Work email" type="email" placeholder="name@company.com" bind:value={workEmail} />
+				<Btn t="cool" primary={false} type="submit" label={savingAssoc ? 'Saving…' : 'Save work email'} disabled={savingAssoc || workEmail.trim() === (liveOrg?.workEmail ?? '')} />
+			</form>
+			<Select label="Associate level" options={LEVELS} placeholder="Not set" bind:value={assocPick} onchange={setAssocLevel} />
+		{:else}
+			<Level label="Associate" value={liveOrg?.associateLevel} />
+		{/if}
+		<ContactActions email={liveOrg?.workEmail ?? ''} name={org.name} emailLabel="Work email" />
+	{/if}
+
 	<Btn t="cool" href={withNext(`/work/endeavors/new?org=${id}`, `/organizations/${id}`)} label="New endeavor here" />
 	<Btn t="cool" href={withNext(`/work/tasks/new?org=${id}`, `/organizations/${id}`)} label="Add a task here" />
 
@@ -189,6 +271,15 @@
 	{:else}
 		<Note>No open tasks in this organization yet.</Note>
 	{/each}
+
+	{#if contact}
+		<SectionHead label="Jots" t="cool" size="large" count={jotsAbout.length} />
+		{#each jotsAbout as [jid, j] (jid)}
+			<Row t="cool" href={withNext(`/jot/${jid}/sphere`, `/organizations/${id}`)} title={j.text} trailing="›" />
+		{:else}
+			<Note>No jots name this person yet.</Note>
+		{/each}
+	{/if}
 
 	<Holdings {id} {live} kind="own" />
 	<Holdings {id} {live} kind="control" />
@@ -291,6 +382,34 @@
 </Screen>
 
 <style>
+	.assoc {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.marks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 6px;
+	}
+	.us {
+		align-self: flex-start;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: 999px;
+		border: 1px solid var(--glass-line);
+		background: var(--glass);
+		font: inherit;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--ink-2);
+		cursor: pointer;
+	}
+	.us[aria-pressed='true'] {
+		color: var(--tone-cool);
+		border-color: color-mix(in srgb, var(--tone-cool) 55%, #ffffff);
+	}
 	.side {
 		margin: 4px 2px 0;
 		font-size: 13.5px;

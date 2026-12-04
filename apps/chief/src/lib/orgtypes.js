@@ -94,10 +94,13 @@ export function orgType(code) {
  * An Organization whose membership includes Me is Us; one that does not
  * is Them. Me is the Chief, and is resolved elsewhere.
  *
- * @param {{ members?: { who: string }[] }} org
+ * @param {{ members?: { who: string }[], isChief?: boolean, isMe?: boolean }} org
  * @returns {'Us'|'Them'}
  */
 export function perspective(org) {
+	// Live organizations have no members list: the Chief's own, and any
+	// marked "This is me" (wave 20), are Us.
+	if (org.isChief || org.isMe) return 'Us';
 	return (org.members ?? []).some((m) => m.who === 'me') ? 'Us' : 'Them';
 }
 
