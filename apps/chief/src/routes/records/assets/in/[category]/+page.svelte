@@ -32,6 +32,10 @@
 	} from '$lib/assets.js';
 	import { assetSpheres } from '$lib/assets.js';
 	import { isMoneyCategory } from '$lib/money.js';
+	import { ASSET_CATEGORIES, currentBook as bookNow } from '$lib/assets.js';
+	import { renameCategory } from '$lib/live.js';
+	import { status } from '$lib/state.svelte.js';
+	import Alert from '$lib/kit/Alert.svelte';
 
 	const cat = $derived($page.params.category ?? 'all');
 	const all = $derived(cat === 'all');
@@ -39,6 +43,17 @@
 		activeAssets().filter((a) => all || a.category === cat || (isMoneyCategory(cat) && isMoneyCategory(a.category)))
 	);
 	const moneyCat = $derived(isMoneyCategory(cat));
+	// Only a category you made can be renamed (plan 7f); built-in ones keep their names.
+	const ownCat = $derived(!all && !moneyCat && !ASSET_CATEGORIES.some((c) => c.id === cat) && bookNow().categories.some((c) => c.id === cat));
+	let renaming = $state(false);
+	let newName = $state('');
+	let savingName = $state(false);
+	async function rename() {
+		if (!newName.trim() || savingName) return;
+		savingName = true;
+		if (await renameCategory(cat, newName)) renaming = false;
+		savingName = false;
+	}
 
 	let q = $state('');
 	/** Arriving from a total's "without a value" or "need attention" narrows the list. */
@@ -130,9 +145,44 @@
 			<a href="{$page.url.pathname}?show=unvalued">{sum.unvalued} without a value</a> — not counted in the total above.
 		</Note>
 	{/if}
+	{#if ownCat && status.source === 'live'}
+		{#if renaming}
+			<form
+				class="rename"
+				onsubmit={(e) => {
+					e.preventDefault();
+					rename();
+				}}
+			>
+				<Field label="Category name" bind:value={newName} />
+				<Btn t="warm" type="submit" label={savingName ? 'Saving…' : 'Save name'} disabled={!newName.trim() || savingName} />
+				<Btn primary={false} label="Cancel" onclick={() => (renaming = false)} />
+			</form>
+			{#if status.error}<Alert title="Could not rename" meta={status.error} />{/if}
+		{:else}
+			<Btn
+				primary={false}
+				label="Rename this category"
+				onclick={() => {
+					newName = categoryName(cat);
+					renaming = true;
+				}}
+			/>
+		{/if}
+	{:else if !all && !moneyCat && status.source === 'live'}
+		<Note>This is one of Chief's own categories, so its name stays. You can rename the categories you make.</Note>
+	{/if}
 	{#if !all && moneyCat}
 		<Note>Money is a fixed category. It cannot be deleted or renamed.</Note>
 	{:else if !all}
 		<Btn primary={false} href="/records/assets/in/{cat}/delete" label="Delete this category" />
 	{/if}
 </Screen>
+
+<style>
+	.rename {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+</style>

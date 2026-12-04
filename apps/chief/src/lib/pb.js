@@ -327,7 +327,8 @@ const LIVE = [
 	'jot_suggestions',
 	'asset_categories',
 	'rules',
-	'plans'
+	'plans',
+	'asset_groups'
 ];
 
 /**

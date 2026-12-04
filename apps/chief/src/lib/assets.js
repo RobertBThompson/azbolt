@@ -215,7 +215,7 @@ export const categoryName = (id, book = currentBook()) =>
 /**
  * @typedef {'Ownership token'|'Title / provenance'|'Agreement'|'Statement'|
  *           'Storage record'|'Insurance'|'Movement authorization'|'Receipt'} ClaimKind
- * @typedef {{ kind: ClaimKind, detail: string, verified: boolean }} Claim
+ * @typedef {{ kind: ClaimKind, detail: string, verified: boolean, link?: string }} Claim
  */
 
 /** The kinds of proof a claim can be. Receipt is proof of purchase. */
@@ -245,6 +245,7 @@ export const CLAIM_KINDS = [
  *   movement?: string, letGo?: boolean,
  *   stage?: AssetStage, stageSetDaysAgo?: number|null,
  *   parent?: string|null, valueMode?: ValueMode,
+ *   group?: string|null,
  *   moneyKind?: string, reviewCadence?: string,
  *   unit?: string, stakeUnits?: number|null
  * }} Asset
@@ -3006,7 +3007,8 @@ export function valuedLine(a, now = new Date()) {
  *   recurring: Recurring[],
  *   oneOff: OneOff[],
  *   events: EventRecord[],
- *   sphereParents?: Record<string, string>
+ *   sphereParents?: Record<string, string>,
+ *   groups?: Record<string, { name: string, kind: string, notes: string }>
  * }} Book
  */
 

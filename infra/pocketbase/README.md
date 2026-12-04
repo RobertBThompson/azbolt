@@ -152,8 +152,13 @@ cd C:\dev\pocketbase\chief7171
   and `organizations.associate_level` (1 to 10, empty until set) and
   `organizations.work_email` on the associate side. No rows are written.
   Way back: the three fields are removed.
+- `1794607200_chief_wave22.js`: asset groups. New `asset_groups` (name,
+  optional kind, notes; names unique per account) and `assets.group`, the
+  one group an asset is in, checked to be the owner's own. A group adds no
+  value and passes on no ownership. Way back: the field (and its rule
+  check) is removed and the collection dropped.
 
-Waves 20 and 21 sit in `pending/` until they have been tried on a copy of
+Waves 20, 21 and 22 sit in `pending/` until they have been tried on a copy of
 the data. To apply one, back up `pb_data`, move the file into
 `pb_migrations/` and restart PocketBase.
 

@@ -267,7 +267,7 @@ const daysBetween = (a, b) =>
  * @typedef {{
  *   organizations?: Record<string, any>[], org_links?: Record<string, any>[],
  *   assets?: Record<string, any>[], valuations?: Record<string, any>[],
- *   asset_links?: Record<string, any>[], claims?: Record<string, any>[],
+ *   asset_links?: Record<string, any>[], claims?: Record<string, any>[], asset_groups?: Record<string, any>[],
  *   liabilities?: Record<string, any>[], cash_entries?: Record<string, any>[],
  *   asset_categories?: Record<string, any>[], spheres?: Record<string, any>[]
  * }} LiveRows
@@ -348,7 +348,13 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 	/** @type {Record<string, import('./assets.js').Claim[]>} */
 	const claims = {};
 	for (const c of rows.claims ?? []) {
-		(claims[c.asset] ??= []).push({ kind: c.kind, detail: c.detail ?? '', verified: Boolean(c.verified) });
+		(claims[c.asset] ??= []).push({
+			kind: c.kind,
+			detail: c.detail ?? '',
+			verified: Boolean(c.verified),
+			// A link to where the proof is kept (a Drive file, a web page).
+			link: c.storage_type === 'url' && c.locator ? String(c.locator) : ''
+		});
 	}
 
 	/** @type {Record<string, import('./assets.js').Asset>} */
@@ -382,6 +388,8 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 			stageSetDaysAgo: r.stage_set ? Math.max(0, daysBetween(pbDay(r.stage_set) ?? now, now)) : null,
 			...(r.let_go || r.stage === 'done' ? { letGo: true } : {}),
 			parent: r.parent || null,
+			// Wave 22: the one group it is in, for browsing. Adds no value.
+			group: r.group || null,
 			valueMode: r.value_mode === 'parts' ? 'parts' : 'whole',
 			moneyKind: r.money_kind || '',
 			reviewCadence: r.review_cadence || ''
@@ -524,10 +532,17 @@ export function bookFromRows(rows, keyOf, now = new Date()) {
 		});
 	}
 
+	/** @type {Record<string, { name: string, kind: string, notes: string }>} */
+	const groups = {};
+	for (const g of rows.asset_groups ?? []) {
+		groups[g.id] = { name: String(g.name ?? ''), kind: String(g.kind ?? ''), notes: String(g.notes ?? '') };
+	}
+
 	return {
 		orgs,
 		categories,
 		assets,
+		groups,
 		orgLinks: {},
 		// An ended link is kept as history but holds nothing from its end
 		// date on (decisions 27 and 31).
@@ -605,7 +620,7 @@ export function chiefOf(orgRows) {
  *           valueMode?: 'whole'|'parts', notes?: string, liquidity?: string,
  *           tangibility?: string, moneyKind?: string, reviewCadence?: string,
  *           stage?: import('./assets.js').AssetStage, stageSet?: Date|string, letGo?: boolean,
- *           unit?: string, stakeUnits?: number|null }} f
+ *           unit?: string, stakeUnits?: number|null, group?: string|null }} f
  * @param {string} [owner]
  */
 export function assetToRow(f, owner) {
@@ -626,6 +641,8 @@ export function assetToRow(f, owner) {
 	// What the value is counted in (wave 13): empty is US dollars.
 	if (f.unit != null) row.unit = f.unit === 'usd' ? '' : String(f.unit);
 	if (f.stakeUnits !== undefined) row.stake_units = f.stakeUnits && f.stakeUnits > 0 ? Math.round(f.stakeUnits) : 0;
+	// Wave 22: the group it is in, only when given (an edit leaves it as is).
+	if (f.group !== undefined) row.group = f.group || '';
 	if (f.stage) {
 		row.stage = ['now', 'soon', 'later', 'done'].includes(String(f.stage)) ? f.stage : 'now';
 		row.let_go = row.stage === 'done' || Boolean(f.letGo);

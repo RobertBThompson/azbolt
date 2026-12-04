@@ -65,9 +65,26 @@
 	import { assetControl } from '$lib/holdings.js';
 	import { countedShare, reachNote } from '$lib/reach.js';
 	import { sphereName } from '$lib/rows.js';
-	import { removeAsset, saveAssetStage } from '$lib/live.js';
+	import { removeAsset, saveAssetStage, setAssetGroup } from '$lib/live.js';
+	import { Select } from '$lib/kit';
 	import { isLastMoneyAccount, LAST_MONEY_MESSAGE } from '$lib/foundations.js';
 	import { isMoneyCategory } from '$lib/money.js';
+
+	// Its group (wave 22): for browsing only; adds no value.
+	const groupOptions = $derived(
+		Object.entries(currentBook().groups ?? {}).map(([value, g]) => ({ value, label: g.name }))
+	);
+	let groupPick = $state('');
+	$effect(() => {
+		groupPick = currentBook().assets[String($page.params.id ?? '')]?.group ?? '';
+	});
+	let movingGroup = $state(false);
+	/** @param {string} g */
+	async function pickGroup(g) {
+		movingGroup = true;
+		await setAssetGroup(String($page.params.id ?? ''), g);
+		movingGroup = false;
+	}
 
 	// The signed-in account's organizations once loaded, the sample ones otherwise.
 	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
@@ -262,6 +279,16 @@
 				<Blank>Valued as a whole: the parts’ own figures are shown, not added again.</Blank>
 			{/if}
 		{/if}
+		{#if status.source === 'live'}
+			<a class="add-part" href={withNext(`/records/assets/new?parent=${id}${a.group ? `&group=${a.group}` : ''}`, `/records/assets/${id}`)}>+ Add a part</a>
+			{#if groupOptions.length}
+				<Select label="Group" options={groupOptions} placeholder="Not in a group" bind:value={groupPick} onchange={pickGroup} />
+			{:else}
+				<a class="add-part" href="/records/groups/new">+ Start a group (a book, an application, a property)</a>
+			{/if}
+		{:else if a.group && currentBook().groups?.[a.group]}
+			<Row t="warm" href="/records/groups/{a.group}" title="Group" meta={currentBook().groups?.[a.group]?.name ?? ''} trailing="›" />
+		{/if}
 		{#if a.tangibility === 'Tangible'}
 			<Row
 				t="warm"
@@ -355,6 +382,16 @@
 </Screen>
 
 <style>
+	.add-part {
+		align-self: flex-start;
+		padding: 6px 4px;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
 	/* Each section (its head and its rows) holds together at 6px; the
 	   sections sit 12px apart, so where one ends and the next starts reads
 	   at a glance. */

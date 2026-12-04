@@ -408,3 +408,23 @@ export function assetHomeList(book, tasks, opts) {
 }
 
 export { ASSET_STAGES };
+
+/**
+ * Categories that hold at least one asset still held, with how many, in
+ * the book's order (the Asset home's Categories list, plan 7a).
+ * @param {import('./assets.js').Book} book
+ * @returns {{ id: string, name: string, count: number }[]}
+ */
+export function categoryUse(book) {
+	/** @type {Record<string, number>} */
+	const n = {};
+	for (const a of Object.values(book.assets ?? {})) {
+		if (a.letGo) continue;
+		const c = a.category || 'other';
+		n[c] = (n[c] ?? 0) + 1;
+	}
+	const order = (book.categories ?? []).map((c) => c.id);
+	return Object.keys(n)
+		.sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999))
+		.map((id) => ({ id, name: categoryName(id, book), count: n[id] }));
+}

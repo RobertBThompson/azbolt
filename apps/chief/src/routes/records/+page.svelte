@@ -5,15 +5,20 @@
 	 * Level 1 is a calm list of names and a way to add one by name.
 	 * Level 2 ranks them in one list, Now → Soon → Later, each row with
 	 * its stage on its left edge and a small chip to change it; Done is
-	 * kept apart behind "Show done" (4 Dec 2026, plan section 2, option B). Level 3 shows the
+	 * kept apart behind "Show done" (4 Dec 2026, plan section 2, option B).
+	 *
+	 * The order down the page (plan 7a): Money set apart, then Groups, then
+	 * Categories, then what is in focus. Level 3 shows the
 	 * organization and category as quiet chips. Level 4 brings Open
 	 * tasks and Recent changes in only once they have something to
 	 * show. Value, Owed and Equity stay a small line to the Dash.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { AddButton, Alert, Blank, Expander, Row, SourceNote } from '$lib/kit';
+	import { AddButton, Alert, Blank, Expander, Row, SectionHead, SourceNote } from '$lib/kit';
 	import { assetOf, currentBook, short, stageOf, valueWithUnit } from '$lib/assets.js';
 	import { stageSummary } from '$lib/stages.js';
+	import { groupList } from '$lib/groups.js';
+	import { categoryUse } from '$lib/asset-board.js';
 	import { status, shell, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
 	import { assetHomeList, sphereEquity, tokenTotals, workHint } from '$lib/asset-board.js';
@@ -27,6 +32,8 @@
 	const PEEK = 4;
 
 	const book = $derived(currentBook());
+	const groups = $derived(groupList(book));
+	const cats = $derived(categoryUse(book));
 	const home = $derived(
 		assetHomeList(book, work.tasks, {
 			sphere: shell.sphere,
@@ -62,6 +69,31 @@
 		<Alert title={status.error} />
 	{/if}
 
+	<!-- Money set apart, then the ways into the rest. -->
+	<div class="tiles">
+		<Row t="warm" icon="cash" hue="green" href="/records/money" title="Money" meta="Accounts, balances, payments" trailing="›" />
+		<Row t="warm" icon="asset" hue="clay" href="/records/ownership" title="Ownership" meta="Who holds what" trailing="›" />
+	</div>
+
+	<SectionHead label="Groups" t="warm" count={groups.length || null} />
+	{#each groups as g (g.id)}
+		<Row t="warm" href="/records/groups/{g.id}" title={g.name} meta={[g.kind, `${g.count} ${g.count === 1 ? 'asset' : 'assets'}`].filter(Boolean).join(' · ')} trailing="›" />
+	{:else}
+		<p class="aside">A group gathers the assets of one whole across categories: a book, an app, a property. Each asset keeps its own category and owners.</p>
+	{/each}
+	{#if status.source === 'live'}
+		<a class="new-group" href="/records/groups/new">+ New group</a>
+	{/if}
+
+	{#if cats.length}
+		<Expander label="Categories" t="warm" count={cats.length} open={false}>
+			{#each cats as c (c.id)}
+				<Row t="warm" href={c.id === 'money' ? '/records/money' : `/records/assets/in/${c.id}`} title={c.name} meta="{c.count} {c.count === 1 ? 'asset' : 'assets'}" trailing="›" />
+			{/each}
+		</Expander>
+	{/if}
+
+	<SectionHead label="In focus" t="warm" />
 	{#if home.emptySphere}
 		<Blank>Name your first asset. A name is enough.</Blank>
 	{:else}
@@ -119,11 +151,6 @@
 		</Expander>
 	{/if}
 
-	<nav class="jumps" aria-label="Related records">
-		<a href="/records/money">Money accounts</a>
-		<a href="/records/ownership">Ownership</a>
-	</nav>
-
 	<p class="report-line">
 		<a href="/?view=dash">
 			Value {short(fig.value.total)} · Owed {short(fig.owed)} · Equity {short(fig.equity)}{tokens ? ` · ${tokens}` : ''}{where
@@ -135,6 +162,21 @@
 </Screen>
 
 <style>
+	.tiles {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 8px;
+	}
+	.new-group {
+		align-self: flex-start;
+		padding: 6px 4px;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
 	.list {
 		display: flex;
 		flex-direction: column;
@@ -161,24 +203,6 @@
 		text-align: left;
 	}
 	.more:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-	}
-	.jumps {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 16px;
-		padding: 8px 4px 0;
-	}
-	.jumps a {
-		font-size: 13.5px;
-		font-weight: 600;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-	.jumps a:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
 	}
