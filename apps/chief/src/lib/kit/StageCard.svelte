@@ -5,6 +5,11 @@
 	 * endeavors and assets use the same card, so the chip is always in the
 	 * same place (the People cards follow it too). The left edge shows the
 	 * stage: full for Now, half for Soon, faint for Later.
+	 *
+	 * `compact` (the Asset home) is two lines: the name, then the meta line
+	 * with the chip at its right end, so the chip stays lower right and a
+	 * row is about half as tall (audit M16). Opening the chip lets its
+	 * choices take the whole width.
 	 */
 	import StageChip from './StageChip.svelte';
 	import { stageEdge } from '../stages.js';
@@ -53,7 +58,26 @@
 		box-shadow: var(--pane-shadow, var(--glass-shadow));
 	}
 	.card.compact {
-		padding: 9px 12px 8px 16px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		column-gap: 10px;
+		row-gap: 4px;
+		padding: 8px 10px 8px 16px;
+	}
+	.compact .open {
+		min-height: 0;
+	}
+	.compact .foot {
+		flex-wrap: nowrap;
+	}
+	/* The flag leads the line when there is one; the chip stays right. */
+	.compact .flag {
+		margin-right: 0;
+	}
+	.compact:has(:global(.choices)) .foot {
+		grid-column: 1 / -1;
+		flex-wrap: wrap;
 	}
 	.open {
 		display: flex;
@@ -71,6 +95,15 @@
 	}
 	.compact .t {
 		font-size: 15.5px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.compact .m {
+		font-size: 13.5px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.m {
 		font-size: 14px;

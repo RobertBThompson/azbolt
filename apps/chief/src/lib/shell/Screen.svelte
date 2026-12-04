@@ -9,9 +9,21 @@
 	 * glow, so the one place you land each morning is the one that looks
 	 * like a morning.
 	 * `plain` strips the bar to the mark and name, for sign-in (M6).
-	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, children: import('svelte').Snippet }}
+	 * `aside` is a screen's summary column: beside the content from about
+	 * 1200px wide (audit M8), and at the end of it on anything narrower.
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, aside?: import('svelte').Snippet, children: import('svelte').Snippet }}
 	 */
-	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, children } = $props();
+	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, aside, children } = $props();
+
+	// Wide enough for a summary column beside the content.
+	let wide = $state(false);
+	onMount(() => {
+		const q = window.matchMedia('(min-width: 75rem)');
+		const set = () => (wide = q.matches);
+		set();
+		q.addEventListener('change', set);
+		return () => q.removeEventListener('change', set);
+	});
 
 	/*
 	 * Every screen has exactly one h1. Screens that show their name in a
@@ -44,7 +56,7 @@
 	});
 </script>
 
-<div class="screen" class:railed={nav}>
+<div class="screen" class:railed={nav} class:sided={!!aside && wide}>
 	<div class="field" class:horizon aria-hidden="true">
 		<div class="sun"></div>
 		{#if horizon}
@@ -134,7 +146,11 @@
 			     top-level screens keep it for screen readers only. -->
 			{#if needH1}<h1 class="auto-h1" class:shown={!!back && !named}>{heading}</h1>{/if}
 			{@render children()}
+			{#if aside && !wide}{@render aside()}{/if}
 		</main>
+		{#if aside && wide}
+			<aside class="side" aria-label="Summary">{@render aside()}</aside>
+		{/if}
 		{#if nav}<BottomNav />{/if}
 	</div>
 </div>
@@ -298,6 +314,25 @@
 		}
 		.railed main {
 			grid-area: content;
+		}
+		/* From about 1200px a screen with a summary gets a third column,
+		   so the content is not one long phone column beside the rail. */
+		.screen.sided {
+			--shell-width: 92rem;
+		}
+		.railed.sided .body {
+			grid-template-areas: 'primary content side';
+			grid-template-columns: clamp(10rem, 14vw, 13rem) minmax(0, 1fr) minmax(18rem, 24rem);
+		}
+		.side {
+			grid-area: side;
+			position: sticky;
+			top: 16px;
+			display: flex;
+			flex-direction: column;
+			gap: 11px;
+			max-height: calc(100dvh - 32px);
+			overflow-y: auto;
 		}
 		.screen:not(.railed) main {
 			width: 100%;
