@@ -7,9 +7,10 @@ import { followThroughName, lifeRuleFromRow, lifeRuleToRow } from './liferules.j
 import { personOrgFields, personOrgOf } from './personorg.js';
 import { nextParagraphId, planFromRow, planOrg, planToRow, pushName } from './plans.js';
 import { SAMPLE_OVERLAPS, setOverlap } from './focus.js';
-import { backendUp, createRow, createSphere, deleteRow, ensureSpheres, forgetBackend, hasSession, loadAll, myId, pb, saveOverlap, updateRow } from './pb.js';
+import { backendUp, createRow, createSphere, deleteRow, ensureSpheres, forgetBackend, hasSession, loadAll, myId, pb, renameSphereRow, saveOverlap, updateRow } from './pb.js';
 import { deleteSphere, sphereUsage } from './sphereops.js';
 import { canSeed, removeSample, sampleStateOf, seedAccount } from './seed.js';
+import { STARTER_SPHERES, startAccount } from './starter.js';
 import { blockingUsage, describeUsage, unlinkPatches, usageFromRows, usageItems } from './remove.js';
 import { endeavorStateOf, findDefaultEndeavor, moveTasksWith, taskOrg, withEndeavor } from './tasks.js';
 import { pendingEffect } from './valuelog.js';
@@ -40,6 +41,7 @@ import {
 	pbDay,
 	toPbDay,
 	sphereKey,
+	sphereLabel,
 	spheresFromRows,
 	taskFromRow,
 	taskToRow,
@@ -170,7 +172,7 @@ async function load() {
 	let rows;
 	try {
 		rows = await loadAll();
-		// A brand-new account starts with the sample as its own records, once.
+		// A brand-new account starts with the starter set, once (starter.js).
 		if (await firstVisit(rows)) rows = await loadAll();
 		// Existing accounts also get Build endeavors and a Main account
 		// (decisions 37 and 38) once they have an organization.
@@ -378,8 +380,10 @@ async function defaultOnServer(org) {
 let seeding = null;
 
 /**
- * Seeds a brand-new account with the sample, once (see seed.js). True when
- * it wrote anything. A failure part-way leaves what was written: the
+ * Starts a brand-new account, once: three spheres, its own organization
+ * and a few examples (starter.js). The full sample is no longer written
+ * here; it is opt-in under Settings → Your data → Load sample data. True
+ * when it wrote anything. A failure part-way leaves what was written: the
  * account is then not empty, so it is never tried twice.
  * @param {Record<string, Record<string, any>[]>} rows
  */
@@ -388,11 +392,11 @@ function firstVisit(rows) {
 	return (seeding ??= (async () => {
 		try {
 			if (!(await canSeed(pb))) return false;
-			await seedAccount(pb);
+			await startAccount(pb);
 			return true;
 		} catch (/** @type {any} */ e) {
 			status.error =
-				'The sample records could not be finished. Open Settings → Your data to try again.';
+				'Your starting records could not all be made. Add what is missing, or load the sample from Settings → Your data.';
 			return true;
 		}
 	})());
@@ -534,6 +538,29 @@ export async function addSphere(name, parentKey = '') {
 }
 
 /**
+ * Renames one of the account's spheres. Links are by record id, so
+ * people, organizations, assets, jots and plans stay where they are. The
+ * screens key spheres by name, so a focus on the old name follows it.
+ * @param {string} key the sphere's current key
+ * @param {string} name the new name, saved in capitals
+ */
+export async function renameSphere(key, name) {
+	const label = sphereLabel(name);
+	const id = isLive() ? spheres.idOf(key) : null;
+	if (!id || !label) return false;
+	const next = sphereKey(label);
+	if (next !== key && shell.spheres.includes(next)) {
+		status.error = `There is already a sphere called ${label}.`;
+		return false;
+	}
+	const ok = await attempt(() => renameSphereRow(id, label));
+	if (ok === null) return false;
+	if (shell.sphere === key) setSphere(next);
+	await refresh();
+	return true;
+}
+
+/**
  * What uses a sphere, before deleting it (decision 24). Null when it is
  * not one of the account's own spheres or the backend is not reachable.
  * @param {string} key
@@ -560,11 +587,11 @@ export async function removeSphere(key) {
 	return done;
 }
 
-/** A fresh account's first spheres: the usual seven, as its own records. */
+/** A fresh account's first spheres: FAMILY, CHURCH and BUSINESS, as its own records. */
 export async function addStarterSpheres() {
 	if (!isLive()) return false;
 	const ok = await attempt(async () => {
-		await ensureSpheres(Object.keys(SPHERES));
+		await ensureSpheres(STARTER_SPHERES);
 	});
 	if (ok !== null) await refresh();
 	return ok !== null;

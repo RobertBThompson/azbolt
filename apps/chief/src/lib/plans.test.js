@@ -47,7 +47,7 @@ describe('business plans', () => {
 
 	it('names a pushed paragraph by its first sentence', () => {
 		expect(pushName('Plant two maples by the fence. Water weekly.')).toBe('Plant two maples by the fence');
-		expect(pushName('')).toBe('From the business plan');
+		expect(pushName('')).toBe('From the Perfection Plan');
 		const long = pushName('Build a raised garden bed along the whole south side of the house with cedar boards and drip lines');
 		expect(long.length).toBeLessThanOrEqual(61);
 		expect(long.endsWith('…')).toBe(true);

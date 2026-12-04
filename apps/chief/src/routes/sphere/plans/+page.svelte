@@ -7,14 +7,14 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Blank, Btn, Field, Row, SourceNote } from '$lib/kit';
 	import { goto } from '$app/navigation';
-	import { displaySphereName } from '$lib/foundations.js';
+	import { sphereLabel as capsName } from '$lib/rows.js';
 	import { plansIn } from '$lib/plans.js';
 	import { sphereOf } from '$lib/spheres.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { addPlan } from '$lib/live.js';
 
 	const rows = $derived(plansIn(work.plans, shell.sphere));
-	const where = $derived(shell.sphere === 'all' ? '' : displaySphereName(sphereOf(shell.sphere).name));
+	const where = $derived(shell.sphere === 'all' ? '' : capsName(sphereOf(shell.sphere).name));
 	let title = $state('');
 	let purpose = $state('');
 	let busy = $state(false);
@@ -29,11 +29,11 @@
 	}
 </script>
 
-<svelte:head><title>Business plans · Chief</title></svelte:head>
+<svelte:head><title>Perfection Plans · Chief</title></svelte:head>
 
 <Screen back="/sphere" backLabel="Back to Sphere" nav={false}>
 	<header class="head">
-		<h1>Business plans</h1>
+		<h1>Perfection Plans</h1>
 		<p class="lede">{where ? `In ${where}.` : 'Every sphere.'} Your mind mapping out a sphere and its future.</p>
 	</header>
 	{#each rows as p (p.id)}
@@ -41,7 +41,7 @@
 			t="warm"
 			href="/sphere/plans/{p.id}"
 			title={p.title}
-			meta={[p.sphere ? displaySphereName(sphereOf(p.sphere).name) : '', p.purpose].filter(Boolean).join(' · ') || 'Two points so far'}
+			meta={[p.sphere ? capsName(sphereOf(p.sphere).name) : '', p.purpose].filter(Boolean).join(' · ') || 'Two points so far'}
 			trailing="›"
 		/>
 	{:else}

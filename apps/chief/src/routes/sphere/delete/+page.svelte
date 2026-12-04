@@ -90,7 +90,7 @@
 				meta="They stay, in their other spheres or in none. {n(usage.overlaps, 'overlap', 'overlaps')} with other spheres will go too."
 			/>
 		{/if}
-		<p class="keep">Its sub-spheres become spheres of their own, and its business plans stay, under All spheres.</p>
+		<p class="keep">Its sub-spheres become spheres of their own, and its Perfection Plans stay, under All spheres.</p>
 		<Btn label={busy ? 'Deleting…' : used ? `Take it off them and delete ${name}` : `Delete ${name}`} onclick={remove} disabled={busy} />
 		<Btn primary={false} label="Keep it" onclick={() => goto('/sphere/switch')} disabled={busy} />
 	{/if}

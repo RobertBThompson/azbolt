@@ -7,9 +7,9 @@
 	 * own answer to that, and a person can be in several of them — Carmen
 	 * is Business and Career, June is Spouse and Family.
 	 *
-	 * The filter lists only spheres that somebody is actually in, so it
-	 * never offers an empty result, and it includes invented ones like
-	 * "Australian Rugby" the moment a person is put there.
+	 * There is no second sphere filter on this page (4 Dec 2026): the
+	 * sphere switcher at the top of every screen already weighs and
+	 * filters the list.
 	 *
 	 * Every person is an Organization — type C in the Build vocabulary —
 	 * so this is not a different kind of record from the Organizations
@@ -28,7 +28,6 @@
 	import { Alert, Field, Row, Btn, SourceNote, EmptyLive, SphereTags } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { listPeople, seedDirectory } from '$lib/pb.js';
-	import { sphereOf } from '$lib/spheres.js';
 	import { shell } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
 	import { currentBook } from '$lib/assets.js';
@@ -43,7 +42,6 @@
 	];
 
 	let load = $state(listPeople());
-	let sphere = $state('all');
 	let query = $state('');
 
 	async function seed() {
@@ -52,16 +50,11 @@
 	}
 
 	/** @param {any[]} people */
-	const sphereList = (people) => [...new Set(people.flatMap((p) => p.spheres ?? []))].sort();
-
-	/** @param {any[]} people */
 	function visible(people) {
 		const q = query.trim().toLowerCase();
 		// A parent sphere includes its sub-spheres (step 5).
 		const focused = focusView(people, (p) => rollUp(p.spheres ?? [], currentBook()), shell.sphere, shell.overlaps);
 		return focused.filter(({ item: p }) => {
-			const inSphere = sphere === 'all' || (p.spheres ?? []).includes(sphere);
-			if (!inSphere) return false;
 			if (!q) return true;
 			return `${p.name} ${p.meta ?? ''} ${(p.spheres ?? []).join(' ')}`.toLowerCase().includes(q);
 		});
@@ -82,21 +75,7 @@
 		{#if source === 'live' && data.length === 0}
 			<EmptyLive what="people" onseed={seed} />
 		{:else}
-			{@const all = sphereList(data)}
 			{@const shown = visible(data)}
-
-			<div class="filter" role="group" aria-label="Filter by sphere">
-				<button type="button" class:on={sphere === 'all'} onclick={() => (sphere = 'all')}>
-					All spheres
-				</button>
-				{#each all as key (key)}
-					{@const s = sphereOf(key)}
-					<button type="button" class:on={sphere === key} onclick={() => (sphere = key)}>
-						<span class="sw" style="background:{s.swatch}"></span>
-						{s.name}
-					</button>
-				{/each}
-			</div>
 
 			<div class="grid">
 				{#each shown as { item: p, look } (p.id)}
@@ -123,7 +102,7 @@
 			</div>
 
 			{#if shown.length === 0}
-				<p class="none">Nobody in that sphere yet.</p>
+				<p class="none">{query.trim() ? 'Nobody matches that search.' : 'Nobody in this sphere yet.'}</p>
 			{/if}
 			{#if shell.sphere !== 'all' && shown.length < data.length}
 				<p class="none">
@@ -171,58 +150,6 @@
 	}
 	.sc.assoc {
 		color: var(--tone-cool);
-	}
-	/* Scrolls rather than wraps: the number of spheres is the Chief's
-	   business, and a filter that grows a second row pushes the list it
-	   filters off the screen. */
-	.filter {
-		display: flex;
-		gap: 8px;
-		overflow-x: auto;
-		scrollbar-width: none;
-		padding: 2px var(--shell-gutter) 8px;
-		margin: -2px calc(var(--shell-gutter) * -1) -6px;
-	}
-	.filter::-webkit-scrollbar {
-		display: none;
-	}
-	.filter button {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		flex: none;
-		min-height: 36px;
-		padding: 0 14px;
-		border-radius: 999px;
-		border: 1px solid var(--glass-line);
-		background: var(--glass);
-		font-family: var(--font-label);
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		color: var(--ink-3);
-		cursor: pointer;
-		white-space: nowrap;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			0 4px 10px -5px rgba(30, 20, 90, 0.45);
-	}
-	.filter button.on {
-		border-color: color-mix(in srgb, var(--tone-cool) 55%, #ffffff);
-		background: linear-gradient(180deg, #ffffff 0%, var(--tone-cool-tint) 100%);
-		color: var(--tone-cool);
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			0 0 0 3px color-mix(in srgb, var(--tone-cool) 16%, transparent),
-			0 5px 12px -5px color-mix(in srgb, var(--tone-cool) 60%, transparent);
-	}
-	.sw {
-		width: 9px;
-		height: 9px;
-		border-radius: 50%;
-		box-shadow:
-			inset 0 1px 1px rgba(255, 255, 255, 0.55),
-			0 1px 3px rgba(30, 20, 90, 0.35);
 	}
 	.person {
 		display: flex;
@@ -289,14 +216,9 @@
 		font-size: 14.5px;
 		color: var(--on-field-2);
 	}
-	/* Desktop. The filter has room to wrap, so nothing hides off the
-	   right edge, and the cards pair up rather than each stretching to a
+	/* Desktop. The cards pair up rather than each stretching to a
 	   full-width band with one name in it. */
 	@media (min-width: 900px) {
-		.filter {
-			flex-wrap: wrap;
-			overflow-x: visible;
-		}
 		.grid {
 			display: grid;
 			grid-template-columns: repeat(2, minmax(0, 1fr));

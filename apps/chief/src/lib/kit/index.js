@@ -1,6 +1,7 @@
 // Chief's v3 kit. These are app-local for now: the tone language is
 // proven on Chief only. If a second app adopts it, move this folder to
 // packages/ui rather than copying it.
+export { default as AddButton } from './AddButton.svelte';
 export { default as Alert } from './Alert.svelte';
 export { default as Amt } from './Amt.svelte';
 export { default as Appr } from './Appr.svelte';

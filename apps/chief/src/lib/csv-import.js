@@ -615,7 +615,7 @@ export const SPECS = [
 	{
 		key: 'plans',
 		collection: 'plans',
-		label: 'Business plans',
+		label: 'Perfection Plans',
 		hint: 'A title and purpose. Paragraphs: one per line inside the cell (Alt+Enter in Excel), each as “Section: text” (Summary, What it does, Who runs it, Ownership, Operations or Near-term goals) or just text.',
 		cols: [
 			{ header: 'Title', field: 'title', type: 'text', required: true, help: 'The plan’s title.', example: 'What Family is becoming' },

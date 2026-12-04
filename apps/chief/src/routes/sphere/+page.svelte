@@ -21,19 +21,37 @@
 	import { Alert, Blank, Btn, Expander, Field, Filter, Row, SectionHead, SourceNote } from '$lib/kit';
 	import { holderOf } from '$lib/asset-board.js';
 	import { currentBook } from '$lib/assets.js';
-	import { displaySphereName } from '$lib/foundations.js';
+	import { sphereLabel as capsName } from '$lib/rows.js';
 	import { movementOf, sphereBranches, sphereHome } from '$lib/plans.js';
 	import { reachNote } from '$lib/reach.js';
 	import { sphereOf } from '$lib/spheres.js';
 	import { setSphere, shell, status, work } from '$lib/state.svelte.js';
-	import { addPlan, addSphere, saveOrgSpheres } from '$lib/live.js';
+	import { addPlan, addSphere, renameSphere, saveOrgSpheres } from '$lib/live.js';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/stores';
 
 	const live = $derived(status.source === 'live');
 	const book = $derived(currentBook());
 	const focus = $derived(shell.sphere);
+	/**
+	 * The Sphere tab always opens this hub (/sphere?hub=1), whatever the
+	 * remembered focus. Picking a sphere here opens its page and sets the
+	 * focus; the focus itself stays remembered for the other screens.
+	 */
+	const hubAsked = $derived($page.url.searchParams.has('hub'));
+	/** Each sphere's Perfection Plans, shown under it on the hub. */
+	const plansBy = $derived.by(() => {
+		/** @type {Record<string, { id: string, title: string }[]>} */
+		const out = {};
+		for (const [id, p] of Object.entries(work.plans ?? {})) {
+			if (!p?.sphere) continue;
+			(out[p.sphere] ??= []).push({ id, title: p.title || 'Untitled plan' });
+		}
+		for (const list of Object.values(out)) list.sort((a, b) => a.title.localeCompare(b.title));
+		return out;
+	});
 	/** @param {string} key */
-	const nameOf = (key) => displaySphereName(sphereOf(key).name);
+	const nameOf = (key) => capsName(sphereOf(key).name);
 
 	const branches = $derived(sphereBranches(shell.spheres, shell.sphereParents));
 
@@ -47,6 +65,7 @@
 					parents: shell.sphereParents
 				})
 	);
+	const hubShown = $derived(hubAsked || focus === 'all' || !home);
 	/** Organizations not yet in this sphere, to attach. */
 	const others = $derived(
 		home
@@ -64,6 +83,8 @@
 	let attaching = $state(false);
 	let addingSub = $state(false);
 	let orgWanted = $state('all');
+	let renaming = $state(false);
+	let newName = $state('');
 
 	$effect(() => {
 		const orgs = [...(home?.orgs ?? []), ...(home?.reached ?? [])];
@@ -96,6 +117,20 @@
 		setSphere(key);
 		attaching = false;
 		addingSub = false;
+		renaming = false;
+		if (hubAsked && key !== 'all') goto('/sphere');
+	}
+
+	function startRename() {
+		newName = nameOf(focus);
+		renaming = true;
+	}
+	async function rename() {
+		if (!newName.trim() || busy) return;
+		busy = true;
+		status.error = '';
+		if (await renameSphere(focus, newName)) renaming = false;
+		busy = false;
 	}
 
 	async function add() {
@@ -151,6 +186,17 @@
 {#snippet branch(/** @type {{ key: string, children: any[] }} */ node, /** @type {boolean} */ nested)}
 	<li class="node" class:child={nested}>
 		{@render sphBtn(node.key, nested)}
+		{#if hubShown}
+			<ul class="plans" aria-label="Perfection Plans in {nameOf(node.key)}">
+				{#each plansBy[node.key] ?? [] as p (p.id)}
+					<li><a class="plan-link" href="/sphere/plans/{p.id}"><span class="pg" aria-hidden="true">◆</span>{p.title}</a></li>
+				{:else}
+					{#if live}
+						<li><button type="button" class="plan-link quiet-add" onclick={() => pick(node.key)}>+ Perfection Plan</button></li>
+					{/if}
+				{/each}
+			</ul>
+		{/if}
 		{#if node.children.length}
 			<ul class="kids">
 				{#each node.children as sub (sub.key)}
@@ -162,7 +208,7 @@
 {/snippet}
 
 <Screen>
-	{#if focus === 'all' || !home}
+	{#if hubAsked || focus === 'all' || !home}
 		<header class="head">
 			<h1>Spheres</h1>
 			<p class="lede">Pick one to focus the app, or add one by name.</p>
@@ -191,18 +237,39 @@
 	{:else}
 		<header class="head">
 			<p class="eyebrow">Sphere</p>
-			<h1>{nameOf(focus)}</h1>
+			{#if renaming}
+				<form
+					class="inline rename"
+					onsubmit={(e) => {
+						e.preventDefault();
+						rename();
+					}}
+				>
+					<Field label="Sphere name" placeholder="Saved in capitals" bind:value={newName} />
+					<div class="row-btns">
+						<Btn t="cool" type="submit" label={busy ? 'Saving…' : 'Save name'} disabled={!newName.trim() || busy} />
+						<Btn primary={false} type="button" label="Cancel" onclick={() => (renaming = false)} />
+					</div>
+				</form>
+			{:else}
+				<h1>
+					{nameOf(focus)}
+					{#if live}
+						<button type="button" class="pencil" aria-label="Rename {nameOf(focus)}" onclick={startRename}>✎</button>
+					{/if}
+				</h1>
+			{/if}
 			<p class="links">
 				{#if home.parent}
 					<button type="button" class="link" onclick={() => pick(/** @type {string} */ (home.parent))}>Part of {nameOf(home.parent)}</button>
 					<span aria-hidden="true">·</span>
 				{/if}
-				<button type="button" class="link" onclick={() => pick('all')}>All spheres</button>
+				<a class="link" href="/sphere?hub=1">All spheres</a>
 			</p>
 		</header>
 
-		<!-- Level 2: a business plan in two points -->
-		<SectionHead label="Business plan" t="warm" count={home.plans.length || null} />
+		<!-- Level 2: a Perfection Plan in two points -->
+		<SectionHead label="Perfection Plan" t="warm" count={home.plans.length || null} />
 		{#each home.plans as p (p.id)}
 			<Row t="warm" href="/sphere/plans/{p.id}" title={p.title} meta={p.purpose || 'Two points so far. Open it to build it out.'} trailing="›" />
 		{:else}
@@ -323,9 +390,8 @@
 	{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
 
 	<nav class="quiet" aria-label="More in Sphere">
-		<a href="/sphere/plans">All business plans</a>
+		<a href="/sphere/plans">All Perfection Plans</a>
 		<a href="/sphere/switch">Manage spheres</a>
-		{#if status.source !== 'live'}<a href="/documents">Documents</a>{/if}
 		<a href="/notes">Notes</a>
 	</nav>
 	<SourceNote source={status.source} />
@@ -419,6 +485,66 @@
 		height: 2px;
 		border-radius: 1px;
 		background: rgba(255, 255, 255, 0.42);
+	}
+	.plans {
+		list-style: none;
+		margin: -2px 0 0;
+		padding: 0 0 0 30px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.plan-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 30px;
+		padding: 0 6px;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--pop);
+		text-shadow: var(--on-field-shade);
+		text-decoration: none;
+		cursor: pointer;
+	}
+	.plan-link:hover,
+	.plan-link:focus-visible {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.quiet-add {
+		font-weight: 600;
+		opacity: 0.8;
+	}
+	.pg {
+		font-size: 10px;
+	}
+	.pencil {
+		margin-left: 6px;
+		padding: 0 6px;
+		min-height: 30px;
+		border: 0;
+		background: none;
+		font-size: 20px;
+		line-height: 1;
+		color: var(--on-field-2);
+		vertical-align: middle;
+		cursor: pointer;
+	}
+	.pencil:focus-visible,
+	.plan-link:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.row-btns {
+		display: flex;
+		gap: 8px;
+	}
+	.rename {
+		margin-top: 4px;
 	}
 	.kids.under {
 		margin-top: 2px;

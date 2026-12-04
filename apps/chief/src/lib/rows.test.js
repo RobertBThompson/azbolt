@@ -12,6 +12,7 @@ import {
 	personToRow,
 	sphereKey,
 	sphereName,
+	sphereLabel,
 	spheresFromRows,
 	taskFromRow,
 	taskToRow,
@@ -387,5 +388,14 @@ describe('wave 4: jots, milestones, reporting, cash', () => {
 		expect(lic[0].frequency).toBe('Yearly');
 		const tax = transactions(now, book).filter((t) => t.label === 'Tax');
 		expect(tax.map((t) => t.date.getMonth()).sort((a, b) => a - b)).toEqual([0, 3, 6, 9]);
+	});
+});
+
+describe('sphereLabel', () => {
+	it('saves and shows every sphere name in capitals, spaces tidied', () => {
+		expect(sphereLabel('sba')).toBe('SBA');
+		expect(sphereLabel('Sba')).toBe('SBA');
+		expect(sphereLabel('  australian   rugby ')).toBe('AUSTRALIAN RUGBY');
+		expect(sphereLabel('')).toBe('');
 	});
 });
