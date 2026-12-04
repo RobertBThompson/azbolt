@@ -25,6 +25,7 @@
 	} from '$lib/assets.js';
 	import { PAYMENT_KINDS, isMoneyCategory, paymentKindLabel } from '$lib/money.js';
 
+	import OutsideQuickAdd from '$lib/OutsideQuickAdd.svelte';
 	const book = currentBook();
 	const ORGS = /** @type {Record<string, any>} */ (book.orgs);
 	const q = $page.url.searchParams;
@@ -51,7 +52,8 @@
 		value: k.value,
 		label: k.label
 	}));
-	const orgs = Object.entries(ORGS).map(([id, o]) => ({ value: id, label: o.name }));
+	// Read live from the book, so an outside organization added here shows at once.
+	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
 	const accounts = activeAssets(book)
 		.filter((a) => isMoneyCategory(a.category))
 		.map((a) => ({ value: a.id, label: a.name }));
@@ -64,7 +66,7 @@
 	const live = status.source === 'live';
 	let type = $state(types[0]);
 	let kind = $state(inward ? 'income' : kindOpts[0]?.value ?? 'bill');
-	let org = $state(Object.hasOwn(ORGS, 'tn') ? 'tn' : book.chief || orgs[0]?.value || '');
+	let org = $state(Object.hasOwn(ORGS, 'tn') ? 'tn' : book.chief || Object.keys(ORGS)[0] || '');
 	let account = $state(presetAccount);
 	let asset = $state(presetAsset);
 	let covered = $state('');
@@ -158,6 +160,7 @@
 			<Note>A loan payment is for the liability. The asset the loan is against stays on the liability.</Note>
 		{:else if kind === 'bill'}
 			<Select label={payeeLabel} options={[{ value: '', label: 'Choose who you pay' }, ...orgs]} bind:value={payee} />
+			<OutsideQuickAdd what="payee" onadded={(id) => (payee = id)} />
 			<Select label="Related asset, if any" options={[{ value: '', label: 'None' }, ...assetOpts]} bind:value={asset} />
 		{:else if kind === 'insurance'}
 			<Select label="The policy" options={[{ value: '', label: 'Choose the policy' }, ...policies, ...assetOpts]} bind:value={asset} />
@@ -166,6 +169,7 @@
 			<Select label="The asset it is for" options={[{ value: '', label: 'Choose the asset' }, ...physical, ...assetOpts]} bind:value={asset} />
 		{:else if kind === 'income'}
 			<Select label={payeeLabel} options={[{ value: '', label: 'Choose the source' }, ...orgs]} bind:value={payee} />
+			<OutsideQuickAdd what="payee" onadded={(id) => (payee = id)} />
 		{/if}
 		<Select label="Cash type" options={types} bind:value={type} />
 		<Select label="Frequency" options={frequencies} bind:value={frequency} />

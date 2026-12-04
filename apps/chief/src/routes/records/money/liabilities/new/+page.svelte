@@ -17,10 +17,12 @@
 	import { page } from '$app/stores';
 	import { crumbLabel, returnTo } from '$lib/nav.js';
 
+	import OutsideQuickAdd from '$lib/OutsideQuickAdd.svelte';
 	// The signed-in account's organizations once loaded, the sample ones otherwise.
 	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 
-	const orgs = Object.entries(ORGS).map(([key, o]) => ({ value: key, label: o.name }));
+	// Read live from the book, so an outside organization added here shows at once.
+	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
 	const assets = activeAssets().map((a) => ({ value: a.id, label: a.name }));
 
 	// Coming back from step two keeps what was typed.
@@ -64,6 +66,7 @@
 	/>
 	<Select label="Owed by" options={orgs} bind:value={borrower} placeholder="Organization" />
 	<Select label="Lender" options={orgs} bind:value={lender} placeholder="Organization" />
+	<OutsideQuickAdd what="lender" onadded={(id) => (lender = id)} />
 	<Select label="Secured against" options={assets} bind:value={asset} placeholder="Asset" />
 	<Btn t="warm" href={next} label="Next: the paperwork" />
 </Screen>

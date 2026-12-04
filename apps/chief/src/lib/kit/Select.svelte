@@ -12,7 +12,8 @@
 	 *   options: (string | { value: string, label: string })[],
 	 *   value?: string,
 	 *   placeholder?: string,
-	 *   required?: boolean
+	 *   required?: boolean,
+	 *   onchange?: ((value: string) => void)|null
 	 * }}
 	 */
 	let {
@@ -20,7 +21,8 @@
 		options,
 		value = $bindable(''),
 		placeholder = 'Choose',
-		required = false
+		required = false,
+		onchange = null
 	} = $props();
 	const opts = $derived(options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o)));
 </script>
@@ -28,7 +30,7 @@
 <label class="fld">
 	<span class="eyebrow">{label}</span>
 	<span class="wrap">
-		<select bind:value {required} class:unset={!value}>
+		<select bind:value {required} class:unset={!value} onchange={() => onchange?.(value)}>
 			<option value="">{placeholder}</option>
 			{#each opts as o (o.value)}
 				<option value={o.value}>{o.label}</option>

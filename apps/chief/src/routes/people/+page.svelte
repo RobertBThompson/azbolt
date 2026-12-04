@@ -25,7 +25,9 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Alert, Field, Row, Btn, SourceNote, EmptyLive, SphereTags } from '$lib/kit';
+	import { Alert, Field, Level, Row, Btn, SourceNote, EmptyLive, SphereTags, StageChip } from '$lib/kit';
+	import { ranked, stageEdge, stageSummary } from '$lib/stages.js';
+	import { saveStage } from '$lib/live.js';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { listPeople, seedDirectory } from '$lib/pb.js';
 	import { shell } from '$lib/state.svelte.js';
@@ -43,6 +45,15 @@
 
 	let load = $state(listPeople());
 	let query = $state('');
+	let showDone = $state(false);
+	let moving = $state(false);
+
+	/** @param {string} id @param {import('$lib/stages.js').Stage} stage */
+	async function move(id, stage) {
+		moving = true;
+		if (await saveStage('people', id, stage)) load = listPeople();
+		moving = false;
+	}
 
 	async function seed() {
 		await seedDirectory();
@@ -66,7 +77,6 @@
 <Screen search>
 	<LensSwitch label="Directory view" items={LENSES} at="/people" />
 	<Btn t="cool" href="/people/add" label="+ Add person" />
-	<p class="two">Each name has two sides: <b>{BRANCHES.contact.label}</b> is how you reach them; <b>{BRANCHES.associate.label}</b> (Person Org) is where tasks and assets are tied.</p>
 	<Field label="Search people" placeholder="Name, role, sphere" bind:value={query} />
 
 	{#await load}
@@ -76,30 +86,68 @@
 			<EmptyLive what="people" onseed={seed} />
 		{:else}
 			{@const shown = visible(data)}
+			{@const order = ranked(shown, (x) => x.item.stage)}
+			{#if stageSummary(order.counts)}<p class="stage-counts">{stageSummary(order.counts)}</p>{/if}
 
-			<div class="grid">
-				{#each shown as { item: p, look } (p.id)}
-					{@const assoc = personOrgOf(p.id, book)}
-					<div
-						class="person edged"
-						class:dim={look.weight < 1}
-						style="--look-o:{look.opacity}; --look-s:{look.scale}"
-					>
-						<a class="who" href="/people/{p.id}">
-							<span class="nm">{p.name}</span>
-							<span class="mt">{p.meta}</span>
-						</a>
-						<div class="sidechips">
-							<span class="sc">{BRANCHES.contact.label}</span>
-							{#if assoc}<a class="sc assoc" href="/organizations/{assoc}">{BRANCHES.associate.label} ›</a>{/if}
+			{#snippet card(/** @type {{ item: any, look: any }} */ { item: p, look })}
+				{@const assoc = personOrgOf(p.id, book)}
+				{@const ao = assoc ? /** @type {any} */ (book.orgs[assoc]) : null}
+				<div
+					class="person edged"
+					class:dim={look.weight < 1}
+					style="--look-o:{look.opacity}; --look-s:{look.scale}; --edge-ink:{stageEdge(p.stage, 'var(--tone-cool)')}"
+				>
+					<!-- Friend | Associate (plan section 6): two halves, each opens its own side. -->
+					<div class="halves">
+						<div class="half">
+							<a class="who" href="/people/{p.id}">
+								<span class="side-lb">{BRANCHES.contact.label}</span>
+								<span class="nm">{p.name}</span>
+								{#if p.meta}<span class="mt">{p.meta}</span>{/if}
+							</a>
+							<Level label="Friendship" value={p.friendship} />
+							<ContactActions phone={p.phone} email={p.email} name={p.name} emailLabel="Personal email" />
 						</div>
-						<div class="foot">
-							<SphereTags keys={p.spheres ?? []} size="sm" />
-							<ContactActions phone={p.phone} email={p.email} name={p.name} />
+						<div class="half assoc">
+							{#if assoc}
+								<a class="who" href="/organizations/{assoc}">
+									<span class="side-lb">{BRANCHES.associate.label}</span>
+									<span class="nm sm">{ao?.name ?? p.name}</span>
+								</a>
+								<Level label="Associate" value={ao?.associateLevel} />
+								<ContactActions email={ao?.workEmail ?? ''} name={p.name} emailLabel="Work email" />
+							{:else}
+								<span class="side-lb">{BRANCHES.associate.label}</span>
+								<span class="mt">No associate side yet. Open {p.first || p.name} to add it.</span>
+							{/if}
 						</div>
 					</div>
+					<div class="foot">
+						<SphereTags keys={p.spheres ?? []} size="sm" />
+						{#if source === 'live'}
+							<StageChip t="cool" stage={p.stage} name={p.name} busy={moving} onpick={(s) => move(p.id, s)} />
+						{/if}
+					</div>
+				</div>
+			{/snippet}
+
+			<div class="grid">
+				{#each order.open as entry (entry.item.id)}
+					{@render card(entry)}
 				{/each}
 			</div>
+			{#if order.done.length}
+				<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+					{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+				</button>
+				{#if showDone}
+					<div class="grid">
+						{#each order.done as entry (entry.item.id)}
+							{@render card(entry)}
+						{/each}
+					</div>
+				{/if}
+			{/if}
 
 			{#if shown.length === 0}
 				<p class="none">{query.trim() ? 'Nobody matches that search.' : 'Nobody in this sphere yet.'}</p>
@@ -122,35 +170,6 @@
 </Screen>
 
 <style>
-	.two {
-		margin: 0 4px;
-		font-size: 13px;
-		line-height: 1.4;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-	}
-	.two b {
-		color: var(--on-field);
-	}
-	.sidechips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		padding: 0 0 6px;
-	}
-	.sc {
-		padding: 1px 8px;
-		border-radius: 999px;
-		border: 1px solid var(--glass-line);
-		background: color-mix(in srgb, var(--glass) 70%, #ffffff);
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--ink-3);
-		text-decoration: none;
-	}
-	.sc.assoc {
-		color: var(--tone-cool);
-	}
 	.person {
 		display: flex;
 		flex-direction: column;
@@ -181,7 +200,38 @@
 	.person.dim .mt {
 		font-size: calc(14.5px * var(--look-s));
 	}
+	.halves {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 0;
+	}
+	.half {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		min-width: 0;
+		padding-right: 12px;
+	}
+	.half.assoc {
+		padding: 0 0 0 12px;
+		border-left: 1px solid var(--glass-line);
+	}
+	.side-lb {
+		font-family: var(--font-label);
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--tone-cool);
+	}
+	.nm.sm {
+		font-size: 16px;
+	}
 	.who {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		min-height: 44px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;

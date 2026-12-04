@@ -8,14 +8,14 @@
 	 * blocked). Sphere chips that used to be local-only are stored too.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, ConfirmDelete, Facts, Field, Icon, Note, PageHead, Row, SectionHead } from '$lib/kit';
+	import { Alert, Btn, ConfirmDelete, Facts, Field, Icon, Level, Note, PageHead, Row, SectionHead, Select } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { crumbLabel, returnTo, withNext } from '$lib/nav.js';
 	import { sphereOf, PLACEABLE } from '$lib/spheres.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
-	import { addPersonOrg, removePerson, savePerson } from '$lib/live.js';
+	import { addPersonOrg, removePerson, saveFriendship, saveIsMe, savePerson } from '$lib/live.js';
 	import { BRANCHES, personOrgOf } from '$lib/personorg.js';
 	import { currentBook } from '$lib/assets.js';
 	import { stateOf, taskOrg, taskRows } from '$lib/tasks.js';
@@ -154,9 +154,35 @@
 		making = false;
 		if (!oid) problem = status.error || 'Could not make the associate side.';
 	}
+	// Tasks sit on the Person Org (plan 5c): its own, and those it does for
+	// someone else. Older tasks that still name the person are kept too.
 	const theirTasks = $derived(
-		taskRows(work.tasks).filter((t) => t.person === person.id && stateOf(t) !== 'done')
+		taskRows(work.tasks).filter(
+			(t) =>
+				stateOf(t) !== 'done' &&
+				(t.person === person.id ||
+					(associate && (taskOrg(t, work.endeavors) === associate || t.doneBy === associate)))
+		)
 	);
+	const isMe = $derived(Boolean(associate && /** @type {any} */ (book.orgs?.[associate])?.isMe));
+	let markingMe = $state(false);
+	// Friend side (wave 21): how close, 1–10.
+	const LEVELS = [...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} of 10` }))];
+	const friendship = $derived(work.people[person.id]?.friendship ?? null);
+	let friendPick = $state('');
+	$effect(() => {
+		friendPick = friendship ? String(friendship) : '';
+	});
+	/** @param {string} v */
+	async function setFriendship(v) {
+		await saveFriendship(person.id, v ? Number(v) : null);
+	}
+	async function toggleMe() {
+		if (!live || !associate || markingMe) return;
+		markingMe = true;
+		await saveIsMe(associate, !isMe);
+		markingMe = false;
+	}
 	const theirJots = $derived(
 		Object.entries(work.jots).filter(([, j]) => (j.people ?? []).includes(person.id))
 	);
@@ -172,7 +198,10 @@
 		}
 		return 'Still in All life';
 	}
-	const taskHref = $derived(withNext(`/work/tasks/new?who=${person.id}`, `/people/${person.id}`));
+	// A task for them goes on their Person Org, never on the person.
+	const taskHref = $derived(
+		withNext(associate ? `/work/tasks/new?org=${associate}` : `/work/tasks/new?who=${person.id}`, `/people/${person.id}`)
+	);
 	const orgLine = $derived(
 		theirOrgs.length ? theirOrgs.map((o) => o.name).join(', ') : 'No organization written down'
 	);
@@ -205,6 +234,19 @@
 	</div>
 	{#if !associate && live}
 		<p class="note">{BRANCHES.associate.meta}</p>
+	{/if}
+	<!-- Friend side: how close you are. Work email and the associate level live on the Person Org. -->
+	{#if live}
+		<Select label="Friendship level" options={LEVELS} placeholder="Not set" bind:value={friendPick} onchange={setFriendship} />
+	{:else}
+		<Level label="Friendship" value={friendship} />
+	{/if}
+	{#if associate && live}
+		<button type="button" class="me" aria-pressed={isMe} onclick={toggleMe} disabled={markingMe}>
+			<span class="box" aria-hidden="true">{isMe ? '✓' : ''}</span>
+			This is me
+			<span class="hint">{isMe ? 'Shown as Us' : 'Shows their organization as Us'}</span>
+		</button>
 	{/if}
 	<Btn t="cool" href={taskHref} label="Add a task for this person" />
 	<a class="act-btn lead-jot" href={withNext('/jot', `/people/${person.id}`)}><Icon name="throw" size={16} /> Jot about {first || person.first || display}</a>
@@ -339,6 +381,37 @@
 	.side:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
+	}
+	.me {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		min-height: 44px;
+		padding: 0 14px;
+		border-radius: 14px;
+		border: 1px solid var(--glass-line);
+		background: var(--glass);
+		font: inherit;
+		font-weight: 700;
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+	}
+	.me .box {
+		display: grid;
+		place-items: center;
+		width: 20px;
+		height: 20px;
+		border-radius: 6px;
+		border: 1.5px solid var(--tone-cool);
+		color: var(--tone-cool);
+		font-size: 14px;
+	}
+	.me .hint {
+		font-weight: 500;
+		font-size: 13px;
+		color: var(--ink-3);
 	}
 	.note {
 		margin: 0;

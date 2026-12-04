@@ -1,14 +1,16 @@
 <script>
 	/**
 	 * One asset on the home list: its name, a quiet organization and
-	 * category, and its stage as one small chip. Tapping the chip opens
-	 * the four choices; picking one moves the asset and closes them.
+	 * category, and its stage as one small chip (StageChip). Its left edge
+	 * shows the stage: full for Now, half for Soon, faint for Later.
 	 */
-	import { ASSET_STAGES, assetOf, categoryName, isMoneyUnit, stageOf, valueWithUnit } from '$lib/assets.js';
+	import { assetOf, categoryName, isMoneyUnit, stageOf, valueWithUnit } from '$lib/assets.js';
 	import { holderOf } from '$lib/asset-board.js';
 	import { isMoneyCategory } from '$lib/money.js';
 	import { saveAssetStage } from '$lib/live.js';
 	import { countedShare, isUnowned, reachNote } from '$lib/reach.js';
+	import { stageEdge } from '$lib/stages.js';
+	import StageChip from '$lib/kit/StageChip.svelte';
 
 	/**
 	 * @type {{
@@ -32,19 +34,16 @@
 		a ? (money ? 'Money' : categoryName(a.category, book)) : ''
 	);
 	const at = $derived(a ? stageOf(a) : 'now');
-	const atLabel = $derived(ASSET_STAGES.find((s) => s.key === at)?.label ?? 'Now');
-	let choosing = $state(false);
 
 	/** @param {import('$lib/assets.js').AssetStage} stage */
 	async function move(stage) {
-		choosing = false;
 		if (busy || !a || stage === at) return;
 		await saveAssetStage(id, stage);
 	}
 </script>
 
 {#if a}
-	<article class="item">
+	<article class="item edged" style="--edge-ink:{stageEdge(at, 'var(--tone-clay)')}">
 		<a class="name" href="/records/assets/{id}">{a.name}</a>
 		<div class="chips">
 			{#if holder}
@@ -69,35 +68,7 @@
 				{/if}
 			{/if}
 		</div>
-		<div class="stage">
-			<button
-				type="button"
-				class="stage-chip"
-				aria-expanded={choosing}
-				aria-label="Stage: {atLabel}. Change the stage of {a.name}"
-				disabled={busy}
-				onclick={() => (choosing = !choosing)}
-				onkeydown={(e) => {
-					if (e.key === 'Escape') choosing = false;
-				}}>{atLabel} <span aria-hidden="true">▾</span></button
-			>
-			{#if choosing}
-				<div class="choices" role="group" aria-label="Move {a.name} to">
-					{#each ASSET_STAGES as s (s.key)}
-						<button
-							type="button"
-							class:on={at === s.key}
-							aria-pressed={at === s.key}
-							disabled={busy}
-							onclick={() => move(s.key)}
-							onkeydown={(e) => {
-								if (e.key === 'Escape') choosing = false;
-							}}>{s.label}</button
-						>
-					{/each}
-				</div>
-			{/if}
-		</div>
+		<StageChip stage={at} name={a.name} busy={busy} onpick={move} />
 	</article>
 {/if}
 
@@ -164,57 +135,6 @@
 		color: var(--ink-2);
 	}
 	a.chip:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-	}
-	.stage {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-	.stage-chip,
-	.choices button {
-		flex: none;
-		min-height: 32px;
-		padding: 0 12px;
-		border-radius: 999px;
-		border: 1px solid var(--glass-line);
-		background: transparent;
-		font-family: var(--font-display);
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--ink-3);
-		cursor: pointer;
-	}
-	.stage-chip {
-		border-color: color-mix(in srgb, var(--tone-clay) 55%, #ffffff);
-		background: linear-gradient(180deg, #ffffff 0%, var(--tone-clay-tint) 100%);
-		color: var(--tone-clay);
-		font-weight: 700;
-	}
-	.choices {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
-	.choices button {
-		/* The open choices are tapped on phones: keep them 40px tall. */
-		min-height: 40px;
-		min-width: 40px;
-	}
-	.choices button.on {
-		border-color: color-mix(in srgb, var(--tone-clay) 55%, #ffffff);
-		color: var(--tone-clay);
-		font-weight: 700;
-	}
-	.stage-chip:disabled,
-	.choices button:disabled {
-		opacity: 0.6;
-		cursor: default;
-	}
-	.stage-chip:focus-visible,
-	.choices button:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
 	}

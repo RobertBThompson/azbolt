@@ -237,7 +237,8 @@ async function load() {
 					name: rec.name || 'Someone',
 					spheres: rec.spheres,
 					email: rec.email,
-					phone: rec.phone
+					phone: rec.phone,
+					friendship: rec.friendship
 				}
 			];
 		})
@@ -1048,7 +1049,7 @@ export async function makeChief(org) {
 }
 
 /**
- * @param {{ name: string, code: string, blurb?: string, spheres?: string[] }} f
+ * @param {{ name: string, code: string, blurb?: string, spheres?: string[], outside?: boolean }} f
  * @returns {Promise<string|null>}
  */
 export async function addOrganization(f) {
@@ -1080,6 +1081,10 @@ export async function addPersonOrg(personId) {
 	}
 	if (!isLive()) return null;
 	const f = personOrgFields({ id: personId, name: p.name, spheres: p.spheres });
+	// Organization names are unique per account: a person called the same
+	// as an organization you have gets "(Person)" on their associate side.
+	const taken = new Set(Object.values(currentBook().orgs).map((o) => String(o.name).trim().toLowerCase()));
+	if (taken.has(f.name.toLowerCase())) f.name = `${f.name} (Person)`;
 	const row = await attempt(async () => {
 		const idOf = await ensureSpheres(f.spheres);
 		return createRow('organizations', orgToRow(f, myId(), idOf));
@@ -1755,6 +1760,10 @@ export async function addPerson(f) {
 		return createRow('people', personToRow(f, myId(), idOf));
 	});
 	if (row) await refresh();
+	// Every person has both sides (plan 5b): the Person Org comes with
+	// them. If it cannot be made the person still stands; the person page
+	// offers to make it.
+	if (row?.id) await addPersonOrg(row.id);
 	return row?.id ?? null;
 }
 
@@ -1786,6 +1795,91 @@ export async function savePerson(id, f) {
 /** @param {string} id */
 /** @param {string} id @param {{ unlink?: boolean }} [opts] */
 export const removePerson = (id, opts) => removeOwned('people', id, opts);
+
+/**
+ * "This is me" (wave 20): marks an organization as yours, so it shows as
+ * Us. A person's switch sets it on their Person Org.
+ * @param {string} orgId
+ * @param {boolean} on
+ */
+export async function saveIsMe(orgId, on) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow('organizations', orgId, { is_me: on }));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Marks an organization as from outside your world, or not (wave 20).
+ * @param {string} orgId
+ * @param {boolean} on
+ */
+export async function saveOutside(orgId, on) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow('organizations', orgId, { outside: on }));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Adds an organization from outside your world (wave 20): a lender, a
+ * payee. A name is enough; it is kept out of the front views and never
+ * gets a person. Returns its id, or an existing one with the same name.
+ * @param {string} name
+ * @returns {Promise<string|null>}
+ */
+export async function addOutsideOrg(name) {
+	const n = String(name ?? '').trim();
+	if (!isLive() || !n) return null;
+	const same = Object.entries(currentBook().orgs).find(([, o]) => String(o.name).trim().toLowerCase() === n.toLowerCase());
+	if (same) return same[0];
+	const row = await attempt(() =>
+		createRow('organizations', orgToRow({ name: n, code: 'B', blurb: '', outside: true }, myId()))
+	);
+	if (row) await refresh();
+	return row?.id ?? null;
+}
+
+/**
+ * Friend | Associate details (wave 21). A level is 1–10, or null to clear.
+ * @param {string} personId
+ * @param {number|null} level
+ */
+export async function saveFriendship(personId, level) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow('people', personId, { friendship_level: level ?? 0 }));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * The associate side's work email and level (wave 21).
+ * @param {string} orgId
+ * @param {{ workEmail?: string, level?: number|null }} f
+ */
+export async function saveAssociate(orgId, f) {
+	if (!isLive()) return false;
+	/** @type {Record<string, any>} */
+	const row = {};
+	if (f.workEmail !== undefined) row.work_email = String(f.workEmail).trim();
+	if (f.level !== undefined) row.associate_level = f.level ?? 0;
+	const ok = await attempt(() => updateRow('organizations', orgId, row));
+	if (ok) await refresh();
+	return ok !== null;
+}
+
+/**
+ * Moves a person or an organization to Now, Soon, Later or Done (wave 19).
+ * @param {'people'|'organizations'} collection
+ * @param {string} id
+ * @param {import('./stages.js').Stage} stage
+ */
+export async function saveStage(collection, id, stage) {
+	if (!isLive()) return false;
+	const ok = await attempt(() => updateRow(collection, id, { stage }));
+	if (ok) await refresh();
+	return ok !== null;
+}
 
 /**
  * @param {string} id

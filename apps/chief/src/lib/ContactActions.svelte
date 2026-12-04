@@ -8,8 +8,9 @@
 	import Icon from '$lib/kit/Icon.svelte';
 	import { mailHref, smsHref, telHref } from '$lib/jot-picks.js';
 
-	/** @type {{ phone?: string, email?: string, name?: string }} */
-	let { phone = '', email = '', name = '' } = $props();
+	/** `emailLabel` names the email ("Email at work" on the associate side). */
+	/** @type {{ phone?: string, email?: string, name?: string, emailLabel?: string }} */
+	let { phone = '', email = '', name = '', emailLabel = 'Email' } = $props();
 
 	const tel = $derived(telHref(phone));
 	const sms = $derived(smsHref(phone));
@@ -31,7 +32,7 @@
 			</a>
 		{/if}
 		{#if mail}
-			<a class="act" href={mail} aria-label="Email{who}" title="Email">
+			<a class="act" href={mail} aria-label="{emailLabel}{who}" title={emailLabel}>
 				<Icon name="mail" size={16} />
 			</a>
 		{/if}
@@ -45,6 +46,7 @@
 		gap: 8px;
 	}
 	.act {
+		position: relative;
 		width: 36px;
 		height: 36px;
 		border-radius: 999px;
@@ -57,6 +59,12 @@
 		box-shadow:
 			inset 0 1px 0 #ffffff,
 			0 4px 10px -5px rgba(30, 20, 90, 0.45);
+	}
+	/* Drawn at 36px, tapped at 48 (the --tap-min the design audit asks for). */
+	.act::before {
+		content: '';
+		position: absolute;
+		inset: -6px;
 	}
 	.act:focus-visible {
 		outline: 2px solid var(--tone-cool);

@@ -10,14 +10,24 @@
 	   row's figure would be when there is no figure to show ("Needs
 	   value"). It is printed flat in the trailing place and is never
 	   tappable on its own — the row is still the one action. */
-	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, flag?: string, aside?: string }} */
-	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = true, icon = '', hue = 'wine', flag = '', aside = '' } = $props();
+	/** @type {{ title: string, meta?: string, trailing?: string, t?: string, href?: string|null, dot?: boolean, icon?: string, hue?: string, flag?: string, aside?: string, stage?: string }} */
+	let { title, meta = '', trailing = '', t = 'neutral', href = null, dot = true, icon = '', hue = 'wine', flag = '', aside = '', stage = '' } = $props();
 	import Icon from './Icon.svelte';
 	import { tone } from './tone.js';
+	import { stageEdge } from '../stages.js';
 	const c = $derived(tone(t));
+	/* `stage` marks the row's left edge by Now / Soon / Later (stages.js),
+	   for the ranked lists. Left empty, the row has no edge. */
 </script>
 
-<svelte:element this={href ? 'a' : 'div'} {href} class="row" class:link={!!href} style="--t-ink:{c.ink}">
+<svelte:element
+	this={href ? 'a' : 'div'}
+	{href}
+	class="row"
+	class:link={!!href}
+	class:edged={!!stage}
+	style="--t-ink:{c.ink}{stage ? `; --edge-ink:${stageEdge(stage, c.ink)}` : ''}"
+>
 	{#if icon}
 		<span class="tile {hue}" aria-hidden="true"><Icon name={icon} size={20} /></span>
 	{:else if dot}<span class="dot" aria-hidden="true"></span>{/if}

@@ -25,6 +25,8 @@
 	/** @type {string[]} */
 	let spheres = $state(shell.sphere === 'all' ? [] : [shell.sphere]);
 	let saving = $state(false);
+	// From outside your world (a lender, a payee): kept out of the front views (wave 20).
+	let outside = $state(false);
 	const live = status.source === 'live';
 	const types = Object.values(ORG_TYPES).map((t) => ({ value: t.code, label: `${t.code} · ${t.name}` }));
 
@@ -35,7 +37,7 @@
 		if (!name.trim() || saving) return;
 		if (!live) return goto(returnTo($page.url, '/organizations'));
 		saving = true;
-		const id = await addOrganization({ name: name.trim(), code, blurb: blurb.trim(), spheres });
+		const id = await addOrganization({ name: name.trim(), code, blurb: blurb.trim(), spheres: outside ? [] : spheres, outside });
 		saving = false;
 		if (id) goto(returnTo($page.url, `/organizations/${id}`));
 	}
@@ -52,6 +54,14 @@
 	<Field label="Name" placeholder="Organization name" hint="The name people will recognize." bind:value={name} />
 	<Select label="Type" options={types} bind:value={code} />
 	<Field label="What does it do" placeholder="One sentence is enough" hint="One sentence is enough." bind:value={blurb} />
+	<button type="button" class="outside" aria-pressed={outside} onclick={() => (outside = !outside)}>
+		<span class="box" aria-hidden="true">{outside ? '✓' : ''}</span>
+		<span>
+			<b>Outside organization</b>
+			<span class="hint">A lender, a payee or a company you only deal with. Kept out of your Organizations list and spheres unless you ask to see it.</span>
+		</span>
+	</button>
+	{#if !outside}
 	<p class="lbl">Spheres it works in</p>
 	<div class="grid" role="group" aria-label="Spheres it works in">
 		{#each shell.spheres as key (key)}
@@ -60,12 +70,49 @@
 			</button>
 		{/each}
 	</div>
+	{/if}
 	{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
 	<Btn t="cool" label={saving ? 'Saving…' : 'Create organization'} onclick={create} disabled={!name.trim() || saving} />
 	{#if !live}<Note>Not signed in: nothing is stored.</Note>{/if}
 </Screen>
 
 <style>
+	.outside {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+		min-height: var(--tap-min);
+		padding: 12px 14px;
+		border-radius: 14px;
+		border: 1px solid var(--glass-line);
+		background: var(--glass);
+		font: inherit;
+		text-align: left;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.outside[aria-pressed='true'] {
+		box-shadow: inset 0 0 0 2px var(--tone-cool);
+	}
+	.box {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 20px;
+		height: 20px;
+		margin-top: 1px;
+		border-radius: 6px;
+		border: 1.5px solid var(--tone-cool);
+		color: var(--tone-cool);
+		font-size: 14px;
+	}
+	.hint {
+		display: block;
+		margin-top: 2px;
+		font-size: 13.5px;
+		line-height: 1.4;
+		color: var(--ink-3);
+	}
 	.lbl {
 		margin: 4px 0 0;
 		font-size: 13px;

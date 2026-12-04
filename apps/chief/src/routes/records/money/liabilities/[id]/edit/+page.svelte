@@ -24,6 +24,7 @@
 	import { status } from '$lib/state.svelte.js';
 	import { saveLiability } from '$lib/live.js';
 
+	import OutsideQuickAdd from '$lib/OutsideQuickAdd.svelte';
 	// The signed-in account's organizations once loaded, the sample ones otherwise.
 	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 
@@ -34,7 +35,8 @@
 	// svelte-ignore state_referenced_locally
 	const l = data.liability;
 
-	const orgs = Object.entries(ORGS).map(([key, o]) => ({ value: key, label: o.name }));
+	// Read live from the book, so an outside organization added here shows at once.
+	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
 	const assets = activeAssets().map((a) => ({ value: a.id, label: a.name }));
 
 	/** @param {typeof l} row */
@@ -142,6 +144,7 @@
 	{#if active === 0}
 		<Select label="Loan type" options={LOAN_TYPES} bind:value={type} />
 		<Select label="Lender" options={orgs} bind:value={lender} placeholder="Organization" />
+		<OutsideQuickAdd what="lender" onadded={(id) => (lender = id)} />
 		<Select label="Secured against" options={assets} bind:value={asset} placeholder="Asset" />
 		<Field label="Current balance" value={balance} disabled hint="Worked out from the terms and the payments due so far, so it is not typed here." />
 		<Note>
