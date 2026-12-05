@@ -34,13 +34,25 @@
  */
 
 /** @typedef {Record<string, any>} Effects */
-/** @typedef {{ label: string, cost: string, path?: 'strong'|'pressure', effects?: Effects, if?: Record<string, any>, then?: Effects, else?: Effects }} Choice */
+/** @typedef {{ label: string, cost: string, path?: 'strong'|'pressure', effects?: Effects, if?: Record<string, any>, then?: Effects, else?: Effects, negotiate?: boolean }} Choice */
+/**
+ * A negotiation table (negotiation.js): what they say they want, why
+ * (hidden until you ask or listen), the least each side will take, and the
+ * issues an offer is built from. Each option is worth something to you
+ * (`you`) and to them (`them`), may serve one of their interests, and has
+ * its effects if agreed. `close` applies to any deal that is agreed.
+ * @typedef {{
+ *   position: string, interests: string[], decoys?: string[], theirWalk: number, yourWalk: number,
+ *   quote?: boolean, close?: Effects,
+ *   issues: { id: string, label: string, options: { label: string, you: number, them: number, serves?: string, fx?: Effects }[] }[]
+ * }} TableData
+ */
 /**
  * @typedef {{
  *   id: string, title: string, kind: 'natural'|'evil'|'good'|'inside', force: string,
  *   severity: number, needs?: Record<string, any>, counterpart?: string,
  *   setup: string, neutralizedBy: string, lesson: string,
- *   real: { plan: string, tasks: string[] }, choices: Choice[]
+ *   real: { plan: string, tasks: string[] }, choices: Choice[], table?: TableData
  * }} Scenario
  */
 
@@ -166,6 +178,40 @@ export const SCENARIOS = [
 			plan: 'Lease and interruption review',
 			tasks: ['Attach the lease as a claim', 'Note the casualty and abatement clauses', 'Price business-interruption coverage']
 		},
+		table: {
+			position: 'The rent stays $1,800 a month while the shop is closed',
+			interests: ['relationship', 'risk'],
+			theirWalk: 2,
+			yourWalk: 0,
+			close: { slow: { pct: 40, seasons: 2 } },
+			issues: [
+				{
+					id: 'rent',
+					label: 'Rent while closed',
+					options: [
+						{ label: 'Full rent', you: -2, them: 2 },
+						{ label: 'Half rent for three months', you: 0, them: 1, fx: { cash: 2700 } },
+						{ label: 'Three months abated', you: 2, them: -1, fx: { cash: 5400 } }
+					]
+				},
+				{
+					id: 'term',
+					label: 'The lease',
+					options: [
+						{ label: 'As it is', you: 0, them: 0 },
+						{ label: 'Extend by two years', you: 0, them: 2, serves: 'relationship', fx: { counts: { kept: 1 } } }
+					]
+				},
+				{
+					id: 'insurance',
+					label: 'Their insurance claim',
+					options: [
+						{ label: 'Leave it to them', you: 0, them: 0 },
+						{ label: 'Share your records for their claim', you: 0, them: 1, serves: 'risk' }
+					]
+				}
+			]
+		},
 		choices: [
 			{
 				label: 'Use business-interruption coverage',
@@ -175,7 +221,7 @@ export const SCENARIOS = [
 				then: { slow: { pct: 15, seasons: 2 }, note: 'Coverage paid 70% of the lost margin.' },
 				else: { slow: { pct: 50, seasons: 2 }, note: 'No interruption coverage. Two thin seasons.' }
 			},
-			{ label: 'Ask the landlord for rent relief', cost: 'A negotiation', path: 'strong', effects: { slow: { pct: 40, seasons: 2 }, cash: 5400, trust: 1, note: 'The landlord abated three months: they want a good tenant back.' } },
+			{ label: 'Sit down with the landlord', cost: 'Prepare, then make an offer', negotiate: true },
 			{ label: 'Relocate to a temporary space', cost: '$5,000 to set up', effects: { cash: -5000, slow: { pct: 15, seasons: 1 }, note: 'Back to 80% next season in a temporary space.' } }
 		]
 	},
@@ -387,8 +433,45 @@ export const SCENARIOS = [
 			plan: 'Joint venture',
 			tasks: ['Propose the ownership: shares, Owner and Manager', 'Add the contract as an asset', 'Set a bid endeavor with tasks']
 		},
+		table: {
+			position: 'A 50/50 joint organization, roles to settle later',
+			interests: ['volume', 'risk'],
+			theirWalk: 3,
+			yourWalk: 1,
+			close: { org: { name: 'Joint venture', role: 'Joint' }, inMonthly: 1300, sources: 1, becoming: 2, counts: { formed: 1 } },
+			issues: [
+				{
+					id: 'shares',
+					label: 'Shares',
+					options: [
+						{ label: '50/50', you: 0, them: 1 },
+						{ label: '55/45, yours', you: 1, them: 0 },
+						{ label: '60/40, yours', you: 2, them: -2 },
+						{ label: '45/55, theirs', you: -1, them: 2 }
+					]
+				},
+				{
+					id: 'roles',
+					label: 'Who manages',
+					options: [
+						{ label: 'You manage it all', you: 1, them: -1 },
+						{ label: 'They manage it all', you: -1, them: 1 },
+						{ label: 'Written split: you deliver, they bid', you: 1, them: 1, serves: 'risk', fx: { counts: { aligned: 1 } } }
+					]
+				},
+				{
+					id: 'volume',
+					label: 'Work for them',
+					options: [
+						{ label: 'Nothing promised', you: 0, them: 0 },
+						{ label: 'First call on your overflow work', you: 0, them: 2, serves: 'volume' },
+						{ label: 'A minimum volume, guaranteed', you: -2, them: 2, serves: 'volume' }
+					]
+				}
+			]
+		},
 		choices: [
-			{ label: 'Negotiate on interests', cost: 'Listen first', path: 'strong', effects: { org: { name: 'Joint venture', role: 'Joint' }, inMonthly: 1500, sources: 1, allies: 1, trust: 1, becoming: 2, counts: { formed: 1, lifted: 1, kept: 1 }, note: 'They wanted steady volume; you wanted your name on the work. 55/45, you as Manager.' } },
+			{ label: 'Sit down and negotiate', cost: 'Prepare, then make an offer', negotiate: true },
 			{ label: 'Accept 50/50 as offered', cost: 'Roles left vague', effects: { org: { name: 'Joint venture', role: 'Joint' }, inMonthly: 1200, sources: 1, counts: { formed: 1 }, queue: { id: 'jv-dispute', in: 3 }, note: 'A fine deal on paper. Nobody said who runs it.' } },
 			{ label: 'Decline', cost: 'No risk, no gain', effects: { note: 'Declined politely.' } }
 		]
@@ -425,10 +508,45 @@ export const SCENARIOS = [
 			plan: 'Credit terms',
 			tasks: ['Gather 12 months of cash in and out', 'Ask two lenders for terms', 'Attach the term sheets as claims']
 		},
+		table: {
+			position: 'Your personal guarantee on the $50,000 line',
+			interests: ['risk', 'certainty'],
+			theirWalk: 2,
+			yourWalk: -1,
+			quote: true,
+			issues: [
+				{
+					id: 'security',
+					label: 'Security',
+					options: [
+						{ label: 'Personal guarantee', you: -2, them: 2, serves: 'risk', fx: { flag: 'personalGuarantee' } },
+						{ label: 'Pledge one asset', you: -1, them: 1, serves: 'risk' },
+						{ label: 'Nothing extra', you: 0, them: -1 }
+					]
+				},
+				{
+					id: 'reporting',
+					label: 'Reporting',
+					options: [
+						{ label: 'None', you: 0, them: 0 },
+						{ label: 'Quarterly statements', you: 0, them: 1, serves: 'certainty', fx: { proof: 5 } }
+					]
+				},
+				{
+					id: 'size',
+					label: 'Line size',
+					options: [
+						{ label: '$50,000', you: 0, them: 0 },
+						{ label: '$35,000', you: -1, them: 1, serves: 'risk' }
+					]
+				}
+			]
+		},
 		choices: [
 			{ label: 'Sign the personal guarantee', cost: 'Your own exposure rises', effects: { flag: 'personalGuarantee', counts: { kept: 1 }, note: 'Renewed. You are now the Guarantor on the line.' } },
 			{ label: 'Offer specific collateral instead', cost: 'Pledge one asset', path: 'strong', effects: { trust: 1, counts: { kept: 1 }, note: 'Exposure limited to the pledged asset.' } },
-			{ label: 'Shop a second lender first', cost: 'Builds your alternative', path: 'strong', effects: { trust: 1, counts: { kept: 1 }, note: 'With a written offer in hand, the guarantee was dropped.' } }
+			{ label: 'Shop a second lender first', cost: 'Builds your alternative', path: 'strong', effects: { trust: 1, counts: { kept: 1 }, note: 'With a written offer in hand, the guarantee was dropped.' } },
+			{ label: 'Sit down and negotiate the terms', cost: 'Prepare, then make an offer', negotiate: true }
 		]
 	},
 	{
@@ -446,8 +564,45 @@ export const SCENARIOS = [
 			plan: 'Supplier agreement',
 			tasks: ['Ask for their cost drivers', 'Prepare a volume forecast', 'Draft terms']
 		},
+		table: {
+			position: 'An 18% increase from next season',
+			interests: ['certainty', 'costs'],
+			theirWalk: 3,
+			yourWalk: -1,
+			quote: true,
+			issues: [
+				{
+					id: 'price',
+					label: 'Price',
+					options: [
+						{ label: '+18% as asked', you: -3, them: 3, fx: { outMonthly: 0.06 } },
+						{ label: '+10%', you: -1, them: 1, fx: { outMonthly: 0.035 } },
+						{ label: '+5%', you: 0, them: -1, fx: { outMonthly: 0.017 } },
+						{ label: 'Hold the price', you: 1, them: -3 }
+					]
+				},
+				{
+					id: 'volume',
+					label: 'Commitment',
+					options: [
+						{ label: 'No commitment', you: 0, them: 0 },
+						{ label: '6 months of volume', you: 0, them: 1, serves: 'certainty' },
+						{ label: '12 months of volume', you: 0, them: 2, serves: 'certainty', fx: { counts: { kept: 1 } } }
+					]
+				},
+				{
+					id: 'terms',
+					label: 'Payment',
+					options: [
+						{ label: 'Pay in 30 days', you: 0, them: 0 },
+						{ label: 'Pay in 15 days', you: 0, them: 1, serves: 'costs' },
+						{ label: 'A deposit up front', you: -1, them: 1, serves: 'costs', fx: { cash: -1500 } }
+					]
+				}
+			]
+		},
 		choices: [
-			{ label: 'Offer a volume commitment for a smaller increase', cost: 'A 12-month commitment', path: 'strong', effects: { outMonthly: 0.03, trust: 1, allies: 1, counts: { kept: 1 }, note: 'They wanted certainty. +7% with a 12-month contract. Both sides above their walk-away.' } },
+			{ label: 'Sit down and negotiate', cost: 'Prepare, then make an offer', negotiate: true },
 			{
 				label: 'Pay earlier for a discount',
 				cost: 'Works with four months of runway',
@@ -495,10 +650,44 @@ export const SCENARIOS = [
 			plan: 'Equipment leasing',
 			tasks: ['Write the lease as a contract asset', 'Record the monthly income expected', 'Set an upkeep schedule']
 		},
+		table: {
+			position: '$48,000 to buy the equipment outright',
+			interests: ['time', 'certainty'],
+			theirWalk: 3,
+			yourWalk: 1,
+			issues: [
+				{
+					id: 'deal',
+					label: 'The deal',
+					options: [
+						{ label: 'Sell for $48,000', you: 0, them: 2, fx: { cash: 48000, sellAsset: 'equipment' } },
+						{ label: 'Lease at $1,100 a month', you: 2, them: 0, serves: 'time', fx: { inMonthly: 1100, sources: 1 } },
+						{ label: 'Lease at $900 with an option to buy', you: 1, them: 2, serves: 'time', fx: { inMonthly: 900, sources: 1 } }
+					]
+				},
+				{
+					id: 'upkeep',
+					label: 'Upkeep',
+					options: [
+						{ label: 'You keep the upkeep', you: -1, them: 1 },
+						{ label: 'They take the upkeep', you: 1, them: -1 }
+					]
+				},
+				{
+					id: 'term',
+					label: 'Term',
+					options: [
+						{ label: '6 months', you: 1, them: 0 },
+						{ label: '12 months', you: 0, them: 1, serves: 'certainty' }
+					]
+				}
+			]
+		},
 		choices: [
 			{ label: 'Sell it', cost: 'The asset leaves', effects: { cash: 48000, sellAsset: 'equipment', note: 'Sold. Cash up, worth down, and the work it did is gone.' } },
 			{ label: 'Lease it to them instead', cost: 'They get use rights', path: 'strong', effects: { inMonthly: 1100, sources: 1, trust: 1, counts: { kept: 1 }, note: 'You stay Owner. $1,100 a month in lease income.' } },
-			{ label: 'Share it: you own, they manage for a fee', cost: 'Upkeep shifts to them', effects: { inMonthly: 600, counts: { aligned: 1 }, flag: 'outsideManager', note: 'Both benefit. Upkeep is theirs.' } }
+			{ label: 'Share it: you own, they manage for a fee', cost: 'Upkeep shifts to them', effects: { inMonthly: 600, counts: { aligned: 1 }, flag: 'outsideManager', note: 'Both benefit. Upkeep is theirs.' } },
+			{ label: 'Sit down and negotiate', cost: 'Prepare, then make an offer', negotiate: true }
 		]
 	},
 

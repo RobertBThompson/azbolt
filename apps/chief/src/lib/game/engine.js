@@ -56,6 +56,7 @@ export function rand(run) {
  *   trust: Record<string, number>, counts: { formed: number, aligned: number, overcome: number, kept: number, lifted: number },
  *   slow: { pct: number, seasons: number }[], queue: { id: string, at: number }[], flags: Record<string, boolean>,
  *   seen: Record<string, number>, journal: Entry[], event: string|null, goal: string, purpose: string,
+ *   table?: import('./negotiation.js').Table|null,
  *   startNet: number, ended: boolean
  * }} Run
  */
@@ -153,10 +154,14 @@ export const DIFFICULTY = {
 /**
  * A new run.
  * @param {string} startId @param {'calm'|'real'|'hard'} difficulty @param {number} seed @param {string} [purpose]
+ * @param {{ cash: number, inMonthly: number, outMonthly: number, assets: Asset[], debts: Debt[], orgs: Org[], coverage: number }|null} [mirror]
  * @returns {Run}
  */
-export function newRun(startId, difficulty = 'real', seed = Date.now(), purpose = '') {
-	const start = STARTS.find((s) => s.id === startId) ?? STARTS[0];
+export function newRun(startId, difficulty = 'real', seed = Date.now(), purpose = '', mirror = null) {
+	// The mirror start is a copy of your own records (mirror.js), passed in.
+	const start = mirror
+		? { id: 'mirror', goal: 'Play forward from where you are.', build: () => mirror }
+		: (STARTS.find((s) => s.id === startId) ?? STARTS[0]);
 	const b = start.build();
 	/** @type {Run} */
 	const run = {
@@ -503,13 +508,28 @@ export function choose(run, index) {
 	const s = run.event ? scenarioById(run.event) : null;
 	const c = s?.choices[index];
 	if (!s || !c) return null;
+	// Some choices open the negotiation table instead (negotiation.js).
+	if (c.negotiate && s.table) {
+		run.table = { revealed: [], prep: 2, rounds: 0, theirAdj: 0, yourAdj: 0, listened: false, said: [] };
+		return null;
+	}
 	const g = gradeOf(run, s.severity);
 	const fx = c.if ? (holds(run, s, c.if) ? c.then : c.else) : c.effects;
-	const e = fx ?? {};
+	const notes = applyEffects(run, s, fx ?? {}, { grade: g.grade, path: c.path ?? '', strong: c.path === 'strong' });
+	return finish(run, s, c.label, c.path ?? '', g.grade, notes);
+}
+
+/**
+ * Applies a set of effects (scenarios.js) to the run. Losses to a force
+ * shrink when you rose above it and grow when it hit. Returns the notes.
+ * @param {Run} run @param {import('./scenarios.js').Scenario} s @param {Record<string, any>} e
+ * @param {{ grade: string, path: string, strong?: boolean }} how
+ * @returns {string[]}
+ */
+export function applyEffects(run, s, e, how) {
 	const notes = [];
-	// Losses to a force shrink when you rose above it and grow when it hit.
 	const scale = s.severity
-		? DIFFICULTY[run.difficulty].loss * (g.grade === 'neutralized' ? 0.5 : g.grade === 'hit' ? 1.25 : 1)
+		? DIFFICULTY[run.difficulty].loss * (how.grade === 'neutralized' ? 0.5 : how.grade === 'hit' ? 1.25 : 1)
 		: 1;
 	if (e.cash) run.cash += Math.round(e.cash < 0 ? e.cash * scale : e.cash);
 	const rel = (/** @type {number} */ v, /** @type {number} */ base) => (Math.abs(v) < 1 ? Math.round(base * v) : v);
@@ -531,7 +551,7 @@ export function choose(run, index) {
 	if (e.queue) run.queue.push({ id: e.queue.id, at: run.season + e.queue.in });
 	if (e.flag) run.flags[e.flag] = true;
 	if (e.org) {
-		run.orgs.push({ id: `org-${run.season}-${run.orgs.length}`, name: e.org.name, role: e.org.role, manager: c.path === 'strong', last: run.season });
+		run.orgs.push({ id: `org-${run.season}-${run.orgs.length}`, name: e.org.name, role: e.org.role, manager: Boolean(how.strong), last: run.season });
 	}
 	if (e.sellAsset) {
 		const i = run.assets.findIndex((a) => a.kind === e.sellAsset && a.worth > 0);
@@ -552,16 +572,27 @@ export function choose(run, index) {
 	if (e.becoming) ownOrgs(run).forEach((o) => (o.last = run.season));
 	for (const [k, v] of Object.entries(e.counts ?? {})) run.counts[/** @type {keyof Run['counts']} */ (k)] += v;
 	// Rising above a force is overcoming, unless you got there by pressure.
-	if (s.severity && c.path !== 'pressure' && g.grade !== 'hit' && !(e.counts?.overcome)) {
+	if (s.severity && how.path !== 'pressure' && how.grade !== 'hit' && !(e.counts?.overcome)) {
 		run.counts.overcome += 1;
 		ownOrgs(run).forEach((o) => (o.last = run.season));
 	}
-	if (c.path === 'pressure') notes.push('Pressure costs trust and standing. People remember.');
+	if (how.path === 'pressure') notes.push('Pressure costs trust and standing. People remember.');
 	if (e.note) notes.unshift(e.note);
+	return notes;
+}
+
+/**
+ * Closes the season's event and writes it in the Journal.
+ * @param {Run} run @param {import('./scenarios.js').Scenario} s @param {string} label
+ * @param {string} path @param {string} grade @param {string[]} notes
+ * @returns {Entry}
+ */
+export function finish(run, s, label, path, grade, notes) {
 	run.seen[s.id] = run.season;
 	run.event = null;
+	run.table = null;
 	/** @type {Entry} */
-	const entry = { season: run.season, id: s.id, title: s.title, choice: c.label, path: c.path ?? '', grade: g.grade, notes, lesson: s.lesson };
+	const entry = { season: run.season, id: s.id, title: s.title, choice: label, path, grade, notes, lesson: s.lesson };
 	run.journal.push(entry);
 	return entry;
 }

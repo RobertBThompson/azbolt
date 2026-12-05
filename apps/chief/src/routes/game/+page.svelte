@@ -16,6 +16,8 @@
 	import { sphereOf } from '$lib/spheres.js';
 	import { sphereLabel } from '$lib/rows.js';
 	import { scenarioById } from '$lib/game/scenarios.js';
+	import { INTERESTS, offer, prepare, prepMoves, walkAway } from '$lib/game/negotiation.js';
+	import { mirrorFrom } from '$lib/game/mirror.js';
 	import {
 		DIFFICULTY,
 		GAME_NAME,
@@ -61,8 +63,20 @@
 	let pickStart = $state('paycheck');
 	let pickDiff = $state(/** @type {'calm'|'real'|'hard'} */ ('real'));
 	let purpose = $state('');
+	// Play forward from where you are: a read-only copy of your records.
+	const mirror = $derived(status.source === 'live' && pickStart === 'mirror' ? mirrorFrom() : null);
+	let mirrorIn = $state('');
+	let mirrorOut = $state('');
+	$effect(() => {
+		if (mirror && !mirrorIn && !mirrorOut) {
+			mirrorIn = mirror.inMonthly ? String(mirror.inMonthly) : '';
+			mirrorOut = mirror.outMonthly ? String(mirror.outMonthly) : '';
+		}
+	});
+	const num = (/** @type {string} */ v) => Math.max(0, Math.round(Number(String(v).replace(/[^0-9.]/g, '')) || 0));
 	function begin() {
-		run = newRun(pickStart, pickDiff, Date.now() & 0x7fffffff, purpose);
+		const m = mirror ? { ...mirror, inMonthly: num(mirrorIn), outMonthly: num(mirrorOut) } : null;
+		run = newRun(pickStart, pickDiff, Date.now() & 0x7fffffff, purpose, m);
 		said = '';
 		result = null;
 		settled = [];
@@ -121,6 +135,42 @@
 		if (!run || picked < 0) return;
 		result = choose(run, picked);
 		picked = -1;
+		if (run.table && scenario?.table) {
+			picks = scenario.table.issues.map(() => 0);
+			declined = '';
+		}
+		save();
+	}
+
+	/* ── The negotiation table ── */
+	/** @type {number[]} */
+	let picks = $state([]);
+	let declined = $state('');
+	const table = $derived(run?.table && scenario?.table ? scenario.table : null);
+	const preps = $derived(run && table ? prepMoves(run) : []);
+	/** @param {string} id */
+	function prep(id) {
+		if (!run) return;
+		prepare(run, id);
+		save();
+	}
+	/** @param {boolean} [press] */
+	function makeOffer(press = false) {
+		if (!run) return;
+		const r = offer(run, picks, { press });
+		if (!r) return;
+		if ('declined' in r) declined = r.why;
+		else {
+			result = r.entry;
+			declined = '';
+		}
+		save();
+	}
+	function leave() {
+		if (!run) return;
+		const r = walkAway(run);
+		if (r) result = r.entry;
+		declined = '';
 		save();
 	}
 	/** @param {string[]} [extra] */
@@ -227,8 +277,29 @@
 						<span class="ot"><strong>{s.name}</strong><span>{s.meta}</span><em>Aim: {s.goal}</em></span>
 					</button>
 				{/each}
+				{#if live}
+					<button type="button" class="opt" aria-pressed={pickStart === 'mirror'} onclick={() => (pickStart = 'mirror')}>
+						<span class="radio" aria-hidden="true"></span>
+						<span class="ot"><strong>From your own records</strong><span>A copy of your money, assets, organizations and what you owe</span><em>Aim: play forward from where you are. Your records are read, never changed.</em></span>
+					</button>
+				{/if}
 			</div>
 		</section>
+		{#if mirror}
+			<section class="surface" aria-label="Your copy">
+				<div class="surface-head"><span class="name">What is copied</span><span class="meta">read only</span></div>
+				<div class="surface-body">
+					<p class="setup">
+						Cash {money(mirror.cash)} · {mirror.assets.length} asset{mirror.assets.length === 1 ? '' : 's'} worth {money(mirror.assets.reduce((n, a) => n + a.worth, 0))}
+						· {mirror.orgs.length - 1} organization{mirror.orgs.length === 2 ? '' : 's'} · owed {money(mirror.debts.reduce((n, d) => n + d.balance, 0))}
+					</p>
+					<div class="form-org">
+						<Field label="Cash in, a month" placeholder="For example: 4000" bind:value={mirrorIn} />
+						<Field label="Cash out, a month (before loan payments)" placeholder="For example: 3500" bind:value={mirrorOut} />
+					</div>
+				</div>
+			</section>
+		{/if}
 
 		<div class="seg" role="radiogroup" aria-label="How hard">
 			{#each Object.entries(DIFFICULTY) as [k, d] (k)}
@@ -238,7 +309,7 @@
 			{/each}
 		</div>
 		<Field label="Your Sphere's purpose (optional)" placeholder="For example: provide, build, serve" bind:value={purpose} />
-		<Btn t="warm" label="Begin season 1" onclick={begin} />
+		<Btn t="warm" label="Begin season 1" onclick={begin} disabled={pickStart === 'mirror' && !mirror} />
 		<Note>
 			Amounts are examples for learning, not financial, legal or tax advice. The game is kept on this
 			device and never touches your records.
@@ -256,6 +327,59 @@
 		{@render standing()}
 		{@render journal()}
 		<Btn t="warm" label="Start a new run" onclick={fresh_start} />
+	{:else if scenario && table && run.table}
+		<!-- ── NEGOTIATION TABLE ── -->
+		<p class="when">{when(run.season)} · at the table with {scenario.counterpart}</p>
+		<section class="surface k-good event" aria-label="The other side">
+			<div class="surface-head"><span class="name">{scenario.counterpart}</span><span class="meta">trust {run.trust[scenario.counterpart ?? ''] ?? 0}</span></div>
+			<div class="surface-body">
+				<p class="setup"><strong>Their position:</strong> {table.position}</p>
+				<div class="chips-row">
+					<span class="chips-label">Why they want it</span>
+					{#each table.interests as i (i)}
+						{#if run.table.revealed.includes(i)}
+							<span class="chip on">{INTERESTS[i]}</span>
+						{:else}
+							<span class="chip">Not known yet</span>
+						{/if}
+					{/each}
+				</div>
+				{#each run.table.said as line (line)}<p class="small">{line}</p>{/each}
+			</div>
+		</section>
+
+		{#if run.table.prep > 0}
+			<section class="surface" aria-label="Prepare">
+				<div class="surface-head"><span class="name">Prepare</span><span class="meta">{run.table.prep} left</span></div>
+				<div class="surface-body">
+					{#each preps as m (m.id)}
+						<button type="button" class="mv" disabled={!m.open} onclick={() => prep(m.id)}>
+							<strong>{m.label}</strong><span>{m.meta}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<section class="surface" aria-label="Your offer">
+			<div class="surface-head"><span class="name">Your offer</span><span class="meta">{3 - run.table.rounds} offer{3 - run.table.rounds === 1 ? '' : 's'} left</span></div>
+			<div class="surface-body">
+				{#each table.issues as iss, i (iss.id)}
+					<div class="issue">
+						<span class="chips-label">{iss.label}</span>
+						<div class="roles" role="radiogroup" aria-label={iss.label}>
+							{#each iss.options as o, j (o.label)}
+								<button type="button" role="radio" aria-checked={picks[i] === j} onclick={() => (picks[i] = j)}>{o.label}</button>
+							{/each}
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+		{#if declined}<Alert title="They declined" meta={declined} />{/if}
+		<Btn t="warm" label="Make the offer" onclick={() => makeOffer()} />
+		<Btn primary={false} label="Walk away: no deal is a fine deal" onclick={leave} />
+		<button type="button" class="quiet press" onclick={() => makeOffer(true)}>Press them to take it (pressure: costs trust and standing)</button>
 	{:else if scenario && grade}
 		<!-- ── EVENT ── -->
 		<p class="when">{when(run.season)} · {run.purpose || 'Your Sphere'}</p>
@@ -324,7 +448,7 @@
 	{:else}
 		<!-- ── SEASON ── -->
 		<header class="hero small">
-			<p class="eyebrow">{GAME_NAME} · {STARTS.find((s) => s.id === run?.start)?.name}</p>
+			<p class="eyebrow">{GAME_NAME} · {run.start === 'mirror' ? 'From your own records' : STARTS.find((s) => s.id === run?.start)?.name}</p>
 			<h1>{when(run.season)}</h1>
 			<div class="trail" aria-label="Season {run.season} of {SEASONS}">
 				{#each Array.from({ length: SEASONS }, (_, i) => i + 1) as s (s)}
@@ -873,6 +997,41 @@
 		font-weight: 700;
 		color: var(--tone-cool);
 		cursor: pointer;
+	}
+	.chips-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 16px 10px;
+	}
+	.chips-label {
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--ink-3);
+		width: 100%;
+	}
+	.chip {
+		padding: 5px 10px;
+		border-radius: 999px;
+		border: 1.5px dashed #b9b2cc;
+		font-size: 13.5px;
+		color: var(--ink-3);
+	}
+	.chip.on {
+		border: 1.5px solid #2e8b57;
+		background: color-mix(in srgb, #2e8b57 14%, #ffffff);
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.issue {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 10px 16px 12px;
+	}
+	.press {
+		color: #ffd2c8;
 	}
 	.quiet {
 		align-self: center;
