@@ -10,7 +10,7 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { AddButton, Hero, Banner, Row, Seg, Alert, Btn, Note, SourceNote, Blank, StageCard } from '$lib/kit';
-	import { ranked, stageSummary } from '$lib/stages.js';
+	import { ranked, stageSummary, STAGES } from '$lib/stages.js';
 	import { saveEndeavorState } from '$lib/live.js';
 	import { page } from '$app/stores';
 	import { currentBook } from '$lib/assets.js';
@@ -103,30 +103,47 @@
 		/>
 		<Note>Nothing is overwritten until you choose. Both versions stay in placement history.</Note>
 	{:else}
-		{#if summary}<p class="stage-counts">{summary}</p>{/if}
-		{#each order.open as e (e.id)}
-			<StageCard
-				t="cool"
-				stage={endeavorStateOf(e.state)}
-				href="/work/endeavors/{e.id}"
-				title={e.name}
-				meta={[ORGS[e.org]?.name ?? '', meta(e)].filter(Boolean).join(' · ')}
-				busy={moving}
-				onpick={(st) => move(e.id, st)}
-			/>
-		{:else}
-			<Blank>Nothing open yet.</Blank>
-		{/each}
-		{#if order.done.length}
-			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
-				{showDone ? 'Hide done' : `Show done (${order.done.length})`}
-			</button>
-			{#if showDone}
-				{#each order.done as e (e.id)}
-					<StageCard t="cool" stage="done" href="/work/endeavors/{e.id}" title={e.name} meta={ORGS[e.org]?.name ?? ''} busy={moving} onpick={(st) => move(e.id, st)} />
-				{/each}
+		<div class="surfaces">
+			{#each STAGES.filter((s) => s.key !== 'done') as s (s.key)}
+				{@const rows = order.open.filter((e) => endeavorStateOf(e.state) === s.key)}
+				{#if rows.length}
+					<section class="surface stage-{s.key}" aria-label={s.label}>
+						<div class="surface-head"><span class="name">{s.label}</span><span class="meta">{rows.length}</span></div>
+						<div class="surface-body">
+							{#each rows as e (e.id)}
+								<StageCard
+									t="cool"
+									stage={endeavorStateOf(e.state)}
+									href="/work/endeavors/{e.id}"
+									title={e.name}
+									meta={[ORGS[e.org]?.name ?? '', meta(e)].filter(Boolean).join(' · ')}
+									busy={moving}
+									onpick={(st) => move(e.id, st)}
+								/>
+							{/each}
+						</div>
+					</section>
+				{/if}
+			{/each}
+			{#if !order.open.length}
+				<Blank>Nothing open yet.</Blank>
 			{/if}
-		{/if}
+			{#if order.done.length}
+				<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+					{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+				</button>
+				{#if showDone}
+					<section class="surface stage-done" aria-label="Done">
+						<div class="surface-head"><span class="name">Done</span><span class="meta">{order.done.length}</span></div>
+						<div class="surface-body">
+							{#each order.done as e (e.id)}
+								<StageCard t="cool" stage="done" href="/work/endeavors/{e.id}" title={e.name} meta={ORGS[e.org]?.name ?? ''} busy={moving} onpick={(st) => move(e.id, st)} />
+							{/each}
+						</div>
+					</section>
+				{/if}
+			{/if}
+		</div>
 		{#if shell.sphere !== 'all' && hidden}
 			<Note>
 				{hidden} more in organizations whose spheres have no overlap with this one. All spheres shows everyone.

@@ -30,6 +30,11 @@
 		gap: 9px;
 		padding: 12px 2px 2px;
 	}
+	/* A new section starts further from what came before than rows sit
+	   from each other, so the heading belongs to what follows it. */
+	.head:not(:first-child) {
+		padding-top: 24px;
+	}
 	.bar {
 		width: 4px;
 		height: 18px;

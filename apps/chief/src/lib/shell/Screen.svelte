@@ -1,5 +1,7 @@
 <script>
-	import { onMount } from 'svelte';
+	import { onMount, setContext } from 'svelte';
+	import { status } from '$lib/state.svelte.js';
+	import { retryLoad } from '$lib/live.js';
 	import SphereBar from './SphereBar.svelte';
 	import BottomNav from './BottomNav.svelte';
 
@@ -14,6 +16,9 @@
 	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, aside?: import('svelte').Snippet, children: import('svelte').Snippet }}
 	 */
 	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, aside, children } = $props();
+
+	// One filled link button per screen: the first one keeps its fill.
+	setContext('btn-fills', { taken: false });
 
 	// Wide enough for a summary column beside the content.
 	let wide = $state(false);
@@ -145,6 +150,14 @@
 			<!-- A sub-screen with no heading of its own shows its title (L8);
 			     top-level screens keep it for screen readers only. -->
 			{#if needH1}<h1 class="auto-h1" class:shown={!!back && !named}>{heading}</h1>{/if}
+			{#if status.stale}
+				<!-- A reload failed while your records were on screen: they stay,
+				     and this says they may be behind. -->
+				<div class="stale" role="status">
+					<span>Can’t reach the server. Showing what was last loaded.</span>
+					<button type="button" onclick={() => retryLoad()}>Try again</button>
+				</div>
+			{/if}
 			{@render children()}
 			{#if aside && !wide}{@render aside()}{/if}
 		</main>
@@ -156,6 +169,30 @@
 </div>
 
 <style>
+	.stale {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 8px 8px 14px;
+		border-radius: 14px;
+		background: #fff4e5;
+		border: 1px solid #f2a93b;
+		color: #5a3a07;
+		font-size: 14px;
+		font-weight: 600;
+	}
+	.stale button {
+		min-height: 40px;
+		padding: 0 14px;
+		border: 0;
+		border-radius: 999px;
+		background: #f2a93b;
+		color: #2b1a00;
+		font: inherit;
+		font-weight: 700;
+		cursor: pointer;
+	}
 	.screen {
 		--shell-gutter: clamp(15px, calc(5vw - 9px), 28px);
 		position: relative;
@@ -284,10 +321,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 11px;
-		/* The mark sits above the nav bar, so content needs that full
-		   height plus a gap or the last rows are hidden behind it. */
-		padding: 20px var(--shell-gutter) calc(var(--nav) + 56px + env(safe-area-inset-bottom, 0px));
+		/* The bar is sticky, so it takes its own place at the end of the
+		   page: content only has to clear the mark and the light rising
+		   above the bar, not the whole bar (Robert, 5 Dec 2026). A screen
+		   without the bar needs just a margin and the device's safe area. */
+		padding: 20px var(--shell-gutter) calc(24px + env(safe-area-inset-bottom, 0px));
 		overflow-x: hidden;
+	}
+
+	.railed main {
+		padding-bottom: 56px;
 	}
 
 	@media (min-width: 48rem) {
@@ -308,7 +351,8 @@
 			align-items: start;
 			gap: clamp(20px, 2.75vw, 36px);
 		}
-		main {
+		main,
+		.railed main {
 			padding: 0;
 			overflow: visible;
 		}

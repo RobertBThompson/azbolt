@@ -20,11 +20,27 @@
 		disabled = false
 	} = $props();
 	import { tone } from './tone.js';
+	import { getContext, untrack } from 'svelte';
 	const c = $derived(tone(t));
+	/**
+	 * The strongest fill is kept for one action per screen (Robert,
+	 * 5 Dec 2026). The first filled link on a screen keeps its fill;
+	 * filled links after it are drawn as outlined buttons in their tone.
+	 * Submits and alerts always keep theirs: they are the act itself.
+	 */
+	const fills = /** @type {{ taken: boolean }|undefined} */ (getContext('btn-fills'));
+	// Decided once, when the button first appears in the screen's order.
+	const soft = untrack(() => {
+		if (!(primary && href && t !== 'alert' && fills)) return false;
+		if (fills.taken) return true;
+		fills.taken = true;
+		return false;
+	});
+	const filled = $derived(primary && !soft);
 </script>
 
 {#if href}
-	<a class="btn" class:primary {href} style="--t-ink:{c.ink}">{label}</a>
+	<a class="btn" class:primary={filled} class:soft {href} style="--t-ink:{c.ink}">{label}</a>
 {:else if type === 'submit'}
 	<button type="submit" class="btn" class:primary {onclick} {disabled} style="--t-ink:{c.ink}"
 		>{label}</button
@@ -74,6 +90,12 @@
 			inset 0 1px 0 rgba(255, 255, 255, 0.55),
 			0 12px 22px -10px color-mix(in srgb, var(--t-ink) 90%, #000000),
 			0 2px 4px rgba(20, 12, 80, 0.25);
+	}
+	/* A second action on the screen: outlined in its tone, not filled. */
+	.btn.soft {
+		border: 1.5px solid var(--t-ink);
+		color: var(--t-ink);
+		font-weight: 700;
 	}
 	.btn:focus-visible {
 		outline: 2px solid #ffffff;

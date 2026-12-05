@@ -391,3 +391,92 @@ main > div > .head .label {
 	justify-content: space-between;
 	gap: 10px;
 }
+
+/* ── Group surface (Robert, 5 Dec 2026) ─────────────────────────────
+   Related rows sit on one surface with a defined outer edge and a tinted
+   header, separated inside by thin dividers rather than gaps, so the eye
+   reads them as one group against the dusk field. Groups are spaced
+   further apart than rows are within them. Set --s-ink for the tone. */
+.surface {
+	--s-ink: var(--tone-cool);
+	display: flex;
+	flex-direction: column;
+	border-radius: 18px;
+	overflow: hidden;
+	background: #fbfafd;
+	border: 1.5px solid color-mix(in srgb, var(--s-ink) 55%, #ffffff);
+	box-shadow:
+		0 16px 32px -16px rgba(10, 6, 40, 0.7),
+		0 2px 4px rgba(10, 6, 40, 0.22);
+}
+.surface-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 11px 16px 10px;
+	background: color-mix(in srgb, var(--s-ink) 20%, #ffffff);
+	border-bottom: 1px solid color-mix(in srgb, var(--s-ink) 38%, #ffffff);
+	color: var(--ink);
+	text-decoration: none;
+}
+.surface-head .name {
+	font-family: var(--font-display);
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+.surface-head .meta {
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--ink-2);
+	white-space: nowrap;
+}
+a.surface-head:hover .name {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.surface-body {
+	display: flex;
+	flex-direction: column;
+	--pane-line: transparent;
+	--pane-shadow: none;
+}
+.surface-body > * {
+	border-radius: 0 !important;
+	border-left: 0 !important;
+	border-right: 0 !important;
+	border-top: 0 !important;
+	border-bottom: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+}
+.surface-body > * + * {
+	border-top: 1px solid rgba(40, 30, 90, 0.11) !important;
+}
+.surface-empty {
+	margin: 0;
+	padding: 12px 16px;
+	font-size: 14px;
+	color: var(--ink-3);
+}
+/* Groups stand further apart than rows do inside them. */
+.surfaces {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+}
+
+/* Stage groups: the head carries the stage's colour (Now strongest). */
+.surface.stage-now {
+	--s-ink: var(--tone-cool);
+}
+.surface.stage-soon {
+	--s-ink: color-mix(in srgb, var(--tone-cool) 60%, #9a8fb8);
+}
+.surface.stage-later {
+	--s-ink: #9a8fb8;
+}
+.surface.stage-done {
+	--s-ink: #8c8a96;
+}

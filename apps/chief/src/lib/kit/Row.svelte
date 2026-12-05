@@ -37,7 +37,7 @@
 	</span>
 	{#if aside}<span class="aside">{aside}</span>{/if}
 	{#if flag}<span class="flag">{flag}</span>{/if}
-	{#if trailing}<span class="x">{trailing}</span>{/if}
+	{#if trailing}<span class="x">{trailing}</span>{:else if href}<span class="x" aria-hidden="true">›</span>{/if}
 </svelte:element>
 
 <style>
@@ -115,6 +115,19 @@
 		border-radius: 999px;
 		padding: 5px 9px;
 		box-shadow: var(--glow-pop);
+	}
+	/* Something to read, not to open: flatter and quieter than a link
+	   row, so a white raised card always means "tap this". */
+	.row:not(.link) {
+		background: rgba(255, 255, 255, 0.78);
+		box-shadow: none;
+	}
+	.link {
+		cursor: pointer;
+	}
+	.link:active {
+		transform: translateY(1px);
+		background: color-mix(in srgb, var(--t-ink) 8%, #ffffff);
 	}
 	.link:hover {
 		box-shadow: var(--glass-shadow-lift);

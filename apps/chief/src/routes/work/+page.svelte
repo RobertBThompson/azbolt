@@ -11,7 +11,7 @@
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { AddButton, Blank, SourceNote, StageCard } from '$lib/kit';
 	import { saveTask } from '$lib/live.js';
-	import { ranked, stageSummary } from '$lib/stages.js';
+	import { ranked, stageSummary, STAGES } from '$lib/stages.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { focusView } from '$lib/focus.js';
 	import { ACTION_LENSES } from '$lib/work-nav.js';
@@ -92,32 +92,50 @@
 			{counts.waiting} waiting on someone{waitingOnly ? ' · showing all of them' : ''}
 		</button>
 	{/if}
-	{#if summary}<p class="stage-counts">{summary}</p>{/if}
-
-	{#each order.open as t (t.id)}
-		<StageCard
-			t="cool"
-			stage={stateOf(t)}
-			href="/work/tasks/{t.id}"
-			title={t.name}
-			meta={meta(t)}
-			flag={flagOf(t)}
-			busy={moving}
-			onpick={(st) => move(t.id, st)}
-		/>
-	{:else}
-		<Blank>{waitingOnly ? 'Nothing is waiting on anyone.' : 'Nothing open. Add a task, or jot one.'}</Blank>
-	{/each}
-	{#if order.done.length}
-		<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
-			{showDone ? 'Hide done' : `Show done (${order.done.length})`}
-		</button>
-		{#if showDone}
-			{#each order.done as t (t.id)}
-				<StageCard t="cool" stage="done" href="/work/tasks/{t.id}" title={t.name} meta={meta(t)} busy={moving} onpick={(st) => move(t.id, st)} />
-			{/each}
+	<!-- Still one ranked list, read as groups: Now, Soon and Later each on
+	     their own surface with a tinted head (Robert, 5 Dec 2026). -->
+	<div class="surfaces">
+		{#each STAGES.filter((s) => s.key !== 'done') as s (s.key)}
+			{@const rows = order.open.filter((t) => stateOf(t) === s.key)}
+			{#if rows.length}
+				<section class="surface stage-{s.key}" aria-label={s.label}>
+					<div class="surface-head"><span class="name">{s.label}</span><span class="meta">{rows.length}</span></div>
+					<div class="surface-body">
+						{#each rows as t (t.id)}
+							<StageCard
+								t="cool"
+								stage={stateOf(t)}
+								href="/work/tasks/{t.id}"
+								title={t.name}
+								meta={meta(t)}
+								flag={flagOf(t)}
+								busy={moving}
+								onpick={(st) => move(t.id, st)}
+							/>
+						{/each}
+					</div>
+				</section>
+			{/if}
+		{/each}
+		{#if !order.open.length}
+			<Blank>{waitingOnly ? 'Nothing is waiting on anyone.' : 'Nothing open. Add a task, or jot one.'}</Blank>
 		{/if}
-	{/if}
+		{#if order.done.length}
+			<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
+				{showDone ? 'Hide done' : `Show done (${order.done.length})`}
+			</button>
+			{#if showDone}
+				<section class="surface stage-done" aria-label="Done">
+					<div class="surface-head"><span class="name">Done</span><span class="meta">{order.done.length}</span></div>
+					<div class="surface-body">
+						{#each order.done as t (t.id)}
+							<StageCard t="cool" stage="done" href="/work/tasks/{t.id}" title={t.name} meta={meta(t)} busy={moving} onpick={(st) => move(t.id, st)} />
+						{/each}
+					</div>
+				</section>
+			{/if}
+		{/if}
+	</div>
 
 	{#if shell.sphere !== 'all' && shown.length < listed.length}
 		<p class="hidden">

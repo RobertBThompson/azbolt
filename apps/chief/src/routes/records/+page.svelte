@@ -99,37 +99,41 @@
 		{#if c.key === 'none'}
 			<!-- Assets in no group stand on their own, each its own card, not
 			     inside a "Not in a group" box (Robert, 5 Dec 2026). -->
-			{#each c.open as id (id)}
-				<div class="solo">{@render assetCard(id, false)}</div>
-			{/each}
-			{#if showDone}
-				{#each c.done as id (id)}
+			<div class="loose">
+				{#each c.open as id (id)}
 					<div class="solo">{@render assetCard(id, false)}</div>
 				{/each}
-			{/if}
+				{#if showDone}
+					{#each c.done as id (id)}
+						<div class="solo">{@render assetCard(id, false)}</div>
+					{/each}
+				{/if}
+			</div>
 		{:else}
-		<section class="gcard" class:money={c.money} aria-label={c.name}>
+		<section class="gcard surface" class:money={c.money} aria-label={c.name}>
 			{#if c.href}
-				<a class="ghead" href={c.href}>
-					<span class="gname">{c.name}</span>
-					<span class="gmeta">{[c.kind, `${c.open.length} ${c.open.length === 1 ? 'asset' : 'assets'}`].filter(Boolean).join(' · ')} ›</span>
+				<a class="surface-head" href={c.href}>
+					<span class="name">{c.name}</span>
+					<span class="meta">{[c.kind, `${c.open.length} ${c.open.length === 1 ? 'asset' : 'assets'}`].filter(Boolean).join(' · ')} ›</span>
 				</a>
 			{:else}
-				<div class="ghead">
-					<span class="gname">{c.name}</span>
-					<span class="gmeta">{c.open.length} {c.open.length === 1 ? 'asset' : 'assets'}</span>
+				<div class="surface-head">
+					<span class="name">{c.name}</span>
+					<span class="meta">{c.open.length} {c.open.length === 1 ? 'asset' : 'assets'}</span>
 				</div>
 			{/if}
-			{#each c.open as id (id)}
-				{@render assetCard(id, c.money)}
-			{:else}
-				<p class="gempty">Nothing here yet. Open an asset and choose this group.</p>
-			{/each}
-			{#if showDone}
-				{#each c.done as id (id)}
+			<div class="surface-body">
+				{#each c.open as id (id)}
 					{@render assetCard(id, c.money)}
+				{:else}
+					<p class="surface-empty">Nothing here yet. Open an asset and choose this group.</p>
 				{/each}
-			{/if}
+				{#if showDone}
+					{#each c.done as id (id)}
+						{@render assetCard(id, c.money)}
+					{/each}
+				{/if}
+			</div>
 		</section>
 		{/if}
 	{:else}
@@ -190,6 +194,20 @@
 </Screen>
 
 <style>
+	/* Asset groups in the Asset tone; Money in green. */
+	.gcard {
+		--s-ink: var(--tone-warm);
+	}
+	.gcard.money {
+		--s-ink: #2e8b57;
+	}
+	/* Assets in no group: closer together than the groups are apart. */
+	.loose {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+		gap: 11px;
+	}
 	.solo {
 		display: flex;
 		flex-direction: column;
@@ -197,57 +215,10 @@
 	.gcards {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-		gap: 11px;
+		gap: 20px;
 		align-items: start;
 	}
 	/* A whole, as one card with its assets inside. Money is green. */
-	.gcard {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 12px;
-		border-radius: var(--r-md);
-		border: 1px solid rgba(255, 255, 255, 0.28);
-		background: rgba(255, 255, 255, 0.1);
-		--pane-line: rgba(30, 20, 90, 0.08);
-		--pane-shadow: none;
-	}
-	.gcard.money {
-		background: linear-gradient(180deg, rgba(39, 111, 68, 0.55), rgba(34, 96, 59, 0.35));
-		border-color: rgba(160, 230, 190, 0.45);
-	}
-	.ghead {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 10px;
-		padding: 2px 4px 4px;
-		color: var(--on-field);
-		text-decoration: none;
-		text-shadow: var(--on-field-shade);
-	}
-	.gname {
-		font-family: var(--font-display);
-		font-size: 19px;
-		font-weight: 700;
-	}
-	.gmeta {
-		font-size: 13.5px;
-		font-weight: 600;
-		color: var(--on-field-2);
-		white-space: nowrap;
-	}
-	a.ghead:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
-		border-radius: 6px;
-	}
-	.gempty {
-		margin: 0 4px;
-		font-size: 13.5px;
-		color: var(--on-field-2);
-		text-shadow: var(--on-field-shade);
-	}
 	.actions {
 		display: flex;
 		align-items: center;
