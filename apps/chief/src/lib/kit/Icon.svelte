@@ -26,6 +26,8 @@
 		// Task it — stacked layers, since a task is one of many.
 		task: 'M12 2.5 2.5 7 12 11.5 21.5 7 12 2.5ZM2.5 12 12 16.5 21.5 12M2.5 17 12 21.5 21.5 17',
 		today: 'M3 10.5 12 3l9 7.5M5.5 9v11.5h13V9',
+		// Menu — three lines.
+		menu: 'M4 6.5h16M4 12h16M4 17.5h16',
 		// A globe: the sphere you are standing in.
 		globe:
 			'M12 21.5a9.5 9.5 0 1 0 0-19 9.5 9.5 0 0 0 0 19ZM2.9 9h18.2M2.9 15h18.2M12 2.5c-2.4 2.4-3.6 5.5-3.6 9.5s1.2 7.1 3.6 9.5c2.4-2.4 3.6-5.5 3.6-9.5s-1.2-7.1-3.6-9.5Z',

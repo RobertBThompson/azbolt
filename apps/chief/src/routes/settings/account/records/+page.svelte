@@ -29,7 +29,6 @@
 	{:else if empty}
 		<Banner title="This account is empty" meta="Nothing has been created on this account yet." />
 		<Btn t="cool" href="/onboarding/welcome" label="Set up this account" />
-		<Btn href="/settings/account/data/sample" primary={false} label="Load sample data" />
 	{:else if live}
 		<SectionHead label="Spheres" count={spheres.length} />
 		{#if spheres.length}

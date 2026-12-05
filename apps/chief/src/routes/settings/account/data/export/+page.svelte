@@ -9,10 +9,10 @@
 	import { Banner, Note } from '$lib/kit';
 </script>
 
-<svelte:head><title>Export a copy · Chief</title></svelte:head>
+<svelte:head><title>Export Chief map · Chief</title></svelte:head>
 
-<Screen back="/settings/account/data" nav={false}>
-	<Banner title="Export a copy" meta="Not built yet" />
+<Screen back="/settings" nav={false}>
+	<Banner title="Export Chief map" meta="Not built yet" />
 	<Note>
 		Chief cannot prepare or download a copy of your records yet. Nothing has been packed, and
 		nothing will be downloaded from this screen.

@@ -10,6 +10,7 @@
 	 * Every endeavor belongs to one organization (decision 16), and stays
 	 * there: its tasks are that organization's.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Field, Btn, Select, Tabs, SphereTags } from '$lib/kit';
 	import { goto } from '$app/navigation';
@@ -21,7 +22,7 @@
 
 	const book = currentBook();
 	const ORGS = /** @type {Record<string, any>} */ (book.orgs);
-	const orgOptions = Object.entries(ORGS).map(([value, o]) => ({ value, label: o.name }));
+	const orgOptions = orgChoices(ORGS);
 	const asked = $page.url.searchParams.get('org') ?? '';
 
 	let name = $state('');

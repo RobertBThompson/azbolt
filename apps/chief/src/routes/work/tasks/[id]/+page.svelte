@@ -13,6 +13,7 @@
 	 * puts the task in that endeavor's organization; the spheres come from
 	 * the organization, never from the task.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Chips, ConfirmDelete, Facts, Field, PageHead, Row, Btn, Select, SectionHead, Tabs, SphereTags, Note } from '$lib/kit';
 	import { page } from '$app/stores';
@@ -54,7 +55,7 @@
 	const spheresOf = $derived(taskSpheres(task, work.endeavors));
 
 	// Changing where it belongs: an endeavor, or just an organization.
-	const orgOptions = Object.entries(ORGS).map(([value, o]) => ({ value, label: o.name }));
+	const orgOptions = orgChoices(ORGS);
 	const endeavorOptions = $derived(
 		endeavorRows(work.endeavors).map((e) => ({ value: e.id, label: `${e.name} · ${ORGS[e.org]?.name ?? ''}` }))
 	);

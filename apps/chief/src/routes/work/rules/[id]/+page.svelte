@@ -3,6 +3,7 @@
 	 * One Rule, built out by level: place it with organizations, create
 	 * an endeavor to follow through, then add tasks under that endeavor.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import {
 		Alert,
@@ -30,7 +31,7 @@
 	const rule = $derived(work.lifeRules[id]);
 	const book = $derived(currentBook());
 	const ORGS = $derived(/** @type {Record<string, any>} */ (book.orgs));
-	const orgOptions = $derived(Object.entries(ORGS).map(([value, o]) => ({ value, label: o.name })));
+	const orgOptions = $derived(orgChoices(ORGS));
 	const back = $derived(returnTo($page.url, '/work/rules'));
 
 	let title = $state('');

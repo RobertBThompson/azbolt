@@ -49,6 +49,15 @@
 	let throwing = $state(false);
 	let failed = $state(false);
 	let sphereJotId = $state('');
+	/** The jot just sphered, said back so it does not seem to vanish. */
+	let justSphered = $state(/** @type {{ text: string, org: string }|null} */ (null));
+	const sphereAt = $derived(Math.max(0, queue.findIndex(([qid]) => qid === activeSphereId)));
+	/** @param {number} step */
+	const stepSphere = (step) => {
+		if (!queue.length) return;
+		const i = (sphereAt + step + queue.length) % queue.length;
+		sphereJotId = queue[i][0];
+	};
 	let taskJotId = $state('');
 	const canThrow = $derived(draft.trim().length > 0 && !throwing);
 	const activeSphereId = $derived(queue.some(([id]) => id === sphereJotId) ? sphereJotId : (queue[0]?.[0] ?? ''));
@@ -284,10 +293,9 @@
 		<Banner
 			t="cool"
 			title="This account is empty"
-			meta="Set up your first organization, or load the sample to explore."
+			meta="Set up your first organization to begin."
 		/>
 		<Row href="/onboarding/welcome" title="Set up this account" trailing="›" />
-		<Row href="/settings/account/data/sample" title="Load sample data" trailing="›" />
 	{/if}
 
 	{#if live}
@@ -336,12 +344,33 @@
 					lede="Group your thoughts"
 					open={queue.length > 0}
 				>
+					{#if justSphered}
+						<div class="sphered-note" role="status">
+							<strong>Sphered{justSphered.org ? ` to ${justSphered.org}` : ''}.</strong>
+							“{justSphered.text}” now waits in Task it below.
+							<a href="/jot/history">All sphered jots ›</a>
+						</div>
+					{/if}
+					<!-- How many are waiting, and a way through them, at the top
+					     where it is seen (Robert, 5 Dec 2026). -->
+					{#if queue.length > 1}
+						<div class="stepper">
+							<button type="button" onclick={() => stepSphere(-1)} aria-label="Previous jot">‹</button>
+							<span><strong>{sphereAt + 1}</strong> of <strong>{queue.length}</strong> waiting</span>
+							<button type="button" onclick={() => stepSphere(1)} aria-label="Next jot">›</button>
+						</div>
+					{/if}
 					{#each queue as [id, jot] (id)}
 						{#if id === activeSphereId}
 							<SphereIt
 								{id}
 								{jot}
 								ondone={(next) => {
+									const after = work.jots[id];
+									justSphered = {
+										text: jot.text.length > 60 ? `${jot.text.slice(0, 57)}…` : jot.text,
+										org: after?.org ? (currentBook().orgs[after.org]?.name ?? '') : ''
+									};
 									if (next === 'task') {
 										taskJotId = id;
 										queueMicrotask(() =>
@@ -389,6 +418,44 @@
 </Screen>
 
 <style>
+	.sphered-note {
+		padding: 10px 12px;
+		border-radius: 12px;
+		background: color-mix(in srgb, var(--tone-cool) 12%, #ffffff);
+		border: 1px solid color-mix(in srgb, var(--tone-cool) 35%, #ffffff);
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--ink);
+	}
+	.sphered-note a {
+		display: inline-block;
+		margin-left: 4px;
+		font-weight: 700;
+		color: var(--tone-cool);
+	}
+	.stepper {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 4px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--tone-cool) 14%, #ffffff);
+		font-size: 15px;
+		color: var(--ink);
+	}
+	.stepper button {
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 50%;
+		background: #ffffff;
+		box-shadow: 0 2px 6px rgba(20, 12, 60, 0.18);
+		font-size: 22px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		cursor: pointer;
+	}
 	.lead-fig {
 		display: flex;
 		flex-direction: column;

@@ -10,6 +10,7 @@
 	 * The lender and the asset are asked here, not left for later,
 	 * because they are what tie the debt to the rest of the book.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Prog, Field, Select, Btn } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
@@ -22,7 +23,7 @@
 	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 
 	// Read live from the book, so an outside organization added here shows at once.
-	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
+	const orgs = $derived(orgChoices(currentBook().orgs));
 	const assets = activeAssets().map((a) => ({ value: a.id, label: a.name }));
 
 	// Coming back from step two keeps what was typed.

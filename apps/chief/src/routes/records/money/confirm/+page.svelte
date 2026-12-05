@@ -7,6 +7,7 @@
 	 * and names its source. Cash type still separates money that has
 	 * moved from money that is only expected (decision 9).
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Select, Field, Btn, Note } from '$lib/kit';
 	import { currentBook, activeAssets, liabilities as liabilityRows } from '$lib/assets.js';
@@ -53,7 +54,7 @@
 		label: k.label
 	}));
 	// Read live from the book, so an outside organization added here shows at once.
-	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
+	const orgs = $derived(orgChoices(currentBook().orgs));
 	const accounts = activeAssets(book)
 		.filter((a) => isMoneyCategory(a.category))
 		.map((a) => ({ value: a.id, label: a.name }));

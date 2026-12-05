@@ -20,6 +20,7 @@
 	 * form says so first, and the hook refuses it with a sentence that names
 	 * the loop (decision 35).
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Select, Field, Btn, Note, SourceNote } from '$lib/kit';
 	import { goto } from '$app/navigation';
@@ -35,10 +36,7 @@
 	const ORGS = /** @type {Record<string, any>} */ (currentBook().orgs);
 	const live = status.source === 'live';
 
-	const orgs = Object.entries(ORGS).map(([id, o]) => ({
-		value: `organization:${id}`,
-		label: o.name
-	}));
+	const orgs = orgChoices(ORGS).map((o) => ({ ...o, value: `organization:${o.value}` }));
 	const assets = activeAssets().map((a) => ({
 		value: `asset:${a.id}`,
 		label: `${a.name} · asset`

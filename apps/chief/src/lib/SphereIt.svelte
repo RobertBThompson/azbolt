@@ -138,7 +138,16 @@
 		return true;
 	};
 
-	const orgIds = $derived(Object.keys(ORGS));
+	// The chips offer your own organizations. Person Orgs (one per person)
+	// and outside ones would bury them, so they are reached by search
+	// (Robert, 5 Dec 2026: "too many organizations to scroll through").
+	const allOrgIds = $derived(Object.keys(ORGS));
+	const orgIds = $derived(
+		allOrgIds.filter((oid) => {
+			const o = /** @type {any} */ (ORGS[oid]);
+			return oid === org || (!o?.person && !o?.outside);
+		})
+	);
 	const peopleIds = $derived(Object.keys(PEOPLE));
 	const assetIds = $derived(activeAssets().map((a) => a.id));
 
@@ -157,7 +166,11 @@
 		return q.trim() ? pool.filter((id) => matches(q, nameOf(id))) : pool;
 	}
 
-	const shownOrgs = $derived(visible(orgPicks, moreOrg, qOrg, (oid) => ORGS[oid]?.name ?? ''));
+	const shownOrgs = $derived(
+		qOrg.trim()
+			? allOrgIds.filter((oid) => matches(qOrg, ORGS[oid]?.name ?? '')).slice(0, 24)
+			: visible(orgPicks, moreOrg, qOrg, (oid) => ORGS[oid]?.name ?? '')
+	);
 	const shownPeople = $derived(visible(whoPicks, moreWho, qWho, (pid) => PEOPLE[pid]?.name ?? ''));
 	const shownAssets = $derived(visible(assetPicks, moreAssets, qAssets, (aid) => ASSET_NAMES.get(aid) ?? ''));
 
@@ -239,6 +252,9 @@
 	{/if}
 
 	<p class="label">Which organization</p>
+	{#if allOrgIds.length > 8}
+		<input class="find" type="search" bind:value={qOrg} placeholder="Search all organizations, people's included" aria-label="Search organizations" />
+	{/if}
 	<div class="grid">
 		{#each shownOrgs as key (key)}
 			{@const first = orgSpheres(key, book)[0]}
@@ -249,15 +265,13 @@
 		{/each}
 	</div>
 	<div class="more">
-		{#if moreOrg || qOrg}
+		{#if (moreOrg || qOrg) && allOrgIds.length <= 8}
 			<input type="search" bind:value={qOrg} placeholder="Search organizations" aria-label="Search organizations" />
 		{/if}
 		{#if orgPicks.rest.length && !qOrg}
 			<button type="button" class="more-btn" onclick={() => (moreOrg = !moreOrg)}>
 				{moreOrg ? 'Fewer' : `More (${orgPicks.rest.length})`}
 			</button>
-		{:else if orgPicks.rest.length}
-			<button type="button" class="more-btn" onclick={() => (moreOrg = true)}>Search</button>
 		{/if}
 	</div>
 
@@ -447,18 +461,19 @@
 		align-items: center;
 		gap: 8px;
 	}
-	.more input {
-		min-height: 36px;
+	.more input,
+	.find {
+		min-height: 44px;
 		flex: 1;
 		min-width: 10rem;
-		border: 1px solid var(--glass-line);
+		border: 1.5px solid var(--input-line);
 		border-radius: 999px;
 		padding: 0 14px;
 		font-family: inherit;
-		font-size: 15px;
-		background: var(--glass);
+		font-size: 16px;
+		background: var(--input-bg);
 		color: var(--ink);
-		box-shadow: var(--glass-shadow);
+		box-shadow: var(--input-shade);
 	}
 	.more-btn {
 		border: 0;

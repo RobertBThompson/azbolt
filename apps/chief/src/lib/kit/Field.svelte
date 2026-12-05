@@ -129,10 +129,10 @@
 	input,
 	textarea {
 		width: 100%;
-		border: 1px solid var(--glass-line);
+		border: 1.5px solid var(--input-line);
 		border-radius: var(--r-sm);
-		background: var(--glass);
-		box-shadow: var(--glass-shadow);
+		background: var(--input-bg);
+		box-shadow: var(--input-shade);
 		font-family: inherit;
 		/* 16px and up: below that a phone zooms the page on focus. */
 		font-size: 16.5px;
@@ -166,10 +166,10 @@
 		gap: 8px;
 		min-height: 50px;
 		padding: 0 16px;
-		border: 1px solid var(--glass-line);
+		border: 1.5px solid var(--input-line);
 		border-radius: var(--r-sm);
-		background: var(--glass);
-		box-shadow: var(--glass-shadow);
+		background: var(--input-bg);
+		box-shadow: var(--input-shade);
 	}
 	.affix input {
 		border: 0;

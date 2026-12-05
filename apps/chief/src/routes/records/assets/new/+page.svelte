@@ -15,6 +15,7 @@
 	 * inside another asset, valued as a whole or as the sum of its parts
 	 * (decision 6). Not signed in, nothing is stored and the screen says so.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Field, Select, Btn, Note, Expander } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
@@ -56,7 +57,7 @@
 		{ value: 'parts', label: 'The sum of its parts' }
 	];
 	const live = status.source === 'live';
-	const owners = Object.entries(ORGS).map(([id, o]) => ({ value: id, label: o.name }));
+	const owners = orgChoices(ORGS);
 	const fallback = $derived(category ? `/records/assets/in/${category}` : '/records/assets');
 	const back = $derived(returnTo($page.url, fallback));
 

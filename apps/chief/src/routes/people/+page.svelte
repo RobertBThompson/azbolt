@@ -1,3 +1,13 @@
+<script module>
+	/**
+	 * The last list read, kept while the app is open: coming back to People
+	 * shows it at once and refreshes underneath, instead of "Loading…"
+	 * every time.
+	 * @type {any|null}
+	 */
+	let cached = null;
+</script>
+
 <script>
 	/**
 	 * F1 Directory — D1 People.
@@ -46,7 +56,29 @@
 		{ label: 'Organizations', href: '/organizations', icon: 'sphere' }
 	];
 
-	let load = $state(listPeople());
+	/** Reads the list and keeps it for the next visit. */
+	const fetchPeople = () =>
+		listPeople().then((r) => {
+			cached = r;
+			return r;
+		});
+	let load = $state(cached ? Promise.resolve(cached) : fetchPeople());
+	if (cached) fetchPeople().then((r) => (load = Promise.resolve(r)), () => {});
+
+	// Cards are drawn a batch at a time as you scroll, not all at once.
+	const BATCH = 30;
+	let limit = $state(BATCH);
+	/** Grows the list when its end comes into view. @param {HTMLElement} node */
+	function more(node) {
+		const io = new IntersectionObserver(
+			(es) => {
+				if (es.some((e) => e.isIntersecting)) limit += BATCH;
+			},
+			{ rootMargin: '600px 0px' }
+		);
+		io.observe(node);
+		return { destroy: () => io.disconnect() };
+	}
 	let query = $state('');
 	let showDone = $state(false);
 	let moving = $state(false);
@@ -71,13 +103,13 @@
 	/** @param {string} id @param {import('$lib/stages.js').Stage} stage */
 	async function move(id, stage) {
 		moving = true;
-		if (await saveStage('people', id, stage)) load = listPeople();
+		if (await saveStage('people', id, stage)) load = fetchPeople();
 		moving = false;
 	}
 
 	async function seed() {
 		await seedDirectory();
-		load = listPeople();
+		load = fetchPeople();
 	}
 
 	/** @param {any[]} people */
@@ -156,10 +188,13 @@
 			{/snippet}
 
 			<div class="grid">
-				{#each order.open as entry (entry.item.id)}
+				{#each order.open.slice(0, limit) as entry (entry.item.id)}
 					{@render card(entry)}
 				{/each}
 			</div>
+			{#if order.open.length > limit}
+				<div class="more" use:more aria-hidden="true"></div>
+			{/if}
 			{#if order.done.length}
 				<button type="button" class="show-done" aria-expanded={showDone} onclick={() => (showDone = !showDone)}>
 					{showDone ? 'Hide done' : `Show done (${order.done.length})`}
@@ -201,6 +236,9 @@
 </Screen>
 
 <style>
+	.more {
+		height: 1px;
+	}
 	.person {
 		display: flex;
 		flex-direction: column;

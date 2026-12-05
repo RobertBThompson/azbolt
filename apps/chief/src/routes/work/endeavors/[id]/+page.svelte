@@ -11,6 +11,7 @@
 	 * Progress, the milestones and the next action are worked out from its
 	 * milestones and tasks (decision 20), never typed.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, PageHead, Prog, Tabs, Row, Stats, SphereTags, Btn, Blank, ConfirmDelete, Field, Select, Note } from '$lib/kit';
 	import { page } from '$app/stores';
@@ -81,9 +82,7 @@
 		failed = !ok;
 	}
 	const orgOptions = $derived(
-		Object.entries(ORGS)
-			.filter(([key]) => key !== e.org)
-			.map(([value, o]) => ({ value, label: o.name }))
+		orgChoices(ORGS, { skip: [e.org] })
 	);
 
 	async function addStep() {

@@ -18,9 +18,24 @@
 {/if}
 
 <style>
-	/* Tinted panels always use full ink; grey is reserved for text on white.
-	   A 10% tint plus mid grey lands near or under 4.5:1. */
-	.ban {
+	/* A heading you read, not a box (Robert, 5 Dec 2026): white boxes are
+	   for things you tap or type into. A plain banner is text on the field
+	   with its tone as a rule down the left; one with a link stays a card,
+	   because it is tapped. */
+	div.ban {
+		padding: 2px 2px 2px 14px;
+		border-left: 4px solid color-mix(in srgb, var(--t-ink) 65%, #ffffff);
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	div.ban .t {
+		font-family: var(--font-display);
+		font-size: 19px;
+	}
+	div.ban .m {
+		color: var(--on-field-2);
+	}
+	a.ban {
 		background: linear-gradient(180deg, #ffffff 0%, var(--t-tint) 78%);
 		border: 1px solid color-mix(in srgb, var(--t-ink) 30%, #ffffff);
 		border-radius: var(--r-sm);

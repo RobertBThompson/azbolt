@@ -12,7 +12,7 @@
 
 <svelte:head><title>Delete this account · Chief</title></svelte:head>
 
-<Screen back="/settings/account/data" nav={false}>
+<Screen back="/settings/account" nav={false}>
 	<Banner
 		t="alert"
 		title="Delete this account"
