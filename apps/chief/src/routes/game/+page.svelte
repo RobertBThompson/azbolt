@@ -5,14 +5,17 @@
 	 * real-life seasons: start with little, form and align organizations,
 	 * then assets, and rise above natural and harmful forces.
 	 *
-	 * The run is kept on this device only and never touches your records.
-	 * "Make it real" is the one bridge: it turns a played scenario into a
-	 * plan in one of your spheres, by your own act.
+	 * The run never changes your records. "Make it real" is the one bridge
+	 * out: it turns a played scenario into a plan in one of your spheres, by
+	 * your own act. The way back is Proven (proven.js): when that plan's
+	 * near-term goals are done for real, you face the scenario stronger.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, Field, Note, Select } from '$lib/kit';
 	import { addPlan, savePlan } from '$lib/live.js';
-	import { shell, status } from '$lib/state.svelte.js';
+	import { shell, status, work } from '$lib/state.svelte.js';
+	import { currentBook } from '$lib/assets.js';
+	import { gamePlans, progressOf, provenIds } from '$lib/game/proven.js';
 	import { sphereOf } from '$lib/spheres.js';
 	import { sphereLabel } from '$lib/rows.js';
 	import { scenarioById } from '$lib/game/scenarios.js';
@@ -24,11 +27,13 @@
 		DIFFICULTY,
 		GAME_NAME,
 		PACES,
+		PROVEN_BONUS,
 		SEASONS,
 		STARTS,
 		choose,
 		draw,
 		gradeOf,
+		isProven,
 		ledger,
 		move,
 		movesFor,
@@ -113,8 +118,9 @@
 	/** @type {string[]} */
 	let settled = $state([]);
 	const scenario = $derived(run?.event ? scenarioById(run.event) : null);
-	const grade = $derived(run && scenario ? gradeOf(run, scenario.severity) : null);
-	const rise = $derived(run ? riseOf(run) : null);
+	const grade = $derived(run && scenario ? gradeOf(run, scenario.severity, scenario.id) : null);
+	const rise = $derived(run ? riseOf(run, run.event) : null);
+	const provenHere = $derived(Boolean(run && scenario && isProven(run, scenario.id)));
 
 	function face() {
 		if (!run) return;
@@ -177,6 +183,7 @@
 	function next() {
 		settled = [];
 		said = '';
+		provenSaid = '';
 	}
 	function endRun() {
 		if (!run) return;
@@ -199,13 +206,39 @@
 	let madeId = $state('');
 	let makeError = $state('');
 	const live = $derived(status.source === 'live');
+
+	/* ── Proven: the way back from your records ── */
+	const provenNow = $derived(live ? provenIds(work.plans, work.endeavors, currentBook().assets) : []);
+	const fromGame = $derived(live ? gamePlans(work.plans, work.endeavors, currentBook().assets) : []);
+	let provenSaid = $state('');
+	$effect(() => {
+		if (!run || !live) return;
+		const have = run.proven ?? [];
+		if (provenNow.join() === have.join()) return;
+		const fresh = provenNow.filter((x) => !have.includes(x));
+		run.proven = [...provenNow];
+		if (fresh.length) {
+			const names = fresh.map((x) => `“${scenarioById(x)?.title ?? x}”`).join(', ');
+			provenSaid = `Proven in your own records: ${names}. Every near-term goal is done, so you face ${fresh.length === 1 ? 'it' : 'them'} stronger in every run.`;
+		}
+		save();
+	});
+	/** A Journal entry's plan, with how far it has got. @param {import('$lib/game/engine.js').Entry} e */
+	function planOf(e) {
+		const p = e.plan ? work.plans[e.plan] : null;
+		return p && e.plan ? { id: e.plan, ...progressOf(p, work.endeavors, currentBook().assets) } : null;
+	}
 	const sphereOptions = $derived(
 		shell.spheres.filter((k) => k && k !== 'all').map((k) => ({ value: k, label: sphereLabel(sphereOf(k).name) }))
 	);
+	/** The Journal entry in the run itself (result may be a copy). @param {import('$lib/game/engine.js').Entry} e */
+	const inJournal = (e) => run?.journal.find((x) => x.season === e.season && x.id === e.id) ?? null;
 	/** @param {import('$lib/game/engine.js').Entry} e */
 	function openReal(e) {
 		realOf = e;
-		madeId = '';
+		// Made once already: open that plan rather than making a second.
+		const had = inJournal(e)?.plan;
+		madeId = had && work.plans[had] ? had : '';
 		makeError = '';
 		realSphere = realSphere || (shell.sphere !== 'all' ? shell.sphere : '');
 		setTimeout(() => document.querySelector('.real')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
@@ -218,9 +251,14 @@
 		const id = await addPlan({ title: p.title, purpose: p.purpose, sphere: realSphere });
 		if (id) {
 			await savePlan(id, {
-				paragraphs: p.paragraphs.map((x, i) => ({ id: `g${Date.now().toString(36)}${i}`, section: x.section, text: x.text, pushed: null }))
+				paragraphs: p.paragraphs.map((x, i) => ({ id: `g${Date.now().toString(36)}${i}`, ...x, pushed: null }))
 			});
 			madeId = id;
+			const entry = inJournal(realOf);
+			if (entry) {
+				entry.plan = id;
+				save();
+			}
 		} else makeError = status.error || 'Could not make the plan.';
 		making = false;
 	}
@@ -303,10 +341,13 @@
 			{/each}
 		</div>
 		<Field label="Your Sphere's purpose (optional)" placeholder="For example: provide, build, serve" bind:value={purpose} />
+		{#if fromGame.length}
+			{@render realWork()}
+		{/if}
 		<Btn t="warm" label="Begin season 1" onclick={begin} disabled={pickStart === 'mirror' && !mirror} />
 		<Note>
-			Amounts are examples for learning, not financial, legal or tax advice. The game is kept on this
-			device and never touches your records.
+			Amounts are examples for learning, not financial, legal or tax advice. The game never changes your
+			records: only Make it real does, by making a plan you asked for.
 		</Note>
 	{:else if run.ended}
 		<!-- ── END ── -->
@@ -393,12 +434,15 @@
 						<div class="bar" aria-hidden="true"><span style="width:{Math.min(100, (grade.have / Math.max(1, grade.need)) * 100)}%"></span></div>
 						<p class="rise-parts">
 							Reserve {rise?.reserve} · Coverage {rise?.coverage} · Proof {rise?.proof} · Allies {rise?.allies} · Standing {rise?.standing}
-							· Severity {scenario.severity} of 5
+							{#if rise?.proven}· Proven {rise.proven}{/if} · Severity {scenario.severity} of 5
 						</p>
 						<p class="rise-grade g-{grade.grade}">{GRADE[/** @type {keyof typeof GRADE} */ (grade.grade)]}{grade.grade === 'neutralized' ? ': losses halved' : grade.grade === 'hit' ? ': losses are heavier' : ''}</p>
 					</div>
 				{:else}
 					<p class="friend">Not an enemy. Their rise does not cost yours.</p>
+				{/if}
+				{#if provenHere}
+					<p class="proven-line">✓ Proven: you have done this one for real.{scenario.severity ? ` +${PROVEN_BONUS} strength.` : scenario.table ? ' One more move to prepare at the table.' : ''}</p>
 				{/if}
 			</div>
 		</section>
@@ -520,6 +564,7 @@
 			</div>
 		</section>
 		{#if said}<p class="said" role="status">{said}</p>{/if}
+		{#if provenSaid}<p class="said" role="status">✓ {provenSaid}</p>{/if}
 
 		<Btn t="warm" label="Face the season" onclick={face} />
 		{@render journal()}
@@ -537,7 +582,7 @@
 				<ul class="tasks">
 					{#each p.paragraphs.filter((x) => x.section === 'goals') as t (t.text)}<li>{t.text}</li>{/each}
 				</ul>
-				<p class="small">Game amounts come across as examples to verify. Nothing is posted to your books.</p>
+				<p class="small">Game amounts come across as examples to verify. Nothing is posted to your books. Push each goal to an endeavor; when they are all done, this lesson is marked Proven and you face it stronger in every run.</p>
 			</div>
 		</section>
 		{#if madeId}
@@ -572,9 +617,26 @@
 				<p class="counts">
 					Formed {run.counts.formed} · Aligned {run.counts.aligned} · Overcome {run.counts.overcome} · Kept {run.counts.kept} · Lifted {run.counts.lifted}
 				</p>
+				{#if run.proven?.length}
+					<p class="counts proven-count">✓ Proven in your own records: {run.proven.map((x) => scenarioById(x)?.title ?? x).join(' · ')}</p>
+				{/if}
 			</div>
 		</section>
 	{/if}
+{/snippet}
+
+{#snippet realWork()}
+	<section class="surface" aria-label="Played for real">
+		<div class="surface-head"><span class="name">Played for real</span><span class="meta">{provenNow.length} of {fromGame.length} proven</span></div>
+		<div class="surface-body">
+			{#each fromGame as g (g.id)}
+				<a class="entry real-row" href="/sphere/plans/{g.id}">
+					<span class="ew">{g.proven ? '✓ ' : ''}{g.title}</span>
+					<span>{g.proven ? `Proven: you face “${scenarioById(g.scenario ?? '')?.title ?? 'it'}” stronger in every run.` : g.total ? `${g.done} of ${g.total} near-term goals done` : 'No near-term goals yet'}</span>
+				</a>
+			{/each}
+		</div>
+	</section>
 {/snippet}
 
 {#snippet journal()}
@@ -583,10 +645,17 @@
 			<div class="surface-head"><span class="name">Trail journal</span><span class="meta">{run.journal.length}</span></div>
 			<div class="surface-body">
 				{#each [...run.journal].reverse() as e (e.season + e.id)}
+					{@const pl = live ? planOf(e) : null}
 					<div class="entry">
 						<span class="ew">{when(e.season)} · {e.title}</span>
 						<span>{e.choice}. {e.lesson}</span>
-						<button type="button" class="mk" onclick={() => openReal(e)}>Make it real ›</button>
+						{#if pl?.proven}
+							<a class="mk proven" href="/sphere/plans/{pl.id}">✓ Proven in real life ›</a>
+						{:else if pl}
+							<a class="mk" href="/sphere/plans/{pl.id}">Plan made · {pl.done} of {pl.total} goals done ›</a>
+						{:else}
+							<button type="button" class="mk" onclick={() => openReal(e)}>Make it real ›</button>
+						{/if}
 					</div>
 				{/each}
 			</div>
@@ -868,6 +937,12 @@
 		color: var(--ink);
 		font-size: 14.5px;
 	}
+	/* The event's title on its own line, the kind and force under it. */
+	.event .surface-head {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 2px;
+	}
 	.event.k-natural {
 		--s-ink: #4a7fb5;
 	}
@@ -1026,6 +1101,31 @@
 	}
 	.press {
 		color: #ffd2c8;
+	}
+	.proven-line {
+		margin: 0;
+		padding: 10px 16px;
+		font-size: 14.5px;
+		font-weight: 700;
+		color: #2e7a4f;
+		background: color-mix(in srgb, #2e8b57 12%, #ffffff) !important;
+	}
+	.proven-count {
+		color: #2e7a4f;
+	}
+	.mk.proven {
+		color: #2e7a4f;
+	}
+	a.mk {
+		display: inline-flex;
+		align-items: center;
+		text-decoration: none;
+	}
+	.real-row {
+		text-decoration: none;
+	}
+	.real-row:hover {
+		background: color-mix(in srgb, var(--tone-cool) 7%, #ffffff) !important;
 	}
 	.quiet {
 		align-self: center;

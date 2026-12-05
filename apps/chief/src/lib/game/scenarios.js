@@ -10,6 +10,7 @@
  *               assetKind 'vehicle'|'equipment'|'land'|'inventory'
  *               lease true · owedOver n · afterSeason n · runwayUnder n
  *               reputation n · stalled true · pushStreak n · followup true
+ *               beforeSeason n · inOver n (Cash In a month)
  *   counterpart  who you deal with (trust is kept per counterpart)
  *   setup, neutralizedBy, lesson
  *   real      what "Make it real" puts into a plan: { plan, tasks[] }
@@ -24,7 +25,9 @@
  *   · sources (revenue sources) · becoming (your organizations grew) ·
  *   queue { id, in } (a later scenario) · flag · note (plain words) ·
  *   org { name, role } (a new organization) · sellAsset kind · manager
- *   (a Manager named) · unstall · mergeStalled · closeStalled
+ *   (a Manager named) · unstall · mergeStalled · closeStalled ·
+ *   asset { name, kind, worth, org? } (an asset arrives; org is a role,
+ *   and an organization with that role is formed if you have none)
  *   inMonthly and outMonthly under 1 (either way) are a share of today's
  *   figure: 0.1 is +10%; 1 or more is dollars a month.
  *
@@ -711,6 +714,561 @@ export const SCENARIOS = [
 			{ label: 'Appoint a Manager', cost: 'You stay Owner', effects: { manager: true, unstall: true, counts: { aligned: 1 }, note: 'Day-to-day handed to a Manager.' } },
 			{ label: 'Merge it into a stronger organization', cost: 'Its assets move', effects: { mergeStalled: true, counts: { aligned: 1 }, note: 'Merged. Its assets now sit with the stronger organization.' } },
 			{ label: 'Let it go', cost: 'No shame', effects: { closeStalled: true, note: 'Closed. Its assets passed to its Owner.' } }
+		]
+	},
+
+	/* ── Seattle's twelve (opening portfolio) ────────────────────────── */
+	{
+		id: 'repair-service',
+		title: 'A repair service of your own',
+		kind: 'good',
+		force: 'Opportunity',
+		severity: 0,
+		needs: { beforeSeason: 9 },
+		counterpart: 'Tool owner',
+		setup: 'Neighbors keep asking you to fix things. A retired machinist down the street has a full shop of tools he barely uses. You have the skill, and little cash to spare.',
+		neutralizedBy: 'Not an enemy. A shared tool is worth more working than sitting.',
+		lesson: 'Start with what you can borrow, and prove it before you buy.',
+		real: {
+			plan: 'Repair service pilot',
+			tasks: [
+				'List the tools you need and who has them',
+				'Write a shared-use agreement: days, upkeep, and what happens if something breaks',
+				'Agree a pilot with three customers and write down what each paid'
+			]
+		},
+		table: {
+			position: 'Use the shop any time for $300 a month',
+			interests: ['relationship', 'recognition'],
+			theirWalk: 2,
+			yourWalk: 0,
+			close: { sources: 1, becoming: 2, counts: { formed: 1 } },
+			issues: [
+				{
+					id: 'fee',
+					label: 'Use fee',
+					options: [
+						{ label: '$300 a month', you: -1, them: 2, fx: { inMonthly: 500 } },
+						{ label: '$150 a month', you: 0, them: 1, fx: { inMonthly: 650 } },
+						{ label: 'A tenth of each job', you: 1, them: 0, fx: { inMonthly: 700 } }
+					]
+				},
+				{
+					id: 'upkeep',
+					label: 'Upkeep',
+					options: [
+						{ label: 'He keeps it all up', you: 1, them: -1 },
+						{ label: 'You oil, sharpen and replace what you wear out', you: 0, them: 1, serves: 'relationship', fx: { counts: { kept: 1 } } }
+					]
+				},
+				{
+					id: 'his-part',
+					label: 'His part',
+					options: [
+						{ label: 'Nothing more', you: 0, them: 0 },
+						{ label: 'He teaches one Saturday a month, and the shop carries his name', you: 0, them: 2, serves: 'recognition', fx: { counts: { lifted: 1 } } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down with the tool owner', cost: 'Prepare, then make an offer', negotiate: true },
+			{ label: 'Buy your own tools', cost: '$4,000', effects: { cash: -4000, sources: 1, inMonthly: 700, counts: { formed: 1 }, note: 'Your own tools, your own schedule. The reserve is thinner.' } },
+			{ label: 'Pilot with one customer first', cost: 'A month of evenings', path: 'strong', effects: { inMonthly: 250, proof: 5, note: 'One paying customer, written down. Now you know what the work is worth.' } },
+			{ label: 'Not now', cost: 'Nothing', effects: { note: 'Not now. The neighbors will ask again.' } }
+		]
+	},
+	{
+		id: 'breakdown',
+		title: 'The truck will not start',
+		kind: 'natural',
+		force: 'Breakdown',
+		severity: 2,
+		needs: { assetKind: 'vehicle', afterSeason: 2 },
+		counterpart: 'Delivery partner',
+		setup: 'The transmission fails in a busy month. Repair: $3,200 and two weeks. Three jobs are booked this week.',
+		neutralizedBy: 'A maintenance reserve, and someone you can call.',
+		lesson: 'Every vehicle is a future repair bill. Save for it before it arrives.',
+		real: {
+			plan: 'Vehicle contingency',
+			tasks: ['Set a monthly maintenance reserve for each vehicle', 'Name a rental or a partner to call when one is down', 'Record service dates on the asset']
+		},
+		choices: [
+			{
+				label: 'Repair it from the reserve',
+				cost: '$3,200; works with three months of runway',
+				path: 'strong',
+				if: { runway: 3 },
+				then: { cash: -3200, slow: { pct: 5, seasons: 1 }, note: 'The reserve paid for it. Two quiet weeks.' },
+				else: { owed: { name: 'Repair on credit', balance: 3200, payment: 180 }, slow: { pct: 5, seasons: 1 }, note: 'No reserve: the repair went on credit.' }
+			},
+			{ label: 'Rent a truck while it is fixed', cost: '$3,200 repair and $900 rental', effects: { cash: -4100, note: 'No job missed. It cost more.' } },
+			{
+				label: 'Ask a delivery partner to carry the jobs',
+				cost: 'They keep the margin on three jobs; needs some trust',
+				if: { trust: 0 },
+				then: { cash: -3200, trust: 1, allies: 1, counts: { lifted: 1 }, note: 'Your partner carried the jobs. Both of you came out ahead.' },
+				else: { cash: -3200, slow: { pct: 15, seasons: 1 }, note: 'They did not know you well enough. The jobs waited.' }
+			},
+			{ label: 'Push the jobs back', cost: 'Customers wait two weeks', effects: { cash: -3200, slow: { pct: 15, seasons: 1 }, reputation: -1, note: 'Fixed, but customers waited and one went elsewhere.' } }
+		]
+	},
+	{
+		id: 'late-payment',
+		title: 'The customer has not paid',
+		kind: 'natural',
+		force: 'Late payment',
+		severity: 2,
+		needs: { afterSeason: 1 },
+		counterpart: 'Customer',
+		setup: 'Your biggest customer owes $6,000, now 60 days late. They say money is tight and they will pay soon. Your own bills are due.',
+		neutralizedBy: 'A reserve, written terms, and a relationship that can talk about it.',
+		lesson: 'Promised money is not received money. Plan on what is in hand.',
+		real: {
+			plan: 'Collections and reserve',
+			tasks: ['Write payment terms on every invoice', 'Set a reserve target of three months of costs', 'Agree a plan with any customer more than 30 days late']
+		},
+		table: {
+			position: 'Full payment soon, no date given',
+			interests: ['cash', 'relationship'],
+			theirWalk: 1,
+			yourWalk: 0,
+			issues: [
+				{
+					id: 'schedule',
+					label: 'Schedule',
+					options: [
+						{ label: 'All of it this month', you: 2, them: -2 },
+						{ label: 'Half now, half in 60 days', you: 1, them: 1, serves: 'cash', fx: { cash: -300 } },
+						{ label: 'Four monthly payments', you: 0, them: 2, serves: 'cash', fx: { cash: -600 } }
+					]
+				},
+				{
+					id: 'future',
+					label: 'Future work',
+					options: [
+						{ label: 'Stop work until paid', you: 1, them: -1 },
+						{ label: 'Keep working, with a deposit on new jobs', you: 1, them: 1, serves: 'relationship', fx: { flag: 'deposits' } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down with the customer', cost: 'Prepare, then make an offer', negotiate: true },
+			{
+				label: 'Carry it on your reserve',
+				cost: 'Works with three months of runway',
+				path: 'strong',
+				if: { runway: 3 },
+				then: { note: 'The reserve covered the gap. They paid in month four.' },
+				else: { cash: -1200, note: 'The reserve was thin: late fees and a short loan of your own.' }
+			},
+			{ label: 'Sell the invoice to a factor', cost: 'Cash now at 85%', effects: { cash: -900, note: 'Cash now, at a cost.' } },
+			{ label: 'Threaten collections', cost: 'Pressure', path: 'pressure', effects: { trust: -2, reputation: -1, inMonthly: -0.08, note: 'They paid, and took their next jobs elsewhere.' } }
+		]
+	},
+	{
+		id: 'flood',
+		title: 'Water in the storage unit',
+		kind: 'natural',
+		force: 'Flood',
+		severity: 3,
+		needs: { afterSeason: 3 },
+		counterpart: 'Neighbor business',
+		setup: 'A burst water main floods your storage unit. About $7,000 of stock and tools are soaked, and two customers’ items in your care are damaged.',
+		neutralizedBy: 'Coverage, proof of what was there, and neighbors who will lend a corner.',
+		lesson: 'What you hold for others is your responsibility too. Record it and insure it.',
+		real: {
+			plan: 'Storage and custody review',
+			tasks: ['List what is stored and whose it is', 'Photograph stored items and attach them as claims', 'Check that coverage includes customers’ items in your care']
+		},
+		choices: [
+			{
+				label: 'File the claim with your inventory list',
+				cost: 'Recovery depends on your proof',
+				path: 'strong',
+				if: { proof: 50 },
+				then: { cash: -1000, slow: { pct: 10, seasons: 1 }, note: 'Your list matched the claim. Most of it was paid.' },
+				else: { cash: -5000, slow: { pct: 15, seasons: 1 }, note: 'Without a list, the adjuster paid only for what you could prove.' }
+			},
+			{
+				label: 'Share a neighbor’s space while it dries',
+				cost: 'Needs some trust; you help them in return',
+				if: { trust: 0 },
+				then: { cash: -3000, trust: 1, allies: 1, counts: { lifted: 1 }, note: 'Their back room kept you open. You owe them a favor, gladly.' },
+				else: { cash: -4000, slow: { pct: 20, seasons: 1 }, note: 'No space came through. A slow season.' }
+			},
+			{ label: 'Make the customers whole first', cost: '$2,500 to the customers, then restock', effects: { cash: -6000, reputation: 1, counts: { kept: 1 }, note: 'You paid the customers before anything else. They told others.' } },
+			{ label: 'Restock and say nothing', cost: '$7,000', effects: { cash: -7000, reputation: -1, note: 'Back to work quickly. The customers found out later.' } }
+		]
+	},
+	{
+		id: 'partner-equipment',
+		title: 'A partner offers equipment',
+		kind: 'good',
+		force: 'Partner organization',
+		severity: 0,
+		needs: { afterSeason: 2 },
+		counterpart: 'Partner firm',
+		setup: 'A partner firm offers their spare trailer and lift, worth about $22,000: “use it whenever.” Nobody has said who fixes it, who insures it, or what happens if they want it back.',
+		neutralizedBy: 'Not an enemy. Write down rights before you rely on them.',
+		lesson: 'Use without written rights is a favor, not an asset.',
+		real: {
+			plan: 'Shared equipment agreement',
+			tasks: ['Write who may use it and when', 'Name who maintains it and who insures it', 'Write the exit: notice, and condition on return']
+		},
+		table: {
+			position: 'Use it whenever, nothing written',
+			interests: ['risk', 'relationship'],
+			theirWalk: 2,
+			yourWalk: 1,
+			close: { asset: { name: 'Shared trailer and lift (use rights)', kind: 'equipment', worth: 0 }, inMonthly: 0.06, counts: { aligned: 1 } },
+			issues: [
+				{
+					id: 'use',
+					label: 'Use',
+					options: [
+						{ label: 'Any time', you: 2, them: -1 },
+						{ label: 'Booked days on a shared calendar', you: 1, them: 1, serves: 'risk' }
+					]
+				},
+				{
+					id: 'upkeep',
+					label: 'Upkeep and insurance',
+					options: [
+						{ label: 'They keep it all', you: 1, them: -1 },
+						{ label: 'You maintain; they insure', you: 0, them: 1, serves: 'risk' },
+						{ label: 'You maintain and insure', you: -1, them: 2, serves: 'risk', fx: { outMonthly: 60 } }
+					]
+				},
+				{
+					id: 'exit',
+					label: 'If they want it back',
+					options: [
+						{ label: 'Nothing written', you: 0, them: 0 },
+						{ label: '60 days’ notice, returned as received', you: 1, them: 1, serves: 'relationship', fx: { counts: { kept: 1 } } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down and write the terms', cost: 'Prepare, then make an offer', negotiate: true },
+			{ label: 'Take it on a handshake', cost: 'Nothing written', effects: { inMonthly: 0.06, queue: { id: 'equipment-dispute', in: 3 }, note: 'More work, right away. Nobody wrote anything down.' } },
+			{ label: 'Rent from a rental yard instead', cost: '$250 a month', effects: { outMonthly: 250, inMonthly: 0.05, note: 'Clear terms, and a bill each month.' } },
+			{ label: 'Decline with thanks', cost: 'Nothing', effects: { note: 'Declined with thanks. The relationship is intact.' } }
+		]
+	},
+	{
+		id: 'equipment-dispute',
+		title: 'The lift broke on your job',
+		kind: 'inside',
+		force: 'Unwritten terms',
+		severity: 2,
+		needs: { followup: true },
+		counterpart: 'Partner firm',
+		setup: 'The borrowed lift failed on your job. Your partner says you owe the $4,000 repair; you say it was worn out. Now they want it back next week.',
+		neutralizedBy: 'Written rights, upkeep and exit terms.',
+		lesson: 'The terms you skip at the start are the ones you argue about later.',
+		real: { plan: 'Shared equipment agreement', tasks: ['Write upkeep and repair terms for anything shared', 'Agree notice before return'] },
+		choices: [
+			{ label: 'Split the repair and write terms now', cost: '$2,000', path: 'strong', effects: { cash: -2000, trust: 1, counts: { aligned: 1, kept: 1 }, note: 'Repair split, terms written. You still have the lift, on paper this time.' } },
+			{ label: 'Pay it all and give it back', cost: '$4,000 and the extra work', effects: { cash: -4000, inMonthly: -0.06, note: 'Paid and returned. The friendship held; the extra work did not.' } },
+			{ label: 'Refuse to pay', cost: 'Pressure', path: 'pressure', effects: { trust: -2, reputation: -1, inMonthly: -0.06, note: 'They took it back and stopped returning calls.' } }
+		]
+	},
+	{
+		id: 'exclusive',
+		title: 'A discount with a lock on it',
+		kind: 'evil',
+		force: 'Coercive terms',
+		severity: 2,
+		needs: { afterSeason: 2 },
+		counterpart: 'Distributor',
+		setup: 'A distributor offers 20% off everything if you buy only from them for three years. Leaving early costs $15,000. The rep wants a signature today.',
+		neutralizedBy: 'Alternatives, pooled demand with others, and the patience to read before signing.',
+		lesson: 'A deal you must sign today is built for their benefit, not yours.',
+		real: {
+			plan: 'Buying policy',
+			tasks: ['Keep two suppliers for anything important', 'Never sign exclusive terms the same day', 'Ask neighboring businesses about buying together']
+		},
+		choices: [
+			{
+				label: 'Counter: one year, no exclusivity',
+				cost: 'Stronger with records of what you buy',
+				path: 'strong',
+				if: { proof: 40 },
+				then: { outMonthly: -0.04, note: 'Your purchase records showed your volume. One year at 10% off, no lock.' },
+				else: { note: 'Without records of your volume, they passed. Nothing lost.' }
+			},
+			{ label: 'Pool orders with neighboring businesses', cost: 'An afternoon of calls', path: 'strong', effects: { outMonthly: -0.05, allies: 1, counts: { lifted: 1 }, note: 'Three businesses buying together got 12% off elsewhere, with no lock.' } },
+			{ label: 'Sign today', cost: '20% off, locked for three years', effects: { outMonthly: -0.08, flag: 'lockedIn', queue: { id: 'locked-in', in: 4 }, note: 'Signed. The savings start now.' } },
+			{ label: 'Walk away', cost: 'Nothing', effects: { note: 'You kept your options. Prices unchanged.' } }
+		]
+	},
+	{
+		id: 'locked-in',
+		title: 'The lock closes',
+		kind: 'evil',
+		force: 'Coercive terms, coming due',
+		severity: 3,
+		needs: { followup: true },
+		counterpart: 'Distributor',
+		setup: 'A year in, the distributor raises prices 25%. Your contract says you cannot buy elsewhere until year three, or you pay $15,000.',
+		neutralizedBy: 'Records, and advice before you act.',
+		lesson: 'Read the exit before you sign the entry.',
+		real: { plan: 'Contract review', tasks: ['Attach every supply contract as a claim', 'Note each exit clause and its date'] },
+		choices: [
+			{
+				label: 'Take the contract and your records to a lawyer',
+				cost: '$1,500',
+				path: 'strong',
+				if: { proof: 50 },
+				then: { cash: -1500, note: 'The price clause did not allow it. The old price stands.' },
+				else: { cash: -1500, outMonthly: 0.1, note: 'Your copy was missing pages. The increase stood.' }
+			},
+			{ label: 'Pay the exit fee', cost: '$15,000', effects: { cash: -15000, note: 'Free, at a price.' } },
+			{ label: 'Live with it', cost: 'Cash Out up for two years', effects: { outMonthly: 0.12, note: 'You paid more every month until the lock ran out.' } }
+		]
+	},
+	{
+		id: 'overlap',
+		title: 'Another good outfit in your lane',
+		kind: 'good',
+		force: 'Good organization',
+		severity: 0,
+		needs: { afterSeason: 3 },
+		counterpart: 'Neighbor provider',
+		setup: 'A well-run organization opens nearby offering much of what you offer. Customers ask whether you are competitors or partners.',
+		neutralizedBy: 'Not an enemy. Their rise does not cost yours.',
+		lesson: 'Two good organizations that refer to each other serve more people than two that undercut.',
+		real: {
+			plan: 'Alliance and referrals',
+			tasks: ['Write what each of you does best', 'Agree how referrals pass and how they are thanked', 'Meet once a quarter']
+		},
+		table: {
+			position: 'Each keeps to their own customers',
+			interests: ['volume', 'recognition'],
+			theirWalk: 2,
+			yourWalk: 0,
+			close: { allies: 1, counts: { aligned: 1 } },
+			issues: [
+				{
+					id: 'split',
+					label: 'Who does what',
+					options: [
+						{ label: 'Both of us, everything', you: 0, them: 0 },
+						{ label: 'Each takes the work they do best', you: 1, them: 1, serves: 'volume', fx: { inMonthly: 0.06 } }
+					]
+				},
+				{
+					id: 'refer',
+					label: 'Referrals',
+					options: [
+						{ label: 'None', you: 0, them: 0 },
+						{ label: 'Overflow both ways', you: 1, them: 1, serves: 'volume', fx: { inMonthly: 0.04 } },
+						{ label: 'A finder’s fee on each referral', you: 0, them: 1, fx: { inMonthly: 0.03 } }
+					]
+				},
+				{
+					id: 'name',
+					label: 'In public',
+					options: [
+						{ label: 'Stay quiet', you: 0, them: 0 },
+						{ label: 'Name each other as recommended partners', you: 0, them: 1, serves: 'recognition', fx: { reputation: 1 } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Meet and divide the work', cost: 'Prepare, then make an offer', negotiate: true },
+			{ label: 'Cut prices to keep customers', cost: 'Cash In down, theirs too', effects: { inMonthly: -0.08, note: 'You kept most customers at thinner margins. So did they.' } },
+			{ label: 'Refer what you do not do well', cost: 'A few jobs go to them', path: 'strong', effects: { inMonthly: 0.03, allies: 1, reputation: 1, counts: { lifted: 1 }, note: 'They began sending work back your way.' } },
+			{ label: 'Carry on as before', cost: 'Nothing', effects: { inMonthly: -0.03, note: 'A few customers drifted. No harm done.' } }
+		]
+	},
+	{
+		id: 'growth-strain',
+		title: 'More work than hands',
+		kind: 'inside',
+		force: 'Growth',
+		severity: 2,
+		needs: { afterSeason: 4, inOver: 6000 },
+		setup: 'Orders are up 40%. You are working nights, two jobs went out late, and one came back with a complaint.',
+		neutralizedBy: 'Training, delegation, and growing in stages.',
+		lesson: 'Growth you cannot deliver is a promise you cannot keep.',
+		real: {
+			plan: 'Capacity and training',
+			tasks: ['Write how each common job is done, step by step', 'Train one person on the most common job', 'Limit new work until deliveries are on time again']
+		},
+		choices: [
+			{ label: 'Train someone and hand over a job type', cost: '$2,000 and a slow month', path: 'strong', effects: { cash: -2000, slow: { pct: 10, seasons: 1 }, becoming: 2, manager: true, counts: { aligned: 1 }, note: 'A trained hand runs the common jobs. You run the business.' } },
+			{ label: 'Grow in stages, with a waiting list', cost: 'Some orders wait', path: 'strong', effects: { reputation: 1, counts: { kept: 1 }, note: 'Fewer promises, all kept. The waiting list became a selling point.' } },
+			{ label: 'Hire fast', cost: '$900 a month more', effects: { outMonthly: 900, inMonthly: 0.15, slow: { pct: 10, seasons: 2 }, note: 'More hands, untrained. Two rough seasons, then better.' } },
+			{ label: 'Push through yourself', cost: 'Nights and weekends', effects: { inMonthly: 0.1, reputation: -1, queue: { id: 'illness', in: 3 }, note: 'You delivered most of it. It wore on you.' } }
+		]
+	},
+	{
+		id: 'title-dispute',
+		title: 'Whose land is it?',
+		kind: 'natural',
+		force: 'A rights dispute',
+		severity: 3,
+		needs: { assetKind: 'land' },
+		counterpart: 'Neighbor',
+		setup: 'A neighbor says the back 40 feet of your parcel is theirs, from an old fence line. Someone who wants to lease your land waits until it is settled.',
+		neutralizedBy: 'Proof: the deed, a survey, and records kept as claims.',
+		lesson: 'Your rights are only as strong as the papers behind them.',
+		real: {
+			plan: 'Title and rights review',
+			tasks: ['Attach the deed and any survey as claims', 'Order a survey if the lines are unclear', 'Hold commitments on the land until it is settled']
+		},
+		choices: [
+			{
+				label: 'Show the deed and propose a joint survey',
+				cost: '$1,200 for the survey',
+				path: 'strong',
+				if: { proof: 50 },
+				then: { cash: -1200, trust: 1, note: 'The survey matched your deed. The neighbor accepted it.' },
+				else: { cash: -1200, worthPct: -5, note: 'Your papers were thin. You settled on a new line, a little smaller.' }
+			},
+			{ label: 'Ask a neutral mediator', cost: '$800 and a season', effects: { cash: -800, slow: { pct: 5, seasons: 1 }, trust: 1, counts: { kept: 1 }, note: 'A mediator helped you both agree. The neighbor is still a neighbor.' } },
+			{ label: 'Go to court', cost: '$9,000 and a year', effects: { cash: -9000, slow: { pct: 10, seasons: 4 }, trust: -1, note: 'You won the line and lost a year.' } },
+			{ label: 'Build the fence where you think it goes', cost: 'Pressure', path: 'pressure', effects: { trust: -2, reputation: -1, note: 'The fence went up. So did the tension.' } }
+		]
+	},
+	{
+		id: 'big-contract',
+		title: 'A contract bigger than you',
+		kind: 'good',
+		force: 'Customer',
+		severity: 0,
+		needs: { reputation: 3, afterSeason: 4 },
+		counterpart: 'Big customer',
+		setup: 'A regional company offers a $90,000 contract over a year. It is three times your usual work, and they want it delivered on their schedule.',
+		neutralizedBy: 'Not an enemy. Grow by what you can deliver.',
+		lesson: 'Promise in phases what you can deliver in phases.',
+		real: {
+			plan: 'Capacity-based growth',
+			tasks: ['Write what you can deliver each month now', 'Name a subcontractor or partner for the rest', 'Propose phases with a review after each']
+		},
+		table: {
+			position: 'All of it, on our schedule, from next month',
+			interests: ['certainty', 'time'],
+			theirWalk: 2,
+			yourWalk: 1,
+			close: { sources: 1, becoming: 2 },
+			issues: [
+				{
+					id: 'scope',
+					label: 'Scope',
+					options: [
+						{ label: 'All of it at once', you: -1, them: 2, fx: { inMonthly: 3000, queue: { id: 'missed-deadline', in: 2 } } },
+						{ label: 'Phase one, then a review', you: 1, them: 1, serves: 'certainty', fx: { inMonthly: 1500, counts: { kept: 1 } } }
+					]
+				},
+				{
+					id: 'help',
+					label: 'Who delivers',
+					options: [
+						{ label: 'You alone', you: 0, them: 0 },
+						{ label: 'You, with a named subcontractor', you: 0, them: 1, serves: 'time', fx: { inMonthly: 800, counts: { lifted: 1 } } }
+					]
+				},
+				{
+					id: 'pay',
+					label: 'Payment',
+					options: [
+						{ label: 'In 60 days', you: -1, them: 1 },
+						{ label: 'Monthly, on delivery', you: 1, them: 0 },
+						{ label: 'A deposit, then monthly', you: 2, them: -1, fx: { cash: 5000 } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down and shape the contract', cost: 'Prepare, then make an offer', negotiate: true },
+			{
+				label: 'Take it all',
+				cost: 'Works if someone besides you manages',
+				if: { manager: true },
+				then: { inMonthly: 2500, sources: 1, becoming: 2, counts: { kept: 1 }, note: 'Your Manager ran the extra work. Delivered.' },
+				else: { inMonthly: 3000, sources: 1, queue: { id: 'missed-deadline', in: 2 }, note: 'Signed. The work begins.' }
+			},
+			{ label: 'Subcontract part to a good organization', cost: 'They keep a third', path: 'strong', effects: { inMonthly: 2000, sources: 1, allies: 1, counts: { lifted: 1, kept: 1 }, note: 'Two organizations delivered what neither could alone.' } },
+			{ label: 'Decline politely', cost: 'Nothing', effects: { note: 'Declined. They may come back when you are bigger.' } }
+		]
+	},
+	{
+		id: 'missed-deadline',
+		title: 'Behind on the big contract',
+		kind: 'inside',
+		force: 'More promised than delivered',
+		severity: 3,
+		needs: { followup: true },
+		counterpart: 'Big customer',
+		setup: 'Two months in, you are behind. The customer invokes a $6,000 penalty and wants a recovery plan by Friday.',
+		neutralizedBy: 'Honest numbers, help brought in early, and a plan in writing.',
+		lesson: 'Tell the customer early. Late news costs more than bad news.',
+		real: { plan: 'Recovery plan', tasks: ['Write what you can deliver each week from here', 'Bring in help for the rest', 'Send the customer the plan'] },
+		choices: [
+			{ label: 'Bring in help and send a written recovery plan', cost: '$3,000', path: 'strong', effects: { cash: -3000, counts: { kept: 1 }, note: 'The plan was honest and the help was real. They waived the penalty.' } },
+			{ label: 'Pay the penalty and keep going', cost: '$6,000', effects: { cash: -6000, note: 'Paid. The schedule is still tight.' } },
+			{ label: 'Blame the schedule they set', cost: 'Pressure', path: 'pressure', effects: { trust: -2, reputation: -1, inMonthly: -0.2, note: 'They ended the contract.' } }
+		]
+	},
+	{
+		id: 'family-time',
+		title: 'Family needs you home',
+		kind: 'inside',
+		force: 'Competing commitments',
+		severity: 2,
+		needs: { afterSeason: 2 },
+		setup: 'A parent needs care for the next few months, and your children need you more at home. You will have about half your usual hours.',
+		neutralizedBy: 'Depth: a Manager, written ways of working, and a reserve.',
+		lesson: 'Your family is a Sphere too. Build your work so it can run when you are needed at home.',
+		real: {
+			plan: 'Workload and continuity',
+			tasks: ['Write which work only you can do, and hand off the rest', 'Name who decides when you are away', 'Set a reduced schedule and tell customers early']
+		},
+		choices: [
+			{ label: 'Put family first and reduce scope', cost: 'Cash In down for two seasons', path: 'strong', effects: { slow: { pct: 25, seasons: 2 }, counts: { kept: 1 }, note: 'Fewer jobs, and every promise kept, at home and at work.' } },
+			{
+				label: 'Lean on a named Manager',
+				cost: 'Only works if someone besides you manages',
+				path: 'strong',
+				if: { manager: true },
+				then: { slow: { pct: 10, seasons: 2 }, counts: { kept: 1 }, note: 'Your Manager ran the day to day. You were home.' },
+				else: { slow: { pct: 40, seasons: 2 }, note: 'No one else was named. Much of the work stopped.' }
+			},
+			{ label: 'Bring in a temporary hand', cost: '$700 a month for two seasons', effects: { cash: -4200, slow: { pct: 10, seasons: 2 }, note: 'Help came in, and the work kept moving.' } },
+			{ label: 'Try to do both at full pace', cost: 'Wears you down', effects: { queue: { id: 'illness', in: 2 }, note: 'You kept both going, barely.' } }
+		]
+	},
+	{
+		id: 'gift',
+		title: 'A gift with conditions',
+		kind: 'good',
+		force: 'Family',
+		severity: 0,
+		needs: { afterSeason: 5 },
+		counterpart: 'Family',
+		setup: 'An aunt leaves you her workshop and tools, worth about $30,000, on condition that they stay in the family and are used to teach the trade.',
+		neutralizedBy: 'Not an enemy. A gift with conditions is a stewardship.',
+		lesson: 'Read the conditions before you accept. Stewardship begins with knowing what you agreed to.',
+		real: {
+			plan: 'Acceptance and stewardship',
+			tasks: ['Write down every condition, and who checks it', 'Decide which organization holds the gift', 'Set an upkeep and teaching schedule']
+		},
+		choices: [
+			{
+				label: 'Write the conditions down, then accept into a family organization',
+				cost: 'An afternoon with the family and $300 in fees',
+				path: 'strong',
+				effects: { cash: -300, asset: { name: 'Inherited workshop and tools', kind: 'equipment', worth: 30000, org: 'Family' }, proof: 10, trust: 1, counts: { kept: 1, aligned: 1 }, note: 'Accepted, with the conditions written. A family organization holds it.' }
+			},
+			{ label: 'Accept it as it is', cost: 'Conditions not written down', effects: { asset: { name: 'Inherited workshop and tools', kind: 'equipment', worth: 30000 }, note: 'Accepted. Nobody wrote down who checks the conditions.' } },
+			{ label: 'Accept, then sell it', cost: 'Breaks the condition; standing falls', effects: { cash: 24000, trust: -2, reputation: -2, note: 'Cash in hand. The family remembers.' } },
+			{ label: 'Decline graciously', cost: 'Nothing', effects: { note: 'Declined graciously. The workshop went to a cousin who teaches.' } }
 		]
 	}
 ];

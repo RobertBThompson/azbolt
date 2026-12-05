@@ -37,7 +37,9 @@ export const sectionLabel = (key) => PLAN_SECTIONS.find((s) => s.key === key)?.l
 
 /**
  * @typedef {{ kind: 'endeavor'|'asset', id: string }} Pushed
- * @typedef {{ id: string, section: string, text: string, pushed: Pushed|null }} Paragraph
+ * @typedef {{ id: string, section: string, text: string, pushed: Pushed|null, from?: string }} Paragraph
+ *   `from` is where a paragraph came from, when it did not come from you:
+ *   'kt:<scenario>' for one made by Kingdom Trail's Make it real.
  * @typedef {{
  *   title: string,
  *   purpose: string,
@@ -74,11 +76,13 @@ export function readParagraphs(v) {
 			p.pushed && (p.pushed.kind === 'endeavor' || p.pushed.kind === 'asset') && p.pushed.id
 				? { kind: /** @type {'endeavor'|'asset'} */ (p.pushed.kind), id: String(p.pushed.id) }
 				: null;
+		const from = typeof p.from === 'string' && /^[a-z]{1,8}:[\w-]{1,60}$/.test(p.from) ? p.from : '';
 		out.push({
 			id: String(p.id || `p${out.length + 1}`),
 			section: PLAN_SECTIONS.some((s) => s.key === p.section) ? String(p.section) : '',
 			text,
-			pushed
+			pushed,
+			...(from ? { from } : {})
 		});
 	}
 	return out;

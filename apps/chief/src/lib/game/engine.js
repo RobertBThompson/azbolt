@@ -20,6 +20,7 @@
  * One turn is a season (three months); a run is 20 seasons (five years).
  */
 import { SCENARIOS, scenarioById } from './scenarios.js';
+import { gameMarker } from './proven.js';
 
 export const GAME_NAME = 'Kingdom Trail';
 export const SEASONS = 20;
@@ -46,7 +47,7 @@ export function rand(run) {
  * @typedef {{ id: string, name: string, kind: string, worth: number, start: number, org: string, leased?: boolean }} Asset
  * @typedef {{ id: string, name: string, balance: number, payment: number, lease?: boolean }} Debt
  * @typedef {{ id: string, name: string, role: string, manager: boolean, last: number }} Org
- * @typedef {{ season: number, id: string, title: string, choice: string, path: string, grade: string, notes: string[], lesson: string }} Entry
+ * @typedef {{ season: number, id: string, title: string, choice: string, path: string, grade: string, notes: string[], lesson: string, plan?: string }} Entry
  * @typedef {{
  *   v: 1, start: string, difficulty: 'calm'|'real'|'hard', seed: number, rng: number,
  *   season: number, pace: 'conserve'|'steady'|'push', pushStreak: number, movesLeft: number,
@@ -57,6 +58,7 @@ export function rand(run) {
  *   slow: { pct: number, seasons: number }[], queue: { id: string, at: number }[], flags: Record<string, boolean>,
  *   seen: Record<string, number>, journal: Entry[], event: string|null, goal: string, purpose: string,
  *   table?: import('./negotiation.js').Table|null,
+ *   proven?: string[],
  *   startNet: number, ended: boolean
  * }} Run
  */
@@ -195,6 +197,7 @@ export function newRun(startId, difficulty = 'real', seed = Date.now(), purpose 
 		event: null,
 		goal: start.goal,
 		purpose: purpose.trim(),
+		proven: [],
 		startNet: 0,
 		ended: false
 	};
@@ -224,30 +227,39 @@ export function ledger(run) {
 	};
 }
 
+/** Strength a lesson proven in your own records adds, in every run. */
+export const PROVEN_BONUS = 10;
+
+/** Whether a scenario's lesson is proven in your real records. @param {Run} run @param {string|null|undefined} id */
+export const isProven = (run, id) => Boolean(id && run.proven?.includes(id));
+
 /**
  * Strength to rise above a force (Donald): reserve, coverage, proof,
- * allies and standing, each capped so no one part carries it alone.
- * @param {Run} run
+ * allies and standing, each capped so no one part carries it alone. Plus
+ * a fixed amount when you have already done this scenario's plan for real
+ * (proven.js): the two-way bridge between the game and your records.
+ * @param {Run} run @param {string|null} [id] the scenario faced
  */
-export function riseOf(run) {
+export function riseOf(run, id = null) {
 	const parts = {
 		reserve: Math.min(30, Math.round(ledger(run).runway * 5)),
 		coverage: Math.min(25, run.coverage),
 		proof: Math.round(Math.min(100, run.proof) / 4),
 		allies: Math.min(15, run.allies * 5),
-		standing: Math.max(0, Math.min(10, run.reputation))
+		standing: Math.max(0, Math.min(10, run.reputation)),
+		proven: isProven(run, id) ? PROVEN_BONUS : 0
 	};
-	return { ...parts, total: parts.reserve + parts.coverage + parts.proof + parts.allies + parts.standing };
+	return { ...parts, total: parts.reserve + parts.coverage + parts.proof + parts.allies + parts.standing + parts.proven };
 }
 
 /**
  * Neutralized, weathered, or hit (with recovery to follow).
- * @param {Run} run @param {number} severity
+ * @param {Run} run @param {number} severity @param {string|null} [id] the scenario faced
  */
-export function gradeOf(run, severity) {
-	if (!severity) return { grade: 'none', need: 0, have: riseOf(run).total };
+export function gradeOf(run, severity, id = null) {
+	if (!severity) return { grade: 'none', need: 0, have: riseOf(run, id).total };
 	const need = severity * 20;
-	const have = riseOf(run).total;
+	const have = riseOf(run, id).total;
 	return { grade: have >= need ? 'neutralized' : have >= need - 20 ? 'weathered' : 'hit', need, have };
 }
 
@@ -454,6 +466,8 @@ function eligible(run, s) {
 	if (n.reputation && run.reputation < n.reputation) return false;
 	if (n.stalled && stalledOrgs(run).length === 0) return false;
 	if (n.pushStreak && run.pushStreak < n.pushStreak) return false;
+	if (n.beforeSeason && run.season >= n.beforeSeason) return false;
+	if (n.inOver && run.inMonthly < n.inOver) return false;
 	return true;
 }
 
@@ -510,10 +524,12 @@ export function choose(run, index) {
 	if (!s || !c) return null;
 	// Some choices open the negotiation table instead (negotiation.js).
 	if (c.negotiate && s.table) {
-		run.table = { revealed: [], prep: 2, rounds: 0, theirAdj: 0, yourAdj: 0, listened: false, said: [] };
+		// Proven in your own records: you come to the table better prepared.
+		const proven = isProven(run, s.id);
+		run.table = { revealed: [], prep: proven ? 3 : 2, rounds: 0, theirAdj: 0, yourAdj: 0, listened: false, said: proven ? ['You have done this for real before: one more move to prepare.'] : [] };
 		return null;
 	}
-	const g = gradeOf(run, s.severity);
+	const g = gradeOf(run, s.severity, s.id);
 	const fx = c.if ? (holds(run, s, c.if) ? c.then : c.else) : c.effects;
 	const notes = applyEffects(run, s, fx ?? {}, { grade: g.grade, path: c.path ?? '', strong: c.path === 'strong' });
 	return finish(run, s, c.label, c.path ?? '', g.grade, notes);
@@ -553,12 +569,32 @@ export function applyEffects(run, s, e, how) {
 	if (e.org) {
 		run.orgs.push({ id: `org-${run.season}-${run.orgs.length}`, name: e.org.name, role: e.org.role, manager: Boolean(how.strong), last: run.season });
 	}
+	if (e.asset) {
+		// An asset arrives (a gift, use rights). Under an organization with the
+		// role asked for, formed if you have none; otherwise held by you.
+		let holder = 'me';
+		if (e.asset.org) {
+			let o = ownOrgs(run).find((x) => x.role === e.asset.org);
+			if (!o) {
+				o = { id: `org-${run.season}-${run.orgs.length}`, name: `${e.asset.org} organization`, role: e.asset.org, manager: false, last: run.season };
+				run.orgs.push(o);
+				run.counts.formed += 1;
+			}
+			o.last = run.season;
+			holder = o.id;
+		}
+		const worth = Math.max(0, Math.round(e.asset.worth ?? 0));
+		run.assets.push({ id: `asset-${run.season}-${run.assets.length}`, name: e.asset.name, kind: e.asset.kind, worth, start: worth, org: holder });
+	}
 	if (e.sellAsset) {
 		const i = run.assets.findIndex((a) => a.kind === e.sellAsset && a.worth > 0);
 		if (i >= 0) run.assets.splice(i, 1);
 	}
 	const stalled = stalledOrgs(run)[0];
-	if (e.manager && stalled) stalled.manager = true;
+	// A Manager named: on the stalled organization if there is one, else the
+	// first of yours without one.
+	const managed = e.manager ? (stalled ?? ownOrgs(run).find((o) => !o.manager)) : null;
+	if (managed) managed.manager = true;
 	if ((e.unstall || e.manager) && stalled) stalled.last = run.season;
 	if (e.mergeStalled && stalled) {
 		const into = ownOrgs(run).find((o) => o !== stalled) ?? run.orgs[0];
@@ -643,7 +679,8 @@ export function settle(run) {
 /**
  * A played scenario as a plan for your real records: a title, a purpose,
  * and paragraphs (what happened, the lesson, then one per task). Amounts
- * stay marked as game examples to verify.
+ * stay marked as game examples to verify. Each near-term goal can then be
+ * pushed to an endeavor; when they are all done, the lesson is Proven.
  * @param {Entry} entry
  */
 export function planFrom(entry) {
@@ -653,7 +690,8 @@ export function planFrom(entry) {
 		title: s?.real.plan ?? entry.title,
 		purpose: `${entry.lesson} From ${GAME_NAME}: ${entry.title}, where you chose “${entry.choice}”.`,
 		paragraphs: [
-			{ section: 'summary', text: `${s?.setup ?? ''} You chose: ${entry.choice}. ${entry.notes.join(' ')} (Game amounts are examples: verify before acting.)` },
+			// The marker lets the plan find its way back to the game (proven.js).
+			{ section: 'summary', text: `${s?.setup ?? ''} You chose: ${entry.choice}. ${entry.notes.join(' ')} (Game amounts are examples: verify before acting.)`, from: gameMarker(entry.id) },
 			...tasks.map((t) => ({ section: 'goals', text: t }))
 		]
 	};
