@@ -4,11 +4,13 @@
 	import { status } from '$lib/state.svelte.js';
 
 	/* The columns and offsets place the tabs along the mobile curve. */
+	/* Action and People lean outward (`shift`) to give the circles under
+	   the mark room (Robert, 5 Dec 2026). */
 	const tabs = [
-		{ label: 'Sphere', href: '/sphere?hub=1', icon: 'globe', column: 1, y: 30 },
-		{ label: 'Action', href: '/work', icon: 'action', column: 2, y: 15 },
-		{ label: 'People', href: '/people', icon: 'people', column: 4, y: 15 },
-		{ label: 'Asset', href: '/records', icon: 'asset', column: 5, y: 30 }
+		{ label: 'Sphere', href: '/sphere?hub=1', icon: 'globe', column: 1, y: 30, shift: 0 },
+		{ label: 'Action', href: '/work', icon: 'action', column: 2, y: 17, shift: -10 },
+		{ label: 'People', href: '/people', icon: 'people', column: 4, y: 17, shift: 10 },
+		{ label: 'Asset', href: '/records', icon: 'asset', column: 5, y: 30, shift: 0 }
 	];
 	// Three circles in an arc under the mark: Notes, the Game (red, not
 	// built yet) lowest in the middle, Calendar. Documents left the bar;
@@ -101,7 +103,7 @@
 			<a
 				class="tab"
 				href={tab.href}
-				style="--column:{tab.column}; --y:{tab.y}px"
+				style="--column:{tab.column}; --y:{tab.y}px; --shift:{tab.shift}px"
 				aria-current={on ? 'page' : undefined}
 			>
 				<span class="glyph" class:on><Icon name={tab.icon} size={21} /></span>
@@ -110,8 +112,9 @@
 			</a>
 		{/each}
 
-		<!-- Named, not just drawn (audit L1): each circle has its label
-		     under it, and the current one is lit the way a current tab is. -->
+		<!-- Icons only on a phone (Robert, 5 Dec 2026); the name is read out,
+		     and shown beside the icon in the desktop rail. The current one is
+		     lit the way a current tab is. -->
 		<div class="quick">
 			{#each shortcuts as shortcut (shortcut.href)}
 				{@const on = $page.url.pathname === shortcut.href}
@@ -120,8 +123,9 @@
 					class:red={shortcut.tone === 'red'}
 					class:on
 					aria-current={on ? 'page' : undefined}
+					aria-label={shortcut.label}
 				>
-					<span class="orb"><Icon name={shortcut.icon} size={15} /></span>
+					<span class="orb"><Icon name={shortcut.icon} size={14} /></span>
 					<span class="quick-label">{shortcut.label}</span>
 				</a>
 			{/each}
@@ -194,12 +198,13 @@
 		height: var(--nav);
 		display: grid;
 		/* Sphere | Action | mark + quick | People | Asset */
-		grid-template-columns: repeat(2, minmax(0, 1fr)) 108px repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 136px repeat(2, minmax(0, 1fr));
 		align-items: start;
 	}
 	.tab {
 		grid-column: var(--column);
 		grid-row: 1;
+		translate: var(--shift, 0) 0;
 	}
 	a {
 		display: flex;
@@ -253,31 +258,36 @@
 		color: var(--ink);
 	}
 
-	/* Three named beads in an arc under the mark. Blue so they read as
-	   actions against the tabs' plain glyphs, small enough that the mark
-	   stays the thing your eye lands on. */
+	/* Three beads in an arc under the mark, clear of its halo: the two
+	   outer ones sit beside it, the Game lowest, below it. Blue so they
+	   read as actions against the tabs' plain glyphs. */
 	.quick {
 		grid-column: 3;
 		grid-row: 1;
 		justify-self: center;
-		margin-top: 36px;
+		margin-top: 46px;
 		display: flex;
 		align-items: flex-start;
-		gap: 2px;
+		gap: 14px;
 	}
 	.quick a {
-		width: 36px;
-		min-height: 44px;
+		position: relative;
+		width: 26px;
+		min-height: 0;
 		padding: 0;
-		gap: 1px;
 	}
-	/* The middle one sits lowest. */
+	/* A 44px target round a 26px bead. */
+	.quick a::before {
+		content: '';
+		position: absolute;
+		inset: -9px;
+	}
 	.quick a:nth-child(2) {
-		margin-top: 6px;
+		margin-top: 7px;
 	}
 	.orb {
-		width: 28px;
-		height: 28px;
+		width: 26px;
+		height: 26px;
 		flex: none;
 		border-radius: 50%;
 		display: grid;
@@ -288,8 +298,7 @@
 			inset 0 1px 0 rgba(255, 255, 255, 0.65),
 			inset 0 -5px 8px -5px rgba(8, 26, 60, 0.7),
 			0 0 0 2px rgba(255, 255, 255, 0.8),
-			0 6px 12px -4px rgba(29, 72, 119, 0.9),
-			0 0 12px rgba(96, 156, 236, 0.45);
+			0 5px 10px -4px rgba(29, 72, 119, 0.9);
 	}
 	.quick a.red .orb {
 		background: radial-gradient(circle at 34% 22%, #f2b0b0 0%, #c23a3a 38%, #4a1414 100%);
@@ -297,16 +306,11 @@
 			inset 0 1px 0 rgba(255, 255, 255, 0.65),
 			inset 0 -5px 8px -5px rgba(60, 8, 8, 0.7),
 			0 0 0 2px rgba(255, 255, 255, 0.8),
-			0 6px 12px -4px rgba(119, 29, 29, 0.9),
-			0 0 12px rgba(236, 96, 96, 0.45);
+			0 5px 10px -4px rgba(119, 29, 29, 0.9);
 	}
+	/* Named in the desktop rail only. */
 	.quick-label {
-		font-family: var(--font-display);
-		font-size: 10.5px;
-		font-weight: 600;
-		line-height: 1.15;
-		white-space: nowrap;
-		color: var(--ink-2);
+		display: none;
 	}
 	/* Current: the tabs' marigold, as a ring, and the label in ink. */
 	.quick a.on .orb {
@@ -315,10 +319,6 @@
 			0 0 0 2px #ffffff,
 			0 0 0 4px var(--pop),
 			var(--glow-pop);
-	}
-	.quick a.on .quick-label {
-		font-weight: 700;
-		color: var(--ink);
 	}
 
 	/* The mark sits on the crest, overlapping the curve it rises from:
@@ -471,6 +471,12 @@
 		}
 		.quick a:nth-child(2) {
 			margin-top: 0;
+		}
+		.quick a::before {
+			display: none;
+		}
+		.tab {
+			translate: none;
 		}
 		.orb,
 		.quick a.red .orb,

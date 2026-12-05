@@ -9,6 +9,7 @@
 	 * page. With no endeavor picked, the organization's own default one is
 	 * made when the task is saved (wave 16).
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import { untrack } from 'svelte';
 	import { Alert, Btn, Field, Select } from '$lib/kit';
 	import { goto } from '$app/navigation';
@@ -107,7 +108,7 @@
 	});
 
 	const home = $derived(endeavor ? (work.endeavors[endeavor]?.org ?? org) : org);
-	const orgOptions = Object.entries(ORGS).map(([value, o]) => ({ value, label: o.name }));
+	const orgOptions = orgChoices(ORGS);
 	const endeavorOptions = $derived(
 		endeavorRows(work.endeavors).map((e) => ({ value: e.id, label: `${e.name} · ${ORGS[e.org]?.name ?? ''}` }))
 	);

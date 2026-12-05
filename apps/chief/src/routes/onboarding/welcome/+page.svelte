@@ -19,9 +19,7 @@
 
 	{#if session.signedIn}
 		<Btn t="cool" href="/onboarding/focus" label="Continue" />
-		<Btn href="/settings/account/data/sample" primary={false} label="Load sample data instead" />
 	{:else}
 		<Btn t="cool" href="/signin?next=/onboarding/focus" label="Sign in to continue" />
-		<Btn href="/settings/account/data/sample" primary={false} label="Load sample data" />
 	{/if}
 </Screen>

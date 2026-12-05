@@ -12,7 +12,7 @@
 
 <svelte:head><title>Help · Chief</title></svelte:head>
 
-<Screen back="/settings" nav={false}>
+<Screen back="/menu" nav={false}>
 	<Row href="/settings/help/quick-jot" title="Use Quick Jot" meta="A short walkthrough" trailing="›" />
 	<Row title="What “ownership” means here" meta="Not built yet" />
 	<Row title="Track an asset" meta="Not built yet" />

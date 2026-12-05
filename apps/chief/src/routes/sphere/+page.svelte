@@ -52,6 +52,12 @@
 	});
 	/** @param {string} key */
 	const nameOf = (key) => capsName(sphereOf(key).name);
+	/** Every plan, for the top of the hub: by sphere, then title. */
+	const allPlans = $derived(
+		Object.entries(work.plans ?? {})
+			.map(([id, p]) => ({ id, title: p?.title || 'Untitled plan', sphere: p?.sphere ?? '', purpose: p?.purpose ?? '' }))
+			.sort((a, b) => nameOf(a.sphere).localeCompare(nameOf(b.sphere)) || a.title.localeCompare(b.title))
+	);
 
 	const branches = $derived(sphereBranches(shell.spheres, shell.sphereParents));
 
@@ -187,15 +193,9 @@
 {#snippet branch(/** @type {{ key: string, children: any[] }} */ node, /** @type {boolean} */ nested)}
 	<li class="node" class:child={nested}>
 		{@render sphBtn(node.key, nested)}
-		{#if hubShown}
+		{#if hubShown && live && !(plansBy[node.key] ?? []).length}
 			<ul class="plans" aria-label="Perfection Plans in {nameOf(node.key)}">
-				{#each plansBy[node.key] ?? [] as p (p.id)}
-					<li><a class="plan-link" href="/sphere/plans/{p.id}"><span class="pg" aria-hidden="true">◆</span>{p.title}</a></li>
-				{:else}
-					{#if live}
-						<li><button type="button" class="plan-link quiet-add" onclick={() => pick(node.key)}>+ Perfection Plan</button></li>
-					{/if}
-				{/each}
+				<li><button type="button" class="plan-link quiet-add" onclick={() => pick(node.key)}>+ Perfection Plan</button></li>
 			</ul>
 		{/if}
 		{#if node.children.length}
@@ -212,8 +212,19 @@
 	{#if hubAsked || focus === 'all' || !home}
 		<header class="head">
 			<h1>Spheres</h1>
-			<p class="lede">{live ? 'Pick one to focus the app, or add one by name.' : 'Sample spheres. Sign in to see and add your own.'}</p>
+			<p class="lede">{live ? 'Your Perfection Plans first: spheres are mostly set; the plans are the work.' : 'Sample spheres and plans. Sign in to see and add your own.'}</p>
 		</header>
+
+		<!-- Plans lead the hub (Robert, 5 Dec 2026): spheres are set in place
+		     most of the time, and the plans are what you come here for. -->
+		<SectionHead label="Perfection Plans" t="warm" size="large" count={allPlans.length || null} />
+		{#each allPlans as p (p.id)}
+			<Row t="warm" href="/sphere/plans/{p.id}" title={p.title} meta={[nameOf(p.sphere), p.purpose].filter(Boolean).join(' · ')} trailing="›" />
+		{:else}
+			<Blank>No Perfection Plans yet. Pick a sphere below to start its plan.</Blank>
+		{/each}
+
+		<SectionHead label="Spheres" t="cool" count={shell.spheres.filter((k) => k && k !== 'all').length || null} />
 
 		<ul class="tree">
 			{#each branches as node (node.key)}
@@ -391,9 +402,7 @@
 	{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
 
 	<nav class="quiet" aria-label="More in Sphere">
-		<a href="/sphere/plans">All Perfection Plans</a>
 		<a href="/sphere/switch">Manage spheres</a>
-		<a href="/notes">Notes</a>
 	</nav>
 	<SourceNote source={status.source} />
 </Screen>
@@ -519,9 +528,6 @@
 	.quiet-add {
 		font-weight: 600;
 		opacity: 0.8;
-	}
-	.pg {
-		font-size: 10px;
 	}
 	.pencil {
 		margin-left: 6px;

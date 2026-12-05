@@ -4,6 +4,7 @@
 	 * A Money asset: a name, a kind, who holds it, an opening balance
 	 * and how often the Chief means to review it (decision 32).
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Field, Select, Btn, Alert, Note } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
@@ -16,7 +17,7 @@
 
 	const book = currentBook();
 	const ORGS = /** @type {Record<string, any>} */ (book.orgs);
-	const owners = Object.entries(ORGS).map(([id, o]) => ({ value: id, label: o.name }));
+	const owners = orgChoices(ORGS);
 	const kinds = MONEY_KINDS.map((k) => ({ value: k.value, label: k.label }));
 	const cadences = [
 		{ value: '', label: 'No set cadence' },

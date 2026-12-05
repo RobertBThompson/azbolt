@@ -2,20 +2,24 @@
 	/**
 	 * F1 Directory - D3 Person.
 	 *
-	 * Three parts, in the order they matter: spheres, relationship, contact.
+	 * A switch at the top picks the side: Friend (the person: how close,
+	 * how to reach them personally, their spheres and jots) or Associate
+	 * (their Person Org: role, work email, organizations, tasks). Each side
+	 * shows only its own fields, so the two are never mixed (Robert,
+	 * 5 Dec 2026). `?side=associate` opens the Associate side.
 	 * Signed in, the fields save to the person's own record and the person
 	 * can be deleted (what still links to them is named if the delete is
 	 * blocked). Sphere chips that used to be local-only are stored too.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, ConfirmDelete, Facts, Field, Icon, Level, Note, PageHead, Row, SectionHead, Select } from '$lib/kit';
+	import { Alert, Btn, ConfirmDelete, Field, Icon, Level, LevelPicker, Note, PageHead, Row, SectionHead, StateSwitch } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { crumbLabel, returnTo, withNext } from '$lib/nav.js';
 	import { sphereOf, PLACEABLE } from '$lib/spheres.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
-	import { addPersonOrg, removePerson, saveFriendship, saveIsMe, savePerson } from '$lib/live.js';
+	import { addPersonOrg, removePerson, saveAssociate, saveFriendship, saveIsMe, savePerson } from '$lib/live.js';
 	import { BRANCHES, personOrgOf } from '$lib/personorg.js';
 	import { currentBook } from '$lib/assets.js';
 	import { stateOf, taskOrg, taskRows } from '$lib/tasks.js';
@@ -28,6 +32,8 @@
 	let first = $state('');
 	let last = $state('');
 	let role = $state('');
+	let relationship = $state('');
+	let workEmail = $state('');
 	let email = $state('');
 	let phone = $state('');
 	let cadence = $state('');
@@ -47,6 +53,7 @@
 		first = p.first_name || p.first || '';
 		last = p.last_name || '';
 		role = p.role ?? '';
+		relationship = p.relationship ?? '';
 		email = p.email ?? '';
 		phone = p.phone ?? '';
 		cadence = p.cadence ?? '';
@@ -77,14 +84,20 @@
 			first_name: first.trim(),
 			last_name: last.trim(),
 			role: role.trim(),
+			relationship: relationship.trim(),
 			email: email.trim(),
 			phone: phone.trim(),
 			cadence: cadence.trim(),
 			notes: notes.trim(),
 			spheres
 		});
+		// The work email lives on the Person Org.
+		let okWork = true;
+		if (ok && associate && workEmail.trim() !== (assocOrg?.workEmail ?? '')) {
+			okWork = await saveAssociate(associate, { workEmail });
+		}
 		saving = false;
-		if (!ok) problem = status.error || 'Could not save.';
+		if (!ok || !okWork) problem = status.error || 'Could not save.';
 	}
 
 	async function remove(opts = {}) {
@@ -166,17 +179,42 @@
 	);
 	const isMe = $derived(Boolean(associate && /** @type {any} */ (book.orgs?.[associate])?.isMe));
 	let markingMe = $state(false);
-	// Friend side (wave 21): how close, 1–10.
-	const LEVELS = [...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} of 10` }))];
+	// Friend side (wave 21): how close, 1–10. Associate side: how strong
+	// the working tie is, kept on the Person Org.
 	const friendship = $derived(work.people[person.id]?.friendship ?? null);
-	let friendPick = $state('');
+	const assocOrg = $derived(associate ? /** @type {any} */ (book.orgs?.[associate]) : null);
 	$effect(() => {
-		friendPick = friendship ? String(friendship) : '';
+		workEmail = assocOrg?.workEmail ?? '';
 	});
-	/** @param {string} v */
+	let levelBusy = $state(false);
+	/** @param {number|null} v */
 	async function setFriendship(v) {
-		await saveFriendship(person.id, v ? Number(v) : null);
+		levelBusy = true;
+		await saveFriendship(person.id, v);
+		levelBusy = false;
 	}
+	/** @param {number|null} v */
+	async function setAssocLevel(v) {
+		if (!associate) return;
+		levelBusy = true;
+		await saveAssociate(associate, { level: v });
+		levelBusy = false;
+	}
+
+	// Which side is showing: 0 Friend, 1 Associate. Kept in the address so
+	// a link (or the back button) can land on either.
+	let side = $state(0);
+	$effect(() => {
+		side = $page.url.searchParams.get('side') === 'associate' ? 1 : 0;
+	});
+	$effect(() => {
+		const want = side === 1 ? 'associate' : null;
+		const url = new URL($page.url);
+		if ((url.searchParams.get('side') ?? null) === want) return;
+		if (want) url.searchParams.set('side', want);
+		else url.searchParams.delete('side');
+		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+	});
 	async function toggleMe() {
 		if (!live || !associate || markingMe) return;
 		markingMe = true;
@@ -210,177 +248,182 @@
 <svelte:head><title>{display} - Chief</title></svelte:head>
 
 <Screen back="/people" backLabel="Back to People" nav={false}>
-	<PageHead plain title={display} eyebrow="Person" meta={role || person.role || ''} />
-	<ContactActions phone={phone || person.phone} email={email || person.email} name={display} />
-	<Facts
-		items={[
-			{ label: 'Role', value: role || person.role || 'No role written yet' },
-			{
-				label: 'Organizations',
-				value: orgLine,
-				href: theirOrgs.length === 1 ? `/organizations/${theirOrgs[0].id}` : undefined
-			}
-		]}
-	/>
-	<div class="sides" role="group" aria-label="Two sides of {display}">
-		<span class="side on">{BRANCHES.contact.long}</span>
-		{#if associate}
-			<a class="side" href="/organizations/{associate}">{BRANCHES.associate.long} ›</a>
-		{:else if live}
-			<button type="button" class="side add" onclick={makeAssociate} disabled={making}>
-				{making ? 'Adding…' : `+ ${BRANCHES.associate.long}`}
-			</button>
-		{/if}
+	<PageHead plain title={display} eyebrow="Person" meta={side === 1 ? role || person.role || '' : relationship || ''} />
+	<div class="side-switch">
+		<StateSwitch a="Friend" b="Associate" aIcon="user" bIcon="action" id="person-side" label="Which side of {display}" bind:active={side} />
 	</div>
-	{#if !associate && live}
-		<p class="note">{BRANCHES.associate.meta}</p>
-	{/if}
-	<!-- Friend side: how close you are. Work email and the associate level live on the Person Org. -->
-	{#if live}
-		<Select label="Friendship level" options={LEVELS} placeholder="Not set" bind:value={friendPick} onchange={setFriendship} />
-	{:else}
-		<Level label="Friendship" value={friendship} />
-	{/if}
-	{#if associate && live}
-		<button type="button" class="me" aria-pressed={isMe} onclick={toggleMe} disabled={markingMe}>
-			<span class="box" aria-hidden="true">{isMe ? '✓' : ''}</span>
-			This is me
-			<span class="hint">{isMe ? 'Shown as Us' : 'Shows their organization as Us'}</span>
-		</button>
-	{/if}
-	<Btn t="cool" href={taskHref} label="Add a task for this person" />
-	<a class="act-btn lead-jot" href={withNext('/jot', `/people/${person.id}`)}><Icon name="throw" size={16} /> Jot about {first || person.first || display}</a>
 
-	<SectionHead label="Organizations" t="cool" size="large" count={theirOrgs.length} />
-	{#each theirOrgs as o (o.id)}
-		<Row t="cool" href="/organizations/{o.id}" title={o.name} meta={o.role} trailing="›" />
-	{:else}
-		<Note>No organization is linked to {display} yet.</Note>
-	{/each}
+	{#if side === 0}
+		<!-- FRIEND SIDE: the person. -->
+		<div class="panel friend" role="tabpanel" id="person-side-panel-0" aria-labelledby="person-side-tab-0">
+			<p class="lede">The person: how close you are, how to reach them personally, the spheres they are in.</p>
+			<ContactActions phone={phone || person.phone} email={email || person.email} name={display} />
+			{#if live}
+				<LevelPicker label="Friendship" value={friendship} onpick={setFriendship} busy={levelBusy} />
+			{:else}
+				<Level label="Friendship" value={friendship} />
+			{/if}
+			<a class="act-btn lead-jot" href={withNext('/jot', `/people/${person.id}`)}><Icon name="throw" size={16} /> Jot about {first || person.first || display}</a>
 
-	<SectionHead label="Open tasks" t="cool" size="large" count={theirTasks.length} />
-	{#each theirTasks as t (t.id)}
-		<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/people/${person.id}`)} title={t.name} meta={t.when} trailing="›" />
-	{:else}
-		<Note>No open tasks with {display}.</Note>
-	{/each}
+			<SectionHead label="Spheres" t="cool" count={spheres.length} />
+			<div class="picks">
+				{#each offered as key (key)}
+					{@const s = sphereOf(key)}
+					<button
+						type="button"
+						class="pick"
+						class:on={spheres.includes(key)}
+						aria-pressed={spheres.includes(key)}
+						onclick={() => toggle(key)}
+					>
+						<span class="sw" style="background:{s.swatch}"></span>
+						{s.name}
+					</button>
+				{/each}
 
-	<SectionHead label="Jots" t="cool" size="large" count={theirJots.length} />
-	{#each theirJots as [jid, j] (jid)}
-		<Row
-			t="cool"
-			href={withNext(`/jot/${jid}/sphere`, `/people/${person.id}`)}
-			title={j.text}
-			meta={jotMeta(j)}
-			trailing="›"
-		/>
-	{:else}
-		<Note>No jots name {display}.</Note>
-	{/each}
+				{#if adding}
+					<form
+						class="new"
+						onsubmit={(e) => {
+							e.preventDefault();
+							addCustom();
+						}}
+					>
+						<!-- svelte-ignore a11y_autofocus -->
+						<input autofocus bind:value={draft} placeholder="Sphere name" aria-label="New sphere name" />
+						<button type="submit" disabled={!draft.trim()}>Add</button>
+					</form>
+				{:else}
+					<button type="button" class="pick add" onclick={() => (adding = true)}>+ New sphere</button>
+				{/if}
+			</div>
 
-	<SectionHead label="Spheres" t="cool" size="large" count={spheres.length} />
-	<p class="note">Someone can belong to several. Add one that does not exist yet if you need to.</p>
-	<div class="picks">
-		{#each offered as key (key)}
-			{@const s = sphereOf(key)}
-			<button
-				type="button"
-				class="pick"
-				class:on={spheres.includes(key)}
-				aria-pressed={spheres.includes(key)}
-				onclick={() => toggle(key)}
-			>
-				<span class="sw" style="background:{s.swatch}"></span>
-				{s.name}
-			</button>
-		{/each}
+			{#if rel && (person.last || person.next)}
+				<SectionHead label="Relationship" t="cool" />
+				<Note>
+					{rel.says}. Last: {person.last || '—'}. Next: {person.next || '—'}. {rel.act}
+				</Note>
+			{/if}
 
-		{#if adding}
-			<form
-				class="new"
-				onsubmit={(e) => {
-					e.preventDefault();
-					addCustom();
-				}}
-			>
-				<!-- svelte-ignore a11y_autofocus -->
-				<input
-					autofocus
-					bind:value={draft}
-					placeholder="Australian Rugby"
-					aria-label="New sphere name"
+			<SectionHead label="Jots" t="cool" count={theirJots.length} />
+			{#each theirJots as [jid, j] (jid)}
+				<Row
+					t="cool"
+					href={withNext(`/jot/${jid}/sphere`, `/people/${person.id}`)}
+					title={j.text}
+					meta={jotMeta(j)}
+					trailing="›"
 				/>
-				<button type="submit" disabled={!draft.trim()}>Add</button>
-			</form>
-		{:else}
-			<button type="button" class="pick add" onclick={() => (adding = true)}>+ New sphere</button>
-		{/if}
-	</div>
+			{:else}
+				<Note>No jots name {display}.</Note>
+			{/each}
 
-	{#if rel && (person.last || person.next)}
-		<SectionHead label="Relationship" t="cool" size="large" />
-		<Note>
-			{rel.says}. Last: {person.last || '—'}. Next: {person.next || '—'}. {rel.act}
-		</Note>
-	{/if}
-
-	<SectionHead label="Contact" t="cool" size="large" />
-	<Field label="First name" hint="Required to save." bind:value={first} />
-	<Field label="Last name" hint="Optional." bind:value={last} />
-	<Field label="Role or relationship" hint="For example: Operations lead, or Spouse." bind:value={role} />
-	<Field label="Email" type="email" hint="Optional. For example: name@example.com." bind:value={email} />
-	<Field label="Phone" type="tel" hint="Optional. For example: +1 555 0148." bind:value={phone} />
-	<Field label="Cadence" placeholder="For example: Weekly" hint="How often you mean to be in touch." bind:value={cadence} />
-	<Field label="Private notes" lines={3} hint="Only you see these." bind:value={notes} />
-	{#if problem}<Alert title="Could not save" meta={problem} />{/if}
-	{#if live}
-		<Btn t="cool" label={saving ? 'Saving.' : 'Save person'} onclick={save} disabled={!first.trim() || saving || deleting} />
-		<ConfirmDelete
-			label="Delete person"
-			title="Delete {display}?"
-			meta="This cannot be undone. If something still links to them, Chief will say what and let you open it."
-			busy={deleting}
-			error={deleteError}
-			blocked={status.blocked}
-			onunlink={() => remove({ unlink: true })}
-			onconfirm={remove}
-		/>
+			<SectionHead label="Friend details" t="cool" />
+			<Field label="First name" hint="Required to save." bind:value={first} />
+			<Field label="Last name" hint="Optional." bind:value={last} />
+			<Field label="Relationship" placeholder="For example: Spouse, Neighbor, Ward member" bind:value={relationship} />
+			<Field label="Personal email" type="email" placeholder="name@example.com" bind:value={email} />
+			<Field label="Phone" type="tel" placeholder="+1 555 0148" bind:value={phone} />
+			<Field label="Cadence" placeholder="For example: Weekly" hint="How often you mean to be in touch." bind:value={cadence} />
+			<Field label="Private notes" lines={3} hint="Only you see these." bind:value={notes} />
+			{#if problem}<Alert title="Could not save" meta={problem} />{/if}
+			{#if live}
+				<Btn t="cool" label={saving ? 'Saving…' : 'Save'} onclick={save} disabled={!first.trim() || saving || deleting} />
+				<ConfirmDelete
+					label="Delete person"
+					title="Delete {display}?"
+					meta="This deletes both sides. It cannot be undone. If something still links to them, Chief will say what and let you open it."
+					busy={deleting}
+					error={deleteError}
+					blocked={status.blocked}
+					onunlink={() => remove({ unlink: true })}
+					onconfirm={remove}
+				/>
+			{:else}
+				<Note>Sign in to save changes or delete this person.</Note>
+			{/if}
+		</div>
 	{:else}
-		<Note>Sign in to save changes or delete this person.</Note>
+		<!-- ASSOCIATE SIDE: their Person Org. -->
+		<div class="panel assoc" role="tabpanel" id="person-side-panel-1" aria-labelledby="person-side-tab-1">
+			<p class="lede">Their working side: role, work email, organizations and tasks. Tasks and assets are tied here.</p>
+			{#if associate}
+				<ContactActions email={workEmail || assocOrg?.workEmail || ''} name={display} emailLabel="Work email" show={['email']} />
+				{#if live}
+					<LevelPicker label="Associate level" value={assocOrg?.associateLevel} onpick={setAssocLevel} busy={levelBusy} ink="var(--tone-warm)" />
+				{:else}
+					<Level label="Associate" value={assocOrg?.associateLevel} />
+				{/if}
+				{#if live}
+					<button type="button" class="me" aria-pressed={isMe} onclick={toggleMe} disabled={markingMe}>
+						<span class="box" aria-hidden="true">{isMe ? '✓' : ''}</span>
+						This is me
+						<span class="hint">{isMe ? 'Shown as Us' : 'Shows their organization as Us'}</span>
+					</button>
+				{/if}
+
+				<SectionHead label="Open tasks" t="warm" count={theirTasks.length} action={{ href: taskHref, label: '+ Add', aria: 'Add a task for this person' }} />
+				{#each theirTasks as t (t.id)}
+					<Row t="warm" href={withNext(`/work/tasks/${t.id}`, `/people/${person.id}?side=associate`)} title={t.name} meta={t.when} trailing="›" />
+				{:else}
+					<Note>No open tasks with {display}.</Note>
+				{/each}
+
+				<SectionHead label="Organizations" t="warm" count={theirOrgs.length} />
+				{#each theirOrgs as o (o.id)}
+					<Row t="warm" href="/organizations/{o.id}" title={o.name} meta={o.role} trailing="›" />
+				{:else}
+					<Note>No organization is linked to {display} yet.</Note>
+				{/each}
+
+				<SectionHead label="Associate details" t="warm" />
+				<Field label="Role" placeholder="For example: Operations lead" bind:value={role} />
+				<Field label="Work email" type="email" placeholder="name@company.com" bind:value={workEmail} />
+				{#if problem}<Alert title="Could not save" meta={problem} />{/if}
+				{#if live}
+					<Btn t="warm" label={saving ? 'Saving…' : 'Save'} onclick={save} disabled={!first.trim() || saving} />
+				{/if}
+				<Row href="/organizations/{associate}" title="Open the full associate record" meta="Ownership, assets, endeavors, notes" trailing="›" />
+			{:else if live}
+				<Note>{BRANCHES.associate.meta}</Note>
+				<Btn t="warm" label={making ? 'Adding…' : 'Add the associate side'} onclick={makeAssociate} disabled={making} />
+			{:else}
+				<Note>Sample people have no associate side. Sign in to see your own.</Note>
+			{/if}
+		</div>
 	{/if}
-	<Btn primary={false} href="/people" label="Back to people" />
 </Screen>
 
 <style>
-	.sides {
+	.side-switch {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
 	}
-	.side {
-		display: inline-flex;
-		align-items: center;
-		min-height: 30px;
-		padding: 0 11px;
-		border-radius: 999px;
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+		padding: 12px;
+		border-radius: 20px;
 		border: 1px solid var(--glass-line);
-		background: var(--glass-dim);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--ink-3);
-		text-decoration: none;
 	}
-	.side.on {
-		color: var(--tone-cool);
-		font-weight: 700;
+	/* Each side has its own colour, so you can tell at a glance which
+	   one you are on: cool blue for Friend, warm for Associate. */
+	.panel.friend {
+		background: color-mix(in srgb, var(--tone-cool) 26%, transparent);
+		border: 1.5px solid color-mix(in srgb, var(--tone-cool) 70%, transparent);
+		box-shadow: inset 5px 0 0 var(--tone-cool);
 	}
-	button.side {
-		cursor: pointer;
+	.panel.assoc {
+		background: color-mix(in srgb, var(--tone-warm) 28%, transparent);
+		border: 1.5px solid color-mix(in srgb, var(--tone-warm) 75%, transparent);
+		box-shadow: inset 5px 0 0 var(--tone-warm);
 	}
-	.side:focus-visible {
-		outline: 2px solid #ffffff;
-		outline-offset: 2px;
+	.lede {
+		margin: 0 2px;
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
 	}
 	.me {
 		display: flex;
@@ -412,16 +455,6 @@
 		font-weight: 500;
 		font-size: 13px;
 		color: var(--ink-3);
-	}
-	.note {
-		margin: 0;
-		font-size: 14px;
-		line-height: 1.45;
-		color: var(--ink-2);
-		background: var(--glass-dim);
-		border-radius: var(--r-xs);
-		padding: 9px 13px;
-		box-shadow: inset 3px 0 0 rgba(255, 255, 255, 0.95);
 	}
 	.picks {
 		display: flex;

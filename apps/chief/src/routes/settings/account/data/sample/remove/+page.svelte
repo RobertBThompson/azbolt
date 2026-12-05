@@ -47,11 +47,11 @@
 
 <svelte:head><title>Remove sample data · Chief</title></svelte:head>
 
-<Screen back="/settings/account/data" nav={false}>
+<Screen back="/settings" nav={false}>
 	<Banner
 		t="ai"
 		title="Remove sample data"
-		meta="Takes out what Load sample data added. Your own records are never touched."
+		meta="Takes out only the sample records. Your own records are never touched."
 	/>
 	{#if phase === 'anon'}
 		<Note>Sign in first: the sample is removed from a signed-in account.</Note>
@@ -65,7 +65,6 @@
 		<Btn label="Try again" onclick={check} />
 	{:else if phase === 'none'}
 		<Note>There is no loaded sample in this account to remove.</Note>
-		<Row href="/settings/account/data/sample" title="Load sample data" trailing="›" />
 	{:else if phase === 'done' && result}
 		<Banner t="ai" title="Sample removed" meta="{result.removed} records taken out." />
 		{#if kept}
@@ -78,7 +77,6 @@
 		{#if result.unfilled}
 			<Note>{result.unfilled} of your organizations went back to having no spheres, as before the sample.</Note>
 		{/if}
-		<Row href="/settings/account/data/sample" title="Load sample data again" trailing="›" />
 	{:else if confirming}
 		<Alert
 			title="Remove the sample records?"

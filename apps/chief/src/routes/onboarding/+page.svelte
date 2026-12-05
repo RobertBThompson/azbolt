@@ -22,7 +22,7 @@
 <Screen back="/" nav={false}>
 	<Banner
 		title="Set up Chief"
-		meta="A few steps to create your first records, or load the sample to explore."
+		meta="A few steps to create your first records."
 	/>
 
 	{#if session.signedIn && live && hasOrgs}
@@ -31,10 +31,8 @@
 		<Btn href="/onboarding/welcome" primary={false} label="Add another organization" />
 	{:else if session.signedIn}
 		<Btn t="cool" href="/onboarding/welcome" label="Set up this account" />
-		<Btn href="/settings/account/data/sample" primary={false} label="Load sample data" />
 	{:else}
 		<Note>Sign in first so what you create is saved on this account.</Note>
 		<Btn t="cool" href="/signin?next=/onboarding/welcome" label="Sign in" />
-		<Btn href="/settings/account/data/sample" primary={false} label="Load sample data" />
 	{/if}
 </Screen>

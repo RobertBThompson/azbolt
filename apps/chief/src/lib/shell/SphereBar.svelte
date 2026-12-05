@@ -17,9 +17,13 @@
 	 * anything yet (audit M6). When the screen shows a labelled back link
 	 * under the bar, the round back button is left off so there is one
 	 * way back, not two (L4).
-	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, plain?: boolean }}
+	 *
+	 * On a main screen (`nav`) the right-hand button opens the Menu; on a
+	 * screen deeper in, where the bottom bar is hidden, it goes Home, so
+	 * home is always one tap away (Robert, 5 Dec 2026).
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, plain?: boolean, nav?: boolean }}
 	 */
-	let { search = false, back = null, backLabel = '', plain = false } = $props();
+	let { search = false, back = null, backLabel = '', plain = false, nav = true } = $props();
 	const roundBack = $derived(!!back && !backLabel);
 	// Any sphere key, the Chief's own included; 'all' means no sphere is selected.
 	const sphere = $derived(shell.sphere === 'all' ? SPHERES.all : sphereOf(shell.sphere));
@@ -58,9 +62,15 @@
 		{#if search && status.source !== 'live'}
 			<a class="act" href="/search" aria-label="Search"><Icon name="search" size={19} /></a>
 		{/if}
-		<a class="act avatar" href="/menu" aria-label="Account and settings">
-			<Icon name="user-solid" size={20} />
-		</a>
+		{#if nav}
+			<a class="act avatar" href="/menu" aria-label="Menu">
+				<Icon name="menu" size={21} />
+			</a>
+		{:else}
+			<a class="act avatar" href="/" aria-label="Home">
+				<Icon name="today" size={20} />
+			</a>
+		{/if}
 	{/if}
 </header>
 

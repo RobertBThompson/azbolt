@@ -136,7 +136,7 @@
 			</svg>
 		{/if}
 	</div>
-	<SphereBar {search} {back} {backLabel} {plain} />
+	<SphereBar {search} {back} {backLabel} {plain} {nav} />
 	<div class="body">
 		{#if back && backLabel}
 			<nav class="crumbs" aria-label="Breadcrumb"><a class="crumb" href={back}>{backLabel}</a></nav>

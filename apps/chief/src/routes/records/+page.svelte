@@ -96,6 +96,18 @@
 
 	<div class="gcards">
 	{#each cards as c (c.key)}
+		{#if c.key === 'none'}
+			<!-- Assets in no group stand on their own, each its own card, not
+			     inside a "Not in a group" box (Robert, 5 Dec 2026). -->
+			{#each c.open as id (id)}
+				<div class="solo">{@render assetCard(id, false)}</div>
+			{/each}
+			{#if showDone}
+				{#each c.done as id (id)}
+					<div class="solo">{@render assetCard(id, false)}</div>
+				{/each}
+			{/if}
+		{:else}
 		<section class="gcard" class:money={c.money} aria-label={c.name}>
 			{#if c.href}
 				<a class="ghead" href={c.href}>
@@ -119,6 +131,7 @@
 				{/each}
 			{/if}
 		</section>
+		{/if}
 	{:else}
 		<Blank>Name your first asset. A name is enough.</Blank>
 	{/each}
@@ -177,6 +190,10 @@
 </Screen>
 
 <style>
+	.solo {
+		display: flex;
+		flex-direction: column;
+	}
 	.gcards {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));

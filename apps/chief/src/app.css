@@ -101,6 +101,12 @@
 	--on-field-2: rgba(255, 255, 255, 0.86);
 	--on-field-3: rgba(255, 255, 255, 0.68);
 	--on-field-shade: 0 1px 14px rgba(16, 14, 40, 0.45);
+	/* Something you type into, as opposed to a card you tap or a heading
+	   you read (Robert, 5 Dec 2026): a sunken, slightly grey well with a
+	   firmer edge and no lift. */
+	--input-bg: #f3f1f7;
+	--input-line: rgba(40, 30, 90, 0.32);
+	--input-shade: inset 0 2px 5px rgba(20, 12, 60, 0.16);
 
 	/* ── Glass ──────────────────────────────────────────────────────────
 	   A pane is lit from above. Three things make that read: a rim of

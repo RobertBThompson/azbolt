@@ -24,7 +24,7 @@
 	 * Chief's own organization.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Btn, ConfirmDelete, Field, Level, Note, PageHead, Row, SectionHead, Select, SphereTags, Stats, TypeBadge, lossTone } from '$lib/kit';
+	import { Alert, Btn, ConfirmDelete, Field, Level, LevelPicker, Note, PageHead, Row, SectionHead, SphereTags, Stats, TypeBadge, lossTone } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { PEOPLE } from '$lib/data.js';
 	import { orgType, perspective } from '$lib/orgtypes.js';
@@ -134,17 +134,14 @@
 		markingOutside = false;
 	}
 	// Associate side (wave 21): work email and how strong the working tie is.
-	const LEVELS = [...Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} of 10` }))];
 	let workEmail = $state('');
-	let assocPick = $state('');
 	let savingAssoc = $state(false);
 	$effect(() => {
 		workEmail = liveOrg?.workEmail ?? '';
-		assocPick = liveOrg?.associateLevel ? String(liveOrg.associateLevel) : '';
 	});
-	/** @param {string} v */
+	/** @param {number|null} v */
 	async function setAssocLevel(v) {
-		await saveAssociate(id, { level: v ? Number(v) : null });
+		await saveAssociate(id, { level: v });
 	}
 	async function saveWorkEmail() {
 		if (savingAssoc) return;
@@ -218,7 +215,7 @@
 				<Field label="Work email" type="email" placeholder="name@company.com" bind:value={workEmail} />
 				<Btn t="cool" primary={false} type="submit" label={savingAssoc ? 'Saving…' : 'Save work email'} disabled={savingAssoc || workEmail.trim() === (liveOrg?.workEmail ?? '')} />
 			</form>
-			<Select label="Associate level" options={LEVELS} placeholder="Not set" bind:value={assocPick} onchange={setAssocLevel} />
+			<LevelPicker label="Associate level" value={liveOrg?.associateLevel} onpick={setAssocLevel} ink="var(--tone-warm)" />
 		{:else}
 			<Level label="Associate" value={liveOrg?.associateLevel} />
 		{/if}

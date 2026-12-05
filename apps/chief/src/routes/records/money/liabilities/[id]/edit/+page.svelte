@@ -13,6 +13,7 @@
 	 * Signed in, Save changes stores the new terms; otherwise nothing is
 	 * stored. After save, the Chief is returned to where they came from.
 	 */
+	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, PageHead, Tabs, Field, Select, Btn, Note } from '$lib/kit';
 	import { currentBook, startOf } from '$lib/assets.js';
@@ -36,7 +37,7 @@
 	const l = data.liability;
 
 	// Read live from the book, so an outside organization added here shows at once.
-	const orgs = $derived(Object.entries(currentBook().orgs).map(([id, o]) => ({ value: id, label: o.name })));
+	const orgs = $derived(orgChoices(currentBook().orgs));
 	const assets = activeAssets().map((a) => ({ value: a.id, label: a.name }));
 
 	/** @param {typeof l} row */

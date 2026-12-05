@@ -6,6 +6,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row } from '$lib/kit';
+	import ImportLink from '$lib/ImportLink.svelte';
 	import { currentBook } from '$lib/assets.js';
 	import { status } from '$lib/state.svelte.js';
 	const live = $derived(status.source === 'live');
@@ -17,39 +18,24 @@
 
 <svelte:head><title>Settings · Chief</title></svelte:head>
 
-<Screen back="/" nav={false}>
+<Screen back="/menu" backLabel="Back to Menu" nav={false}>
 	{#if emptyLive}
-		<Banner
-			t="cool"
-			title="This account is empty"
-			meta="Set up your first organization, or load the sample to explore."
-		/>
+		<Banner t="cool" title="This account is empty" meta="Set up your first organization to begin." />
 		<Row href="/onboarding/welcome" title="Set up this account" trailing="›" />
-		<Row href="/settings/account/data/sample" title="Load sample data" trailing="›" />
 	{/if}
-
-	{#if !live}
-		<Row href="/settings/integrations" title="Integrations" meta="Not built yet" trailing="›" />
-	{/if}
-	<Row
-		t="ai"
-		href="/settings/ai"
-		title="AI & privacy"
-		meta="What Chief may do without you"
-		trailing="›"
-	/>
-	<Row href="/settings/help" title="Help" meta="Quick Jot, and how to reach us" trailing="›" />
-	<Row
-		href="/settings/account"
-		title="Account & legal"
-		meta="Profile, your records, your data"
-		trailing="›"
-	/>
 	<Row
 		t="ai"
 		href="/jot/rules"
 		title="Jot placement rules"
 		meta="What Chief learned from you"
+		trailing="›"
+	/>
+	{#if live}<ImportLink />{/if}
+	<Row href="/settings/account/data/export" title="Export Chief map" meta="Not built yet" trailing="›" />
+	<Row
+		href="/settings/account/data/sample/remove"
+		title="Remove sample data"
+		meta="Takes out only the sample records, never yours"
 		trailing="›"
 	/>
 </Screen>

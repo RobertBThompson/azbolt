@@ -5,7 +5,7 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
-	import { Btn, Blank, Note, SourceNote } from '$lib/kit';
+	import { AddButton, Blank, Note, SourceNote } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
 	import { focusView } from '$lib/focus.js';
 	import { kindLabel, lifeRuleRows, ruleSpheres } from '$lib/liferules.js';
@@ -36,8 +36,10 @@
 <svelte:head><title>Rules · Chief</title></svelte:head>
 
 <Screen>
-	<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/rules" />
-	<Btn t="cool" href="/work/rules/new" label="New rule" />
+	<div class="lens-top">
+		<LensSwitch label="Action view" items={ACTION_LENSES} at="/work/rules" />
+		<AddButton href="/work/rules/new" label="New rule" />
+	</div>
 	{#each focused as r (r.id)}
 		<article class="item">
 			<a class="name" href="/work/rules/{r.id}">{r.title}</a>
