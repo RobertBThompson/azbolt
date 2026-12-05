@@ -34,6 +34,10 @@ describe('Kingdom Trail engine', () => {
 			expect(s.choices.length).toBeGreaterThanOrEqual(2);
 			expect(s.lesson && s.setup && s.real.plan).toBeTruthy();
 			for (const c of s.choices) {
+				if (c.negotiate) {
+					expect(s.table?.issues.length).toBeGreaterThan(0);
+					continue;
+				}
 				const fx = [c.effects, c.then, c.else].filter(Boolean);
 				expect(fx.length).toBeGreaterThan(0);
 				for (const e of fx) if (e?.queue) expect(ids.has(e.queue.id)).toBe(true);
@@ -101,5 +105,18 @@ describe('Kingdom Trail engine', () => {
 		expect(plan.purpose).toMatch(/Never change where money goes/);
 		expect(plan.paragraphs.filter((p) => p.section === 'goals')).toHaveLength(2);
 		expect(riseOf(run).total).toBeGreaterThan(0);
+	});
+});
+
+import { mirrorFrom } from './mirror.js';
+describe('the mirror start', () => {
+	it('copies the book into a separate run, money as cash', () => {
+		const m = mirrorFrom();
+		expect(m.orgs[0].id).toBe('me');
+		expect(m.assets.every((a) => a.id.startsWith('m-'))).toBe(true);
+		const run = newRun('mirror', 'real', 1, '', { ...m, inMonthly: 4000, outMonthly: 3000 });
+		expect(run.start).toBe('mirror');
+		expect(run.cash).toBe(m.cash);
+		expect(ledger(run).worth).toBe(m.assets.reduce((n, a) => n + a.worth, 0));
 	});
 });
