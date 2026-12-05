@@ -8,6 +8,10 @@
 	 *   4. "Push that to an endeavor or create an asset which will begin
 	 *      to get acted upon." It goes to an organization, never straight
 	 *      to the sphere, and the paragraph shows what it became.
+	 *
+	 * A plan made by Kingdom Trail's Make it real says so, with how many of
+	 * its near-term goals are done. All done is Proven, and the game then
+	 * gives that scenario more strength in every run (game/proven.js).
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, ConfirmDelete, Field, Select, SectionHead, SourceNote } from '$lib/kit';
@@ -19,6 +23,9 @@
 	import { sphereOf } from '$lib/spheres.js';
 	import { status, work } from '$lib/state.svelte.js';
 	import { addParagraph, pushParagraph, removeParagraph, removePlan, savePlan } from '$lib/live.js';
+	import { endeavorStateOf } from '$lib/tasks.js';
+	import { progressOf, scenarioOfPlan } from '$lib/game/proven.js';
+	import { scenarioById } from '$lib/game/scenarios.js';
 
 	const id = $derived(String($page.params.id ?? ''));
 	const plan = $derived(work.plans[id]);
@@ -26,6 +33,9 @@
 	const live = $derived(status.source === 'live');
 	const sphereLabel = $derived(plan?.sphere ? capsName(sphereOf(plan.sphere).name) : 'All spheres');
 	const target = $derived(plan ? planOrg(plan, book) : '');
+	// Made from the game: which scenario, and how close to Proven.
+	const fromGame = $derived(plan ? scenarioById(scenarioOfPlan(plan) ?? '') : null);
+	const progress = $derived(plan && fromGame ? progressOf(plan, work.endeavors, book.assets) : null);
 	const orgChoices = $derived(
 		plan
 			? [
@@ -97,6 +107,23 @@
 		<Field label="Purpose" lines={2} placeholder="One or two sentences" bind:value={purpose} />
 		<Btn t="warm" primary={false} label={busy ? 'Saving…' : saved ? 'Saved' : 'Save'} onclick={saveBasics} disabled={!title.trim() || busy} />
 
+		{#if fromGame && progress}
+			<section class="game" class:proven={progress.proven} aria-label="From Kingdom Trail">
+				<p class="game-h">{progress.proven ? '✓ Proven' : 'From Kingdom Trail'} · {fromGame.title}</p>
+				{#if progress.proven}
+					<p class="game-t">Every near-term goal is done. In the game you now face this scenario stronger, in every run.</p>
+				{:else if progress.total}
+					<p class="game-t">
+						{progress.done} of {progress.total} near-term goals done{progress.pushed < progress.total ? `; ${progress.total - progress.pushed} not pushed yet` : ''}.
+						Push each one to an endeavor and finish it, and the game marks this lesson Proven.
+					</p>
+				{:else}
+					<p class="game-t">Add a near-term goal and push it to an endeavor. When every goal is done, the game marks this lesson Proven.</p>
+				{/if}
+				<a class="game-a" href="/game">Back to Kingdom Trail ›</a>
+			</section>
+		{/if}
+
 		<SectionHead label="Build it out" t="warm" count={plan.paragraphs.length || null} />
 		{#each plan.paragraphs as p (p.id)}
 			<article class="para">
@@ -106,7 +133,8 @@
 					{#if p.pushed}
 						{@const href = p.pushed.kind === 'endeavor' ? `/work/endeavors/${p.pushed.id}` : `/records/assets/${p.pushed.id}`}
 						{@const name = p.pushed.kind === 'endeavor' ? work.endeavors[p.pushed.id]?.name : book.assets[p.pushed.id]?.name}
-						<a class="done" {href}>Pushed to {p.pushed.kind === 'endeavor' ? 'endeavor' : 'asset'}{name ? `: ${name}` : ''} ›</a>
+						{@const finished = p.pushed.kind === 'endeavor' && endeavorStateOf(work.endeavors[p.pushed.id]?.state) === 'done'}
+						<a class="done" {href}>{finished ? '✓ Done: ' : 'Pushed to '}{p.pushed.kind === 'endeavor' ? 'endeavor' : 'asset'}{name ? `: ${name}` : ''} ›</a>
 					{:else}
 						<button type="button" class="push" disabled={busy} onclick={() => push(p.id, 'endeavor')}>Push to an endeavor</button>
 						{#if live}
@@ -219,6 +247,46 @@
 	.done:focus-visible {
 		outline: 2px solid #ffffff;
 		outline-offset: 2px;
+	}
+	.game {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 12px 14px;
+		border-radius: 16px;
+		border: 1.5px solid var(--tone-alert);
+		background: var(--tone-alert-tint);
+	}
+	.game.proven {
+		border-color: #2e8b57;
+		background: color-mix(in srgb, #2e8b57 12%, #ffffff);
+	}
+	.game-h {
+		margin: 0;
+		font-size: 12.5px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--tone-alert-ink);
+	}
+	.game.proven .game-h {
+		color: #2e7a4f;
+	}
+	.game-t {
+		margin: 0;
+		font-size: 14.5px;
+		line-height: 1.45;
+		color: var(--ink);
+	}
+	.game-a {
+		align-self: flex-start;
+		min-height: 36px;
+		display: inline-flex;
+		align-items: center;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		text-decoration: none;
 	}
 	.new {
 		display: flex;

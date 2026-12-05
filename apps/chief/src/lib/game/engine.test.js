@@ -120,3 +120,74 @@ describe('the mirror start', () => {
 		expect(ledger(run).worth).toBe(m.assets.reduce((n, a) => n + a.worth, 0));
 	});
 });
+
+describe("Seattle's twelve", () => {
+	const ids = ['repair-service', 'breakdown', 'late-payment', 'flood', 'partner-equipment', 'exclusive', 'overlap', 'growth-strain', 'title-dispute', 'big-contract', 'family-time', 'gift'];
+
+	it('are all there, with their follow-ups', () => {
+		const have = new Set(SCENARIOS.map((s) => s.id));
+		for (const id of [...ids, 'equipment-dispute', 'locked-in', 'missed-deadline']) expect(have.has(id)).toBe(true);
+		expect(new Set(SCENARIOS.map((s) => s.id)).size).toBe(SCENARIOS.length);
+	});
+
+	it('a repair service is an early opportunity, not a late one', () => {
+		const run = newRun('paycheck', 'real', 2);
+		const seen = new Set();
+		for (let i = 0; i < 60; i++) {
+			run.season = 1 + (i % 8);
+			run.seen = {};
+			seen.add(draw(run)?.id);
+		}
+		expect(seen.has('repair-service')).toBe(true);
+		run.season = 12;
+		for (let i = 0; i < 60; i++) {
+			run.seen = {};
+			expect(draw(run)?.id).not.toBe('repair-service');
+		}
+	});
+
+	it('a gift accepted with its conditions written sits with a family organization', () => {
+		const run = newRun('paycheck', 'real', 6);
+		run.event = 'gift';
+		choose(run, 0);
+		const fam = run.orgs.find((o) => o.role === 'Family');
+		expect(fam).toBeTruthy();
+		const gift = run.assets.find((a) => a.name === 'Inherited workshop and tools');
+		expect(gift?.org).toBe(fam?.id);
+		expect(gift?.worth).toBe(30000);
+	});
+
+	it('training someone names a Manager even when nothing has stalled', () => {
+		const run = newRun('shop', 'real', 6);
+		expect(run.orgs.some((o) => o.id !== 'me' && o.manager)).toBe(false);
+		run.event = 'growth-strain';
+		choose(run, 0);
+		expect(run.orgs.some((o) => o.id !== 'me' && o.manager)).toBe(true);
+	});
+
+	it('a handshake on equipment comes back as a dispute', () => {
+		const run = newRun('side', 'real', 10);
+		run.event = 'partner-equipment';
+		choose(run, 1);
+		expect(run.queue.map((q) => q.id)).toContain('equipment-dispute');
+	});
+
+	it('every negotiation table can reach a deal', async () => {
+		const { offer } = await import('./negotiation.js');
+		for (const s of SCENARIOS.filter((x) => x.table)) {
+			// Try every package; at least one must be accepted without pressure.
+			const t = /** @type {NonNullable<typeof s.table>} */ (s.table);
+			/** @type {number[][]} */
+			let packs = [[]];
+			for (const iss of t.issues) packs = packs.flatMap((p) => iss.options.map((_, j) => [...p, j]));
+			const ok = packs.some((p) => {
+				const run = newRun('shop', 'real', 3);
+				run.event = s.id;
+				choose(run, s.choices.findIndex((c) => c.negotiate));
+				const r = offer(run, p);
+				return Boolean(r && 'outcome' in r && r.outcome !== 'walk');
+			});
+			expect(ok, s.id).toBe(true);
+		}
+	});
+});

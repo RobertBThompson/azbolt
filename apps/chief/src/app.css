@@ -44,6 +44,9 @@
 	--tone-cool-tint: #e8eff8;
 	--tone-clay: #8a4c14; /* committing something of value */
 	--tone-clay-tint: #f8eee2;
+	/* "warm" is the tone name for clay (kit/tone.js). Screens that ask for
+	   --tone-warm by name get the same colour; it was never defined before. */
+	--tone-warm: var(--tone-clay);
 	--tone-ai: #6a4a9e; /* reserved, without exception, for AI moments */
 	--tone-ai-tint: #f0ebf7;
 	--tone-brand: #9a2b3b; /* the mark's wine — identity, not meaning */
