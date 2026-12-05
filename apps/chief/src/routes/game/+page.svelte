@@ -21,6 +21,7 @@
 	import { scenarioById } from '$lib/game/scenarios.js';
 	import { INTERESTS, offer, prepare, prepMoves, walkAway } from '$lib/game/negotiation.js';
 	import { mirrorFrom } from '$lib/game/mirror.js';
+	import { CAMPAIGNS } from '$lib/game/campaigns.js';
 	import { forgetRun, loadRun, readLocal, saveRun } from '$lib/game/store.js';
 	import { onMount } from 'svelte';
 	import {
@@ -28,7 +29,13 @@
 		GAME_NAME,
 		PACES,
 		PROVEN_BONUS,
-		SEASONS,
+		LEVELS,
+		campaignResult,
+		lengthOf,
+		levelsOf,
+		newCampaign,
+		turnLabel,
+		turnsOf,
 		STARTS,
 		choose,
 		draw,
@@ -58,6 +65,10 @@
 	}
 
 	/* ── Start ── */
+	// The trail (20 seasons, a start of your choosing) or a campaign (a set
+	// story, week by week).
+	let pickMode = $state(/** @type {'trail'|'campaign'} */ ('trail'));
+	const CAMPAIGN = CAMPAIGNS.dependable;
 	let pickStart = $state('paycheck');
 	let pickDiff = $state(/** @type {'calm'|'real'|'hard'} */ ('real'));
 	let purpose = $state('');
@@ -74,7 +85,8 @@
 	const num = (/** @type {string} */ v) => Math.max(0, Math.round(Number(String(v).replace(/[^0-9.]/g, '')) || 0));
 	function begin() {
 		const m = mirror ? { ...mirror, inMonthly: num(mirrorIn), outMonthly: num(mirrorOut) } : null;
-		run = newRun(pickStart, pickDiff, Date.now() & 0x7fffffff, purpose, m);
+		const seed = Date.now() & 0x7fffffff;
+		run = pickMode === 'campaign' ? newCampaign(CAMPAIGN.id, pickDiff, seed, purpose) : newRun(pickStart, pickDiff, seed, purpose, m);
 		said = '';
 		result = null;
 		settled = [];
@@ -88,6 +100,10 @@
 	let formName = $state('');
 	const l = $derived(run ? ledger(run) : null);
 	const stages = $derived(run ? stagesOf(run) : null);
+	const lv = $derived(run && !run.campaign ? levelsOf(run) : null);
+	const camp = $derived(run?.campaign ? campaignResult(run) : null);
+	const turn = $derived(run ? (turnsOf(run)?.[run.season - 1] ?? null) : null);
+	const total = $derived(run ? lengthOf(run) : 20);
 	const moves = $derived(run ? movesFor(run) : []);
 	const stalled = $derived(run ? stalledOrgs(run) : []);
 	const fresh = $derived(run ? run.movesLeft === PACES[run.pace].moves : false);
@@ -266,7 +282,7 @@
 	/* ── Words ── */
 	const money = (/** @type {number} */ n) =>
 		`${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
-	const when = (/** @type {number} */ s) => `Year ${Math.ceil(s / 4)}, season ${((s - 1) % 4) + 1}`;
+	const when = (/** @type {number} */ s) => (run ? turnLabel(run, s) : '');
 	const KIND = { natural: 'Natural force', evil: 'Harmful force', good: 'Good organization', inside: 'Inside your Sphere' };
 	const GRADE = { neutralized: 'Neutralized', weathered: 'Weathered', hit: 'A hit: recovery ahead', none: '' };
 	const ROLES = ['Operating', 'Holding', 'Family', 'Service'];
@@ -300,6 +316,28 @@
 			</ol>
 		</section>
 
+		<div class="seg two" role="radiogroup" aria-label="Which game">
+			<button type="button" role="radio" aria-checked={pickMode === 'trail'} onclick={() => (pickMode = 'trail')}>
+				<strong>The trail</strong><span>Five years, season by season; climb five Sphere levels</span>
+			</button>
+			<button type="button" role="radio" aria-checked={pickMode === 'campaign'} onclick={() => (pickMode = 'campaign')}>
+				<strong>A campaign</strong><span>Three months, week by week, one mission</span>
+			</button>
+		</div>
+
+		{#if pickMode === 'campaign'}
+			<section class="surface" aria-label="The campaign">
+				<div class="surface-head"><span class="name">{CAMPAIGN.name}</span><span class="meta">{CAMPAIGN.turns.length} turns</span></div>
+				<div class="surface-body">
+					<p class="setup">{CAMPAIGN.meta}. $1,500 to start, a skill, borrowed tools, and limited time.</p>
+					<p class="setup"><strong>Mission:</strong> {CAMPAIGN.goal}</p>
+					<ol class="turns">
+						{#each CAMPAIGN.turns as t (t.label)}<li><strong>{t.label}</strong> · {t.aim}</li>{/each}
+					</ol>
+					<p class="small">A modest, dependable service and a larger cooperative partnership can both succeed. Growth that breaks promises does not.</p>
+				</div>
+			</section>
+		{:else}
 		<section class="surface" aria-label="Choose a start">
 			<div class="surface-head"><span class="name">Choose a start</span></div>
 			<div class="surface-body">
@@ -317,7 +355,8 @@
 				{/if}
 			</div>
 		</section>
-		{#if mirror}
+		{/if}
+		{#if mirror && pickMode === 'trail'}
 			<section class="surface" aria-label="Your copy">
 				<div class="surface-head"><span class="name">What is copied</span><span class="meta">read only</span></div>
 				<div class="surface-body">
@@ -344,7 +383,7 @@
 		{#if fromGame.length}
 			{@render realWork()}
 		{/if}
-		<Btn t="warm" label="Begin season 1" onclick={begin} disabled={pickStart === 'mirror' && !mirror} />
+		<Btn t="warm" label={pickMode === 'campaign' ? 'Begin week 1' : 'Begin season 1'} onclick={begin} disabled={pickMode === 'trail' && pickStart === 'mirror' && !mirror} />
 		<Note>
 			Amounts are examples for learning, not financial, legal or tax advice. The game never changes your
 			records: only Make it real does, by making a plan you asked for.
@@ -352,12 +391,24 @@
 	{:else if run.ended}
 		<!-- ── END ── -->
 		<header class="hero">
-			<p class="eyebrow">{GAME_NAME} · {when(Math.min(run.season, SEASONS))}</p>
-			<h1>{stages?.established ? 'Your Kingdom stands' : 'The run is over'}</h1>
-			<p class="lede">
-				Net worth {money(l?.net ?? 0)}, from {money(run.startNet)} at the start. Real life continues: what you
-				learned is in the Journal, and any of it can become a real plan.
-			</p>
+			<p class="eyebrow">{GAME_NAME} · {run.campaign ? CAMPAIGNS[run.campaign]?.name : when(Math.min(run.season, total))}</p>
+			{#if camp}
+				<h1>{camp.outcome === 'cooperative' ? 'A cooperative partnership' : camp.outcome === 'dependable' ? 'A dependable service' : 'Not dependable yet'}</h1>
+				<p class="lede">
+					{camp.outcome === 'cooperative'
+						? 'Both organizations came out stronger, and every measure held.'
+						: camp.outcome === 'dependable'
+							? 'Modest, reliable, and yours. Every measure held.'
+							: 'Some measures did not hold. Cash alone cannot make up for them: see below, and try again.'}
+					Cash {money(l?.cash ?? 0)}, {money(l?.inMonthly ?? 0)} a month coming in.
+				</p>
+			{:else}
+				<h1>{(lv?.reached ?? 0) >= 5 ? 'Your Kingdom stands' : lv?.reached ? `Level ${lv.reached}: ${LEVELS[lv.reached - 1].name}` : 'The run is over'}</h1>
+				<p class="lede">
+					Net worth {money(l?.net ?? 0)}, from {money(run.startNet)} at the start. Real life continues: what you
+					learned is in the Journal, and any of it can become a real plan.
+				</p>
+			{/if}
 		</header>
 		{@render standing()}
 		{@render journal()}
@@ -438,7 +489,7 @@
 						</p>
 						<p class="rise-grade g-{grade.grade}">{GRADE[/** @type {keyof typeof GRADE} */ (grade.grade)]}{grade.grade === 'neutralized' ? ': losses halved' : grade.grade === 'hit' ? ': losses are heavier' : ''}</p>
 					</div>
-				{:else}
+				{:else if scenario.kind === 'good'}
 					<p class="friend">Not an enemy. Their rise does not cost yours.</p>
 				{/if}
 				{#if provenHere}
@@ -472,7 +523,7 @@
 			</div>
 		</section>
 		<Btn t="cool" label="Make it real" onclick={() => result && openReal(result)} />
-		<Btn primary={false} label="Close the season's books" onclick={() => close()} />
+		<Btn primary={false} label={run.campaign ? 'Close the books' : "Close the season's books"} onclick={() => close()} />
 	{:else if settled.length}
 		<!-- ── SETTLED ── -->
 		<p class="when">The books for {when(run.season - 1)} are closed</p>
@@ -486,10 +537,11 @@
 	{:else}
 		<!-- ── SEASON ── -->
 		<header class="hero small">
-			<p class="eyebrow">{GAME_NAME} · {run.start === 'mirror' ? 'From your own records' : STARTS.find((s) => s.id === run?.start)?.name}</p>
+			<p class="eyebrow">{GAME_NAME} · {run.campaign ? CAMPAIGNS[run.campaign]?.name : run.start === 'mirror' ? 'From your own records' : STARTS.find((s) => s.id === run?.start)?.name}</p>
 			<h1>{when(run.season)}</h1>
-			<div class="trail" aria-label="Season {run.season} of {SEASONS}">
-				{#each Array.from({ length: SEASONS }, (_, i) => i + 1) as s (s)}
+			{#if turn}<p class="lede">This turn: {turn.aim}.</p>{/if}
+			<div class="trail" style="grid-template-columns: repeat({total}, 1fr)" aria-label="Turn {run.season} of {total}">
+				{#each Array.from({ length: total }, (_, i) => i + 1) as s (s)}
 					<span class:past={s < (run?.season ?? 0)} class:now={s === run?.season}></span>
 				{/each}
 			</div>
@@ -540,7 +592,7 @@
 		{/if}
 
 		<section class="surface" aria-label="Moves">
-			<div class="surface-head"><span class="name">Your moves</span><span class="meta">{run.movesLeft} left this season</span></div>
+			<div class="surface-head"><span class="name">Your moves</span><span class="meta">{run.movesLeft} left this {run.campaign ? 'turn' : 'season'}</span></div>
 			<div class="surface-body">
 				{#each moves as m (m.id)}
 					<button type="button" class="mv" disabled={!m.open || run.movesLeft <= 0} onclick={() => doMove(m.id)}>
@@ -566,7 +618,7 @@
 		{#if said}<p class="said" role="status">{said}</p>{/if}
 		{#if provenSaid}<p class="said" role="status">✓ {provenSaid}</p>{/if}
 
-		<Btn t="warm" label="Face the season" onclick={face} />
+		<Btn t="warm" label={run.campaign ? 'Face what comes' : 'Face the season'} onclick={face} />
 		{@render journal()}
 		<button type="button" class="quiet" onclick={endRun}>End this run</button>
 	{/if}
@@ -601,7 +653,47 @@
 </Screen>
 
 {#snippet standing()}
-	{#if run && stages}
+	{#if run && camp}
+		<section class="surface" aria-label="The mission">
+			<div class="surface-head"><span class="name">The mission</span><span class="meta">{camp.dims.filter((d) => d.done).length} of {camp.dims.length} holding</span></div>
+			<div class="surface-body">
+				{#each camp.dims as d (d.key)}
+					<div class="stage" class:done={d.done}>
+						<span class="tick" aria-hidden="true">{d.done ? '✓' : ''}</span>
+						<span><strong>{d.label}</strong>{#if !d.done}<em>{d.need}</em>{/if}</span>
+					</div>
+				{/each}
+				<p class="counts">Kept {run.counts.kept} · Lifted {run.counts.lifted} · Overcome {run.counts.overcome}</p>
+			</div>
+		</section>
+	{/if}
+	{#if run && lv}
+		<section class="surface" aria-label="Sphere level">
+			<div class="surface-head">
+				<span class="name">{lv.reached ? `Level ${lv.reached}: ${LEVELS[lv.reached - 1].name}` : 'Sphere level'}</span>
+				<span class="meta">{lv.reached} of 5</span>
+			</div>
+			<div class="surface-body">
+				<div class="ladder" aria-hidden="true">
+					{#each lv.levels as x (x.n)}
+						<span class:on={x.n <= lv.reached} class:next={x.n === lv.reached + 1}>{x.n}<em>{x.name}</em></span>
+					{/each}
+				</div>
+				{#if lv.next}
+					<p class="small">To reach level {lv.next.n}, {lv.next.name}: {lv.next.words.charAt(0).toLowerCase() + lv.next.words.slice(1)}</p>
+					{#each lv.next.gates as g (g.label)}
+						<div class="stage" class:done={g.done}>
+							<span class="tick" aria-hidden="true">{g.done ? '✓' : ''}</span>
+							<span><strong>{g.label}</strong></span>
+						</div>
+					{/each}
+				{:else}
+					<p class="setup">Every gate is open. Your Kingdom stands: keep it becoming.</p>
+				{/if}
+			</div>
+		</section>
+	{/if}
+	{#if run && stages && !run.campaign}
 		<section class="surface" aria-label="Establishing your Sphere">
 			<div class="surface-head">
 				<span class="name">Establishing your Sphere</span>
@@ -708,6 +800,51 @@
 	.trail span.now {
 		background: var(--pop);
 		box-shadow: var(--glow-pop);
+	}
+	.seg.two {
+		grid-template-columns: 1fr 1fr;
+	}
+	.turns {
+		margin: 0;
+		padding: 6px 16px 10px 34px;
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--ink-2);
+	}
+	.turns li {
+		border: 0 !important;
+		padding: 1px 0;
+	}
+	.ladder {
+		display: grid !important;
+		grid-template-columns: repeat(5, 1fr);
+		gap: 4px;
+		padding: 12px 16px 6px;
+	}
+	.ladder span {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 6px 2px;
+		border-radius: 10px;
+		background: #ece9f2;
+		font-weight: 800;
+		font-size: 15px;
+		color: var(--ink-3);
+	}
+	.ladder em {
+		font-style: normal;
+		font-size: 11px;
+		font-weight: 600;
+	}
+	.ladder span.on {
+		background: #2e8b57;
+		color: #ffffff;
+	}
+	.ladder span.next {
+		outline: 2px solid var(--pop);
+		color: var(--ink);
 	}
 	.rules ol {
 		margin: 0;

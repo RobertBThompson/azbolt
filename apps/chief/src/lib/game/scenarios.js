@@ -11,6 +11,7 @@
  *               lease true · owedOver n · afterSeason n · runwayUnder n
  *               reputation n · stalled true · pushStreak n · followup true
  *               beforeSeason n · inOver n (Cash In a month)
+ *               campaign true (only in a campaign's set story, campaigns.js)
  *   counterpart  who you deal with (trust is kept per counterpart)
  *   setup, neutralizedBy, lesson
  *   real      what "Make it real" puts into a plan: { plan, tasks[] }
@@ -1269,6 +1270,194 @@ export const SCENARIOS = [
 			{ label: 'Accept it as it is', cost: 'Conditions not written down', effects: { asset: { name: 'Inherited workshop and tools', kind: 'equipment', worth: 30000 }, note: 'Accepted. Nobody wrote down who checks the conditions.' } },
 			{ label: 'Accept, then sell it', cost: 'Breaks the condition; standing falls', effects: { cash: 24000, trust: -2, reputation: -2, note: 'Cash in hand. The family remembers.' } },
 			{ label: 'Decline graciously', cost: 'Nothing', effects: { note: 'Declined graciously. The workshop went to a cousin who teaches.' } }
+		]
+	},
+	/* ── Campaign: Build a dependable service (Seattle) ──────────────── */
+	{
+		id: 'c-buy-lease',
+		title: 'Buy it, rent it, or hand it on',
+		kind: 'inside',
+		force: 'A choice of means',
+		severity: 0,
+		needs: { campaign: true },
+		counterpart: 'Plumber friend',
+		setup: 'A customer wants a drain line cleared: $400 of work. It needs a power auger you do not have. It is $1,800 to buy, $60 a day to rent, or a plumber friend would do it and pass you $150.',
+		neutralizedBy: 'Compare the three before you spend.',
+		lesson: 'Buy what you use every week. Rent what you use now and then. Hand on what others do better.',
+		real: {
+			plan: 'Buy, rent or subcontract',
+			tasks: ['List the tools your jobs need, and how often', 'Price buying, renting and handing on for each', 'Decide by how often you use it, not by wanting it']
+		},
+		choices: [
+			{ label: 'Buy the auger', cost: '$1,800', effects: { cash: -1400, asset: { name: 'Power auger', kind: 'equipment', worth: 1500, org: 'Operating' }, inMonthly: 250, sources: 1, note: 'Yours to keep, and $400 earned. It pays only if drain jobs keep coming.' } },
+			{ label: 'Rent it for the day', cost: '$60', path: 'strong', effects: { cash: 340, counts: { kept: 1 }, note: '$400 in, $60 out, and the customer served. Now you know what a drain job takes.' } },
+			{ label: 'Hand the job to your plumber friend', cost: 'You keep $150', path: 'strong', effects: { cash: 150, trust: 1, allies: 1, counts: { lifted: 1 }, note: 'The customer was served well, and your friend will send work back.' } },
+			{ label: 'Turn it down', cost: 'Nothing', effects: { note: 'Turned down. The customer found someone else.' } }
+		]
+	},
+	{
+		id: 'c-first-job',
+		title: 'Your first written agreement',
+		kind: 'inside',
+		force: 'Promised and received',
+		severity: 0,
+		needs: { campaign: true },
+		counterpart: 'Landlord',
+		setup: 'A landlord asks you to fix up a rental between tenants: $1,200 of work over two weeks, paid at the end. They own four more rentals.',
+		neutralizedBy: 'Write down what is promised, then track what arrives.',
+		lesson: 'A promise is not a receipt. Count money when it arrives, not when it is promised.',
+		real: {
+			plan: 'Agreements and receipts',
+			tasks: ['Write a one-page agreement: the work, the price, the dates, the payment', 'Ask for a deposit on larger jobs', 'Record each payment when it arrives, apart from what is promised']
+		},
+		choices: [
+			{
+				label: 'Write it down, with half up front',
+				cost: 'They may push back',
+				path: 'strong',
+				if: { trust: 0 },
+				then: { cash: 1200, inMonthly: 300, proof: 10, trust: 1, counts: { kept: 1 }, flag: 'deposits', note: 'Signed: $600 up front, $600 on completion, and both arrived. The landlord wants you for the next rental.' },
+				else: { cash: 600, note: 'They would only pay at the end. Half has arrived.' }
+			},
+			{ label: 'Shake hands, paid at the end', cost: 'Nothing written', effects: { cash: 600, note: 'The work is done. $600 has arrived; the other $600 is “coming”. Promised is not received.' } },
+			{ label: 'Take only what you can finish this week', cost: 'A $400 piece of it', effects: { cash: 400, counts: { kept: 1 }, note: 'Small, finished and paid. The landlord noticed.' } }
+		]
+	},
+	{
+		id: 'c-late',
+		title: 'Paid “next week”, again',
+		kind: 'natural',
+		force: 'Late payment',
+		severity: 1,
+		needs: { campaign: true },
+		counterpart: 'Customer',
+		setup: 'A customer still owes $650 from two weeks ago. You have supplies to buy for Monday and your own bills on Friday.',
+		neutralizedBy: 'A reserve, written terms, and a calm conversation.',
+		lesson: 'Promised money is not received money. Keep a reserve so a late payer cannot stop your work.',
+		real: {
+			plan: 'Collections and reserve',
+			tasks: ['Write payment terms on every invoice', 'Set a reserve target of a month of costs', 'Agree a plan with any customer who is late']
+		},
+		table: {
+			position: 'Paid next week, no date given',
+			interests: ['cash', 'relationship'],
+			theirWalk: 1,
+			yourWalk: 0,
+			close: { cash: 650 },
+			issues: [
+				{
+					id: 'schedule',
+					label: 'Schedule',
+					options: [
+						{ label: 'All of it by Friday', you: 2, them: -2 },
+						{ label: 'Half now, half in two weeks', you: 1, them: 1, serves: 'cash' },
+						{ label: 'Three weekly payments', you: 0, them: 2, serves: 'cash' }
+					]
+				},
+				{
+					id: 'future',
+					label: 'Future work',
+					options: [
+						{ label: 'No more work until paid', you: 1, them: -1 },
+						{ label: 'Keep working, with a deposit on new jobs', you: 1, them: 1, serves: 'relationship', fx: { flag: 'deposits', inMonthly: 150 } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down with the customer', cost: 'Prepare, then make an offer', negotiate: true },
+			{
+				label: 'Carry it on your reserve and wait',
+				cost: 'Works with a month of runway',
+				path: 'strong',
+				if: { runway: 1 },
+				then: { cash: 650, counts: { kept: 1 }, note: 'Your reserve carried you. They paid the next week.' },
+				else: { cash: 400, note: 'Too thin to wait. You sold the bill to a friend for less.' }
+			},
+			{ label: 'Post about them online', cost: 'Pressure', path: 'pressure', effects: { cash: 650, trust: -2, reputation: -1, note: 'They paid. Others saw the post and wondered what you would say about them.' } }
+		]
+	},
+	{
+		id: 'c-breakdown',
+		title: 'The borrowed saw quits mid-job',
+		kind: 'natural',
+		force: 'Breakdown',
+		severity: 2,
+		needs: { campaign: true },
+		counterpart: 'Tool owner',
+		setup: 'Halfway through a deck repair, the table saw you borrow burns out its motor. A new motor is $380. The customer wants the deck by Saturday.',
+		neutralizedBy: 'A small upkeep reserve, a written upkeep agreement, and someone to call.',
+		lesson: 'Whoever uses a tool should know who fixes it, before it breaks.',
+		real: {
+			plan: 'Upkeep and backup',
+			tasks: ['Write who repairs shared tools and how the cost is split', 'Set a small monthly upkeep reserve', 'Name a rental shop for backup']
+		},
+		choices: [
+			{ label: 'Replace the motor and tell the owner', cost: '$380', path: 'strong', effects: { cash: -380, trust: 1, counts: { kept: 1 }, note: 'The saw went back better than it came. The owner noticed.' } },
+			{ label: 'Rent a saw and finish on time', cost: '$90; his saw stays broken', effects: { cash: -90, trust: -1, counts: { kept: 1 }, note: 'The deck was done Saturday. The owner found his saw broken.' } },
+			{
+				label: 'Ask the owner to split the repair',
+				cost: 'Needs his trust',
+				if: { trust: 1 },
+				then: { cash: -190, trust: 1, note: 'He split it gladly: “You have been good to my tools.”' },
+				else: { cash: -380, note: 'He did not know you well enough to split it. You paid it all.' }
+			},
+			{ label: 'Tell the customer it will be next week', cost: 'A promise missed', effects: { cash: -380, reputation: -1, inMonthly: -0.1, note: 'Fixed, but late. The customer will think twice.' } }
+		]
+	},
+	{
+		id: 'c-partnership',
+		title: 'Two services, one stronger',
+		kind: 'good',
+		force: 'Partner organization',
+		severity: 0,
+		needs: { campaign: true },
+		counterpart: 'Neighbor provider',
+		setup: 'The provider across town has more calls than hands, and you have hands to spare on weekends. They propose working together.',
+		neutralizedBy: 'Not an enemy. Their rise does not cost yours.',
+		lesson: 'A partnership grows both organizations when each does what it does best and the terms are written.',
+		real: {
+			plan: 'Service partnership',
+			tasks: ['Write what each side does, and on which days', 'Agree how jobs, money and complaints pass between you', 'Review it after a month']
+		},
+		table: {
+			position: 'You take their overflow at their rates; they keep the customers',
+			interests: ['volume', 'certainty'],
+			theirWalk: 2,
+			yourWalk: 1,
+			close: { sources: 1, becoming: 2, flag: 'partnered', counts: { aligned: 1 } },
+			issues: [
+				{
+					id: 'work',
+					label: 'The work',
+					options: [
+						{ label: 'Their overflow, any day', you: -1, them: 2, serves: 'volume', fx: { inMonthly: 600 } },
+						{ label: 'Their overflow on weekends, in your skills', you: 1, them: 1, serves: 'volume', fx: { inMonthly: 450 } }
+					]
+				},
+				{
+					id: 'customers',
+					label: 'The customers',
+					options: [
+						{ label: 'They keep them all', you: -1, them: 1 },
+						{ label: 'Whoever does the work keeps the customer', you: 1, them: -1, fx: { inMonthly: 150 } },
+						{ label: 'A shared list; each refers what the other does best', you: 1, them: 1, serves: 'volume', fx: { inMonthly: 100, counts: { lifted: 1 } } }
+					]
+				},
+				{
+					id: 'terms',
+					label: 'Terms',
+					options: [
+						{ label: 'A handshake', you: 0, them: 0 },
+						{ label: 'One page, reviewed after a month', you: 1, them: 1, serves: 'certainty', fx: { proof: 5, counts: { kept: 1 } } }
+					]
+				}
+			]
+		},
+		choices: [
+			{ label: 'Sit down and shape the partnership', cost: 'Prepare, then make an offer', negotiate: true },
+			{ label: 'Stay small and dependable', cost: 'No partnership', path: 'strong', effects: { counts: { kept: 1 }, note: 'You kept your size and every promise. That is a success too.' } },
+			{ label: 'Hire a helper and take all their overflow', cost: '$600 a month for a helper', effects: { outMonthly: 600, inMonthly: 900, sources: 1, note: 'Bigger and busier, and stretched thin.' } }
 		]
 	}
 ];

@@ -169,6 +169,7 @@ export function offer(run, picks, opt = {}) {
 	}
 	notes.unshift(`Agreed: ${w.chosen.map((o) => o.label).join('; ')}.`);
 	const applied = applyEffects(run, s, fx, { grade: 'none', path: opt.press ? 'pressure' : 'strong', strong: !opt.press });
+	if (outcome === 'winwin') run.flags.winwin = true; // level 3 asks for one
 	const entry = finish(run, s, `Negotiated: ${w.chosen.map((o) => o.label).join('; ')}`, opt.press ? 'pressure' : 'negotiated', 'none', [...notes, ...applied.filter((n) => !notes.includes(n))]);
 	return { entry, outcome };
 }

@@ -21,9 +21,12 @@
  */
 import { SCENARIOS, scenarioById } from './scenarios.js';
 import { gameMarker } from './proven.js';
+import { CAMPAIGNS, CAMPAIGN_RESERVE } from './campaigns.js';
 
 export const GAME_NAME = 'Kingdom Trail';
 export const SEASONS = 20;
+
+const usd = (/** @type {number} */ n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 /* ── Chance, kept in the run so every run can be replayed ────────────── */
 
@@ -46,7 +49,7 @@ export function rand(run) {
 /**
  * @typedef {{ id: string, name: string, kind: string, worth: number, start: number, org: string, leased?: boolean }} Asset
  * @typedef {{ id: string, name: string, balance: number, payment: number, lease?: boolean }} Debt
- * @typedef {{ id: string, name: string, role: string, manager: boolean, last: number }} Org
+ * @typedef {{ id: string, name: string, role: string, manager: boolean, last: number, parent?: string }} Org
  * @typedef {{ season: number, id: string, title: string, choice: string, path: string, grade: string, notes: string[], lesson: string, plan?: string }} Entry
  * @typedef {{
  *   v: 1, start: string, difficulty: 'calm'|'real'|'hard', seed: number, rng: number,
@@ -58,7 +61,7 @@ export function rand(run) {
  *   slow: { pct: number, seasons: number }[], queue: { id: string, at: number }[], flags: Record<string, boolean>,
  *   seen: Record<string, number>, journal: Entry[], event: string|null, goal: string, purpose: string,
  *   table?: import('./negotiation.js').Table|null,
- *   proven?: string[],
+ *   proven?: string[], level?: number, campaign?: string,
  *   startNet: number, ended: boolean
  * }} Run
  */
@@ -205,6 +208,53 @@ export function newRun(startId, difficulty = 'real', seed = Date.now(), purpose 
 	return run;
 }
 
+/**
+ * A new campaign run: a fixed story (campaigns.js), turn by turn.
+ * @param {string} id @param {'calm'|'real'|'hard'} difficulty @param {number} seed @param {string} [purpose]
+ * @returns {Run}
+ */
+export function newCampaign(id, difficulty = 'real', seed = Date.now(), purpose = '') {
+	const c = CAMPAIGNS[id] ?? CAMPAIGNS.dependable;
+	const run = newRun('mirror', difficulty, seed, purpose, c.build());
+	run.start = c.id;
+	run.campaign = c.id;
+	run.goal = c.goal;
+	return run;
+}
+
+/** The campaign's turns, or null on the trail. @param {Run} run */
+export const turnsOf = (run) => (run.campaign ? (CAMPAIGNS[run.campaign]?.turns ?? null) : null);
+/** How many turns the run has. @param {Run} run */
+export const lengthOf = (run) => turnsOf(run)?.length ?? SEASONS;
+/** One turn's name: "Week 2", or "Year 1, season 3" on the trail. @param {Run} run @param {number} [n] */
+export function turnLabel(run, n = run.season) {
+	const t = turnsOf(run);
+	if (t) return t[Math.max(0, Math.min(t.length, n) - 1)]?.label ?? '';
+	return `Year ${Math.ceil(n / 4)}, season ${((n - 1) % 4) + 1}`;
+}
+/** Months a turn closes on the books. @param {Run} run */
+const monthsOf = (run) => turnsOf(run)?.[run.season - 1]?.months ?? 3;
+
+/**
+ * How a campaign stands on Seattle's measures. Each needs a minimum;
+ * cash alone cannot make up for a broken commitment. A modest dependable
+ * service and a larger cooperative partnership both succeed.
+ * @param {Run} run
+ */
+export function campaignResult(run) {
+	const l = ledger(run);
+	const pressured = run.journal.some((e) => e.path === 'pressure');
+	const dims = [
+		{ key: 'reliable', label: 'Reliable service', done: !pressured && run.counts.kept >= 3, need: 'Keep three promises or more, and use no pressure' },
+		{ key: 'reserve', label: 'A reserve kept', done: l.cash >= CAMPAIGN_RESERVE, need: `Keep at least ${usd(CAMPAIGN_RESERVE)} in hand` },
+		{ key: 'growth', label: 'The organization grew', done: run.sources >= 2 || l.inMonthly >= 1200, need: 'A second source of revenue, or $1,200 a month coming in' },
+		{ key: 'trust', label: 'Commitments honored', done: Object.values(run.trust).every((t) => t >= 0) && run.reputation >= 2, need: 'No relationship or standing left worse than you found it' }
+	];
+	const met = dims.every((d) => d.done);
+	const outcome = !met ? 'not-yet' : run.flags.partnered ? 'cooperative' : 'dependable';
+	return { dims, met, outcome };
+}
+
 /* ── Reading the run ─────────────────────────────────────────────────── */
 
 const payments = (/** @type {Run} */ run) => run.debts.reduce((n, d) => n + d.payment, 0);
@@ -266,7 +316,7 @@ export function gradeOf(run, severity, id = null) {
 /** Organizations other than you. @param {Run} run */
 const ownOrgs = (run) => run.orgs.filter((o) => o.id !== 'me');
 /** Stalled: an organization that neither became nor overcame for two seasons. @param {Run} run */
-export const stalledOrgs = (run) => ownOrgs(run).filter((o) => run.season - o.last >= 3);
+export const stalledOrgs = (run) => (run.campaign ? [] : ownOrgs(run).filter((o) => run.season - o.last >= 3));
 
 /**
  * Robert's order for establishing a sphere: organizations formed, then
@@ -307,6 +357,71 @@ export function stagesOf(run) {
 	return { stages: st, established };
 }
 
+/* ── Sphere levels (Donald): gates, never net worth alone ────────────── */
+
+export const LEVELS = [
+	{ name: 'Homestead', words: 'Solvent, with a reserve, and everything held by an organization.' },
+	{ name: 'Trade', words: 'Organizations with roles, a productive asset, and someone besides you to manage.' },
+	{ name: 'Enterprise', words: 'Several organizations, several sources, and a deal where both sides won.' },
+	{ name: 'Domain', words: 'An organization that owns an organization, proof behind it all, and a hard force come through.' },
+	{ name: 'Kingdom', words: 'Aligned and becoming, with allies risen beside you and a successor named.' }
+];
+
+/**
+ * The five Sphere levels and their gates. A level is reached when its own
+ * gates hold and the one below has been reached; once reached it stays
+ * (a hard season does not take it back). Net worth is one gate among many.
+ * @param {Run} run
+ */
+export function levelsOf(run) {
+	const orgs = ownOrgs(run);
+	const l = ledger(run);
+	const valued = run.assets.filter((a) => a.worth > 0);
+	const productive = valued.some((a) => a.org !== 'me' && ['equipment', 'vehicle', 'land', 'inventory', 'contract'].includes(a.kind));
+	// Donald's "five times the start", capped so a large start is not hopeless.
+	const target = run.startNet > 0 ? Math.min(run.startNet * 5, run.startNet + 100000) : run.startNet + 100000;
+	const holders = orgs.filter((o) => run.assets.some((a) => a.org === o.id && a.worth > 0));
+	const stalled = stalledOrgs(run);
+	/** @type {[string, unknown][][]} */
+	const gates = [
+		[
+			['Cash at or above zero', l.cash >= 0],
+			['Three months of runway', l.runway >= 3],
+			['Every asset held by an organization', valued.length > 0 && valued.every((a) => a.org !== 'me')]
+		],
+		[
+			['Two organizations besides you, each with a role', orgs.length >= 2],
+			['A productive asset held by an organization', productive],
+			['A Manager named besides you', orgs.some((o) => o.manager)]
+		],
+		[
+			['Three organizations, none stalled', orgs.length >= 3 && !stalled.length],
+			['Two or more sources of revenue', run.sources >= 2],
+			['A win-win agreement at a negotiation table', run.flags.winwin],
+			[`Net worth of ${usd(target)} or more`, l.net >= target]
+		],
+		[
+			['An organization owned by your holding organization', orgs.some((o) => o.parent)],
+			['Proof of 80% or more', run.proof >= 80],
+			['Came through a severity-4 force still standing', run.flags.survived4],
+			['A Manager besides you wherever assets are held', holders.length > 0 && holders.every((o) => o.manager)]
+		],
+		[
+			['All four stages of your Sphere done', stagesOf(run).stages.every((x) => x.done)],
+			['Every organization became something in the last year', orgs.length > 0 && orgs.every((o) => run.season - o.last < 4)],
+			['Three allies who rose alongside you', run.counts.lifted >= 3 && run.allies >= 3],
+			['Beneficiaries and a successor named', run.flags.succession]
+		]
+	];
+	const levels = LEVELS.map((lv, i) => {
+		const g = gates[i].map(([label, done]) => ({ label, done: Boolean(done) }));
+		return { n: i + 1, name: lv.name, words: lv.words, gates: g, done: g.every((x) => x.done) };
+	});
+	let reached = Math.max(0, Math.min(5, run.level ?? 0));
+	while (reached < levels.length && levels[reached].done) reached += 1;
+	return { levels, reached, next: levels[reached] ?? null };
+}
+
 /* ── Moves (up to two a season; three at Push, one at Conserve) ──────── */
 
 export const PACES = {
@@ -327,7 +442,11 @@ export function movesFor(run) {
 	const unmanaged = orgs.find((o) => !o.manager);
 	const idle = run.assets.find((a) => (a.kind === 'equipment' || a.kind === 'land') && !a.leased);
 	const biggest = [...run.debts].filter((d) => d.balance > 0).sort((a, b) => b.balance - a.balance)[0];
-	return [
+	const holding = orgs.find((o) => o.role === 'Holding');
+	const nestable = holding ? orgs.find((o) => o !== holding && !o.parent) : null;
+	// A three-month campaign has no use for a holding structure or a will.
+	const skip = run.campaign ? ['nest', 'succession'] : [];
+	return /** @type {{ id: string, label: string, meta: string, open: boolean }[]} */ ([
 		{ id: 'form', label: 'Form an organization', meta: orgs.length >= 4 ? 'Four is plenty to align for now' : 'A filing fee of $400. Choose its role next.', open: run.cash >= 400 && orgs.length < 4 },
 		{ id: 'align', label: 'Put an asset under an organization', meta: loose ? `${loose.name} is held by you personally` : 'Every asset already sits with an organization', open: Boolean(loose && orgs.length) },
 		{ id: 'manager', label: 'Name a Manager', meta: unmanaged ? `${unmanaged.name} has no Manager besides you` : 'Every organization has one', open: Boolean(unmanaged) },
@@ -338,8 +457,20 @@ export function movesFor(run) {
 		{ id: 'lease', label: 'Lease out an idle asset', meta: idle ? `${idle.name}: you stay Owner, it earns` : 'Nothing idle to lease', open: Boolean(idle) },
 		{ id: 'paydown', label: 'Pay down debt', meta: biggest ? `$1,000 off ${biggest.name}` : 'Nothing owed', open: Boolean(biggest && run.cash >= 1000) },
 		{ id: 'help', label: 'Help a good organization rise', meta: '$500, given where it counts', open: run.cash >= 500 },
+		{
+			id: 'nest',
+			label: 'Put an organization under your holding organization',
+			meta: !holding ? 'Form a Holding organization first' : nestable ? `${nestable.name} would be owned by ${holding.name}` : 'Each one already sits under it',
+			open: Boolean(holding && nestable)
+		},
+		{
+			id: 'succession',
+			label: 'Name beneficiaries and a successor',
+			meta: run.flags.succession ? 'Named. Review it when your family changes' : 'About $600 for the documents. Who carries it on, and who it serves',
+			open: !run.flags.succession && run.cash >= 600
+		},
 		{ id: 'bridge', label: 'Ask your lender for a bridge loan', meta: run.cash < 0 ? '$5,000 now, about $250 a month after' : 'Only when cash runs short', open: run.cash < 0 && !run.debts.some((d) => d.id.startsWith('bridge')) }
-	];
+	]).filter((m) => !skip.includes(m.id));
 }
 
 /**
@@ -431,6 +562,23 @@ export function move(run, id, opt = {}) {
 			run.debts.push({ id: `bridge-${run.season}`, name: 'Bridge loan', balance: 5000, payment: 250 });
 			said = 'A bridge loan of $5,000 from your lender. Talking before it got worse kept the terms fair.';
 			break;
+		case 'nest': {
+			const orgs = ownOrgs(run);
+			const holding = /** @type {Org} */ (orgs.find((o) => o.role === 'Holding'));
+			const o = /** @type {Org} */ (orgs.find((x) => x !== holding && !x.parent));
+			o.parent = holding.id;
+			run.counts.aligned += 1;
+			touch(holding.id);
+			touch(o.id);
+			said = `${o.name} is now owned by ${holding.name}. You own the holding organization.`;
+			break;
+		}
+		case 'succession':
+			run.cash -= 600;
+			run.flags.succession = true;
+			run.counts.kept += 1;
+			said = 'Beneficiaries and a successor are named. What you build can outlast you.';
+			break;
 		case 'help':
 			run.cash -= 500;
 			run.reputation += 1;
@@ -455,7 +603,7 @@ export function setPace(run, pace) {
 /** @param {Run} run @param {import('./scenarios.js').Scenario} s */
 function eligible(run, s) {
 	const n = s.needs ?? {};
-	if (n.followup) return false;
+	if (n.followup || n.campaign) return false;
 	if (run.seen[s.id] !== undefined && run.season - run.seen[s.id] < 6) return false;
 	const l = ledger(run);
 	if (n.assetKind && !run.assets.some((a) => a.kind === n.assetKind && a.worth > 0)) return false;
@@ -480,6 +628,14 @@ function eligible(run, s) {
  * @returns {import('./scenarios.js').Scenario|null}
  */
 export function draw(run) {
+	// A campaign's story is set: each turn has its scenario.
+	const turns = turnsOf(run);
+	if (turns) {
+		const t = turns[run.season - 1];
+		const s = t ? scenarioById(t.event) : null;
+		run.event = s && run.seen[s.id] !== run.season ? s.id : null;
+		return run.event ? s : null;
+	}
 	const due = run.queue.find((q) => q.at <= run.season);
 	if (due) {
 		run.queue = run.queue.filter((q) => q !== due);
@@ -625,6 +781,8 @@ export function applyEffects(run, s, e, how) {
  */
 export function finish(run, s, label, path, grade, notes) {
 	run.seen[s.id] = run.season;
+	// Level 4 asks that you have come through a severity-4 force standing.
+	if (s.severity >= 4 && grade !== 'hit' && path !== 'pressure') run.flags.survived4 = true;
 	run.event = null;
 	run.table = null;
 	/** @type {Entry} */
@@ -647,12 +805,13 @@ export function settle(run) {
 	const conserve = run.pace === 'conserve' ? 0.92 : 1;
 	const inM = cashIn(run);
 	const outM = Math.round(run.outMonthly * conserve) + payments(run);
-	const net = (inM - outM) * 3;
-	run.cash += net;
-	said.push(`Three months: $${(inM * 3).toLocaleString('en-US')} in, $${(outM * 3).toLocaleString('en-US')} out.`);
+	const months = monthsOf(run);
+	run.cash += Math.round((inM - outM) * months);
+	const span = months === 3 ? 'Three months' : months === 1 ? 'The month' : months === 0.5 ? 'Two weeks' : months === 0.25 ? 'The week' : `${months} months`;
+	said.push(`${span}: ${usd(inM * months)} in, ${usd(outM * months)} out.`);
 	for (const d of run.debts) {
 		if (d.lease || d.balance <= 0) continue;
-		d.balance = Math.max(0, Math.round(d.balance - d.payment * 3 * 0.8));
+		d.balance = Math.max(0, Math.round(d.balance - d.payment * months * 0.8));
 		if (d.balance === 0) {
 			run.counts.kept += 1;
 			said.push(`${d.name} is paid off.`);
@@ -662,14 +821,20 @@ export function settle(run) {
 	for (const a of run.assets) {
 		if (!a.worth) continue;
 		const drift = a.kind === 'land' ? 0.01 : a.kind === 'vehicle' || a.kind === 'equipment' ? -0.02 - rand(run) * 0.02 : (rand(run) - 0.5) * 0.04;
-		a.worth = Math.max(0, Math.round(a.worth * (1 + drift)));
+		a.worth = Math.max(0, Math.round(a.worth * (1 + (drift * months) / 3)));
 	}
 	run.slow = run.slow.map((s) => ({ ...s, seasons: s.seasons - 1 })).filter((s) => s.seasons > 0);
 	run.pushStreak = run.pace === 'push' ? run.pushStreak + 1 : 0;
 	if (run.cash < 0) said.push('Hard winter: cash is below zero. Talk to lenders, lease or sell an asset, or cut to Conserve.');
-	for (const o of stalledOrgs(run)) said.push(`${o.name} has stalled: no becoming or overcoming for two seasons.`);
+	if (!run.campaign) for (const o of stalledOrgs(run)) said.push(`${o.name} has stalled: no becoming or overcoming for two seasons.`);
+	// A new Sphere level, once its gates hold (the trail only).
+	if (!run.campaign) {
+		const { reached } = levelsOf(run);
+		for (let n = (run.level ?? 0) + 1; n <= reached; n++) said.push(`Level ${n} reached: ${LEVELS[n - 1].name}. ${LEVELS[n - 1].words}`);
+		run.level = Math.max(run.level ?? 0, reached);
+	}
 	run.season += 1;
-	if (run.season > SEASONS) run.ended = true;
+	if (run.season > lengthOf(run)) run.ended = true;
 	run.movesLeft = PACES[run.pace].moves;
 	return said;
 }
