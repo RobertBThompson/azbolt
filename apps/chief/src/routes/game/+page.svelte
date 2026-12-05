@@ -18,6 +18,8 @@
 	import { scenarioById } from '$lib/game/scenarios.js';
 	import { INTERESTS, offer, prepare, prepMoves, walkAway } from '$lib/game/negotiation.js';
 	import { mirrorFrom } from '$lib/game/mirror.js';
+	import { forgetRun, loadRun, readLocal, saveRun } from '$lib/game/store.js';
+	import { onMount } from 'svelte';
 	import {
 		DIFFICULTY,
 		GAME_NAME,
@@ -39,24 +41,15 @@
 		stalledOrgs
 	} from '$lib/game/engine.js';
 
-	const KEY = 'chief.game.run.v1';
-	/** @returns {import('$lib/game/engine.js').Run|null} */
-	function load() {
-		try {
-			const t = localStorage.getItem(KEY);
-			return t ? JSON.parse(t) : null;
-		} catch {
-			return null;
-		}
-	}
-	let run = $state(load());
+	// Kept on this device, and in your account once wave 25 is applied
+	// (store.js), so a run follows you between devices.
+	let run = $state(readLocal());
+	onMount(async () => {
+		const found = await loadRun();
+		if (found && (!run || (found.savedAt ?? 0) > (run.savedAt ?? 0))) run = found;
+	});
 	function save() {
-		try {
-			if (run) localStorage.setItem(KEY, JSON.stringify($state.snapshot(run)));
-			else localStorage.removeItem(KEY);
-		} catch {
-			// Private browsing: the run lasts while the page is open.
-		}
+		saveRun(run ? /** @type {any} */ ($state.snapshot(run)) : null);
 	}
 
 	/* ── Start ── */
@@ -191,10 +184,11 @@
 		save();
 	}
 	function fresh_start() {
+		const was = run ? /** @type {any} */ ($state.snapshot(run)) : null;
 		run = null;
 		settled = [];
 		result = null;
-		save();
+		void forgetRun(was);
 	}
 
 	/* ── Make it real ── */

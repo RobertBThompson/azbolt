@@ -172,6 +172,11 @@ cd C:\dev\pocketbase\chief7171
   Way back: the fields are removed and the rules restored from
   `chief_wave24.json`.
 
+- `1794607500_chief_wave25.js` (in `pending/`): `game_runs`, one row per
+  Kingdom Trail run (owner, start, season, ended, and the run itself as
+  JSON). Owner-only rules. Game figures only: nothing in it is or points at
+  a real record. Way back: the collection is dropped.
+
 New waves can wait in `pending/` until they have been tried on a copy of
 the data. To apply one, back up `pb_data`, move the file into
 `pb_migrations/` and restart PocketBase.
