@@ -191,3 +191,126 @@ describe("Seattle's twelve", () => {
 		}
 	});
 });
+
+import { CAMPAIGNS } from './campaigns.js';
+import { LEVELS, campaignResult, lengthOf, levelsOf, newCampaign, turnLabel } from './engine.js';
+import { offer } from './negotiation.js';
+
+describe('Sphere levels', () => {
+	it('starts below level 1, and the first gates are named', () => {
+		const run = newRun('paycheck', 'real', 1);
+		const lv = levelsOf(run);
+		expect(lv.reached).toBe(0);
+		expect(lv.next?.name).toBe('Homestead');
+		expect(LEVELS.map((x) => x.name)).toEqual(['Homestead', 'Trade', 'Enterprise', 'Domain', 'Kingdom']);
+	});
+
+	it('a level is reached in order, and once reached it stays', () => {
+		const run = newRun('paycheck', 'real', 1);
+		run.cash = 20000;
+		move(run, 'form', { role: 'Operating' });
+		move(run, 'align');
+		expect(levelsOf(run).reached).toBe(1);
+		settle(run);
+		expect(run.level).toBe(1);
+		run.cash = -500; // a hard season
+		expect(levelsOf(run).reached).toBe(1);
+	});
+
+	it('Domain and Kingdom need their own moves: a holding organization and a successor', () => {
+		const run = newRun('shop', 'real', 2);
+		run.cash = 50000;
+		run.movesLeft = 99;
+		move(run, 'form', { role: 'Holding' });
+		expect(movesFor(run).find((m) => m.id === 'nest')?.open).toBe(true);
+		move(run, 'nest');
+		expect(run.orgs.find((o) => o.id === 'llc')?.parent).toBeTruthy();
+		const gate = levelsOf(run).levels[3].gates[0];
+		expect(gate.done).toBe(true);
+		move(run, 'succession');
+		expect(run.flags.succession).toBe(true);
+		expect(levelsOf(run).levels[4].gates.at(-1)?.done).toBe(true);
+		expect(movesFor(run).find((m) => m.id === 'succession')?.open).toBe(false);
+	});
+
+	it('coming through a severity-4 force, and a win-win, open their gates', () => {
+		const run = newRun('shop', 'real', 2);
+		run.event = 'lawsuit';
+		choose(run, 2); // weak: settle fast
+		expect(run.journal.at(-1)?.grade).toBe('hit');
+		expect(Boolean(run.flags.survived4)).toBe(false);
+		Object.assign(run, { proof: 100, coverage: 25, cash: 60000, allies: 3, reputation: 10 });
+		run.event = 'lawsuit';
+		choose(run, 0);
+		expect(run.flags.survived4).toBe(true);
+		run.event = 'supplier';
+		choose(run, 0);
+		offer(run, [1, 2, 1]);
+		expect(run.flags.winwin).toBe(true);
+	});
+});
+
+describe('the campaign: Build a dependable service', () => {
+	it('tells the same story to everyone, turn by turn', () => {
+		const run = newCampaign('dependable', 'real', 5);
+		expect(lengthOf(run)).toBe(7);
+		expect(turnLabel(run)).toBe('Week 1');
+		const seen = [];
+		while (!run.ended) {
+			const s = draw(run);
+			seen.push(s?.id);
+			if (s) {
+				const i = s.choices.findIndex((c) => c.path === 'strong');
+				choose(run, i >= 0 ? i : 0);
+				if (run.table) offer(run, s.table?.issues.map(() => 1) ?? []);
+			}
+			settle(run);
+		}
+		expect(seen).toEqual(CAMPAIGNS.dependable.turns.map((t) => t.event));
+	});
+
+	it('its scenarios never turn up on the trail', () => {
+		const run = newRun('paycheck', 'real', 9);
+		for (let i = 0; i < 200; i++) {
+			run.season = 1 + (i % 20);
+			run.seen = {};
+			expect(draw(run)?.id ?? '').not.toMatch(/^c-/);
+		}
+	});
+
+	it('a week closes a week of books, not a season', () => {
+		const run = newCampaign('dependable', 'real', 5);
+		run.inMonthly = 1000;
+		const before = run.cash;
+		settle(run);
+		expect(run.cash - before).toBe(Math.round((1000 - 120) * 0.25));
+	});
+
+	it('a careful, honest play succeeds; pressure does not, whatever the cash', () => {
+		const play = (/** @type {boolean} */ pressure) => {
+			const run = newCampaign('dependable', 'real', 5);
+			while (!run.ended) {
+				const s = draw(run);
+				if (s) {
+					const p = s.choices.findIndex((c) => c.path === 'pressure');
+					const strong = s.choices.findIndex((c) => c.path === 'strong');
+					if (pressure && p >= 0) choose(run, p);
+					else if (s.table) {
+						choose(run, s.choices.findIndex((c) => c.negotiate));
+						offer(run, s.table.issues.map((iss) => iss.options.reduce((b, o, j) => (o.them + o.you > iss.options[b].them + iss.options[b].you ? j : b), 0)));
+					} else choose(run, pressure && p >= 0 ? p : strong >= 0 ? strong : 0);
+					if (run.table) offer(run, s.table?.issues.map(() => 1) ?? []);
+				}
+				if (run.movesLeft) move(run, 'customer');
+				settle(run);
+			}
+			return campaignResult(run);
+		};
+		const honest = play(false);
+		expect(honest.met).toBe(true);
+		expect(['dependable', 'cooperative']).toContain(honest.outcome);
+		const pushy = play(true);
+		expect(pushy.dims.find((d) => d.key === 'reliable')?.done).toBe(false);
+		expect(pushy.outcome).toBe('not-yet');
+	});
+});
