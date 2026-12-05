@@ -2,6 +2,8 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
+	import { beforeNavigate } from '$app/navigation';
+	import { retryLoad } from '$lib/live.js';
 	import BackendProblem from '$lib/shell/BackendProblem.svelte';
 	import NotBuilt from '$lib/kit/NotBuilt.svelte';
 	import { isPrototypeRoute } from '$lib/prototype.js';
@@ -28,10 +30,41 @@
 
 	onMount(() => {
 		if (!('serviceWorker' in navigator)) return;
-		navigator.serviceWorker.register('/sw.js').catch(() => {
-			// An app that fails to register is still a working app, just
-			// not an installable one. Not worth breaking the page over.
+		// Did a worker already control this page? Then a change of
+		// controller later means a new release took over.
+		const hadController = Boolean(navigator.serviceWorker.controller);
+		navigator.serviceWorker.addEventListener('controllerchange', () => {
+			if (hadController) updateReady = true;
 		});
+		navigator.serviceWorker.register('/sw.js').catch((e) => {
+			// An app that fails to register is still a working app, just
+			// not an installable one: not worth breaking the page over, but
+			// worth a line in the console so it can be found.
+			console.warn('[chief] service worker not registered:', e);
+		});
+	});
+
+	/**
+	 * A new release has taken over (the worker updates itself). The code
+	 * this page is running is the old one, and its files are gone from the
+	 * server. Rather than reload under someone mid-typing, the next move
+	 * to another screen is made as a full page load, which picks up the
+	 * new release at the screen asked for.
+	 */
+	let updateReady = $state(false);
+	beforeNavigate((nav) => {
+		if (!updateReady || !nav.to || nav.willUnload) return;
+		nav.cancel();
+		location.href = nav.to.url.href;
+	});
+
+	// Back online after a failed reload: try again by itself.
+	onMount(() => {
+		const again = () => {
+			if (status.stale) retryLoad();
+		};
+		window.addEventListener('online', again);
+		return () => window.removeEventListener('online', again);
 	});
 </script>
 

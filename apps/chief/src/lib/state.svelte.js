@@ -144,11 +144,15 @@ export const work = $state(sampleWork());
  * 'unreachable' (the server did not answer or refused the read) or
  * 'expired' (the session ended). The layout then shows that, with a way
  * on, instead of any screen; the sample is never shown in their place.
- * @type {{ source: 'live'|'anon'|'fixture', problem: ''|'unreachable'|'expired', version: number, error: string, blocked: import('./remove.js').UsageItem[] }}
+ * `stale` is set when a reload fails after your records were already on
+ * screen: they stay where they are (with a note and a way to try again)
+ * rather than the screen being swapped away mid-task.
+ * @type {{ source: 'live'|'anon'|'fixture', problem: ''|'unreachable'|'expired', stale: boolean, version: number, error: string, blocked: import('./remove.js').UsageItem[] }}
  */
 export const status = $state({
 	source: 'fixture',
 	problem: '',
+	stale: false,
 	version: 0,
 	error: '',
 	/** @type {import('./remove.js').UsageItem[]} */

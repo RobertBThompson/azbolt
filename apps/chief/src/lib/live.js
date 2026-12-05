@@ -126,6 +126,20 @@ function blocked(problem) {
 	return { source: 'fixture', version: status.version };
 }
 
+/**
+ * The server did not answer. If your records are already on screen, keep
+ * them there and say they may be out of date (status.stale): swapping the
+ * screen away would lose your place and anything half-typed. Only a first
+ * load with nothing to show gets the full "can't reach" screen.
+ */
+function unreachable() {
+	if (status.source === 'live' && !status.problem) {
+		status.stale = true;
+		return { source: /** @type {const} */ ('live'), version: status.version };
+	}
+	return blocked('unreachable');
+}
+
 /** The session is over: forget it here too, then say so. */
 function endSession() {
 	// Set first, so the auth store's change does not start another load.
@@ -155,7 +169,7 @@ async function load() {
 		forgetBackend();
 		up = await backendUp(8000);
 	}
-	if (!up) return session ? blocked('unreachable') : sample('fixture');
+	if (!up) return session ? unreachable() : sample('fixture');
 	if (!session) return sample('anon');
 	if (!pb.authStore.isValid) return endSession();
 	if (!sessionChecked) {
@@ -165,7 +179,7 @@ async function load() {
 			sessionChecked = true;
 		} catch (/** @type {any} */ e) {
 			if (authRefused(e) || e?.status === 404) return endSession();
-			return blocked('unreachable');
+			return unreachable();
 		}
 	}
 	/** @type {Record<string, Record<string, any>[]>} */
@@ -182,9 +196,10 @@ async function load() {
 	} catch (/** @type {any} */ e) {
 		// A reachable backend that refuses the read is still a failed read:
 		// say so, and never fall back to the sample for a signed-in account.
-		return authRefused(e) ? endSession() : blocked('unreachable');
+		return authRefused(e) ? endSession() : unreachable();
 	}
 	status.problem = '';
+	status.stale = false;
 	useSphereAccount(pb.authStore.record?.id ?? '');
 	spheres = spheresFromRows(rows.spheres);
 	useBook(bookFromRows(rows, spheres.keyOf));

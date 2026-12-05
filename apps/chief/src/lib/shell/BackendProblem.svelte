@@ -9,6 +9,11 @@
 	import { Alert, Btn, Note } from '$lib/kit';
 	import { retryLoad } from '$lib/live.js';
 	import { session } from '$lib/session.svelte.js';
+	import { page } from '$app/stores';
+	// Signing in again brings you back to the screen you were on.
+	const again = $derived(
+		`/signin?ended=1&next=${encodeURIComponent($page.url.pathname + $page.url.search)}`
+	);
 
 	/** @type {{ problem: 'unreachable'|'expired' }} */
 	let { problem } = $props();
@@ -39,7 +44,7 @@
 	{#if problem === 'expired'}
 		<h1 class="head">Your session ended</h1>
 		<Alert title="Sign in again to see your records" meta="For your security the sign-in ran out or was ended on another device. Nothing you saved is lost." />
-		<Btn t="cool" href="/signin?ended=1" label="Sign in again" />
+		<Btn t="cool" href={again} label="Sign in again" />
 	{:else}
 		<h1 class="head">Can’t reach your records</h1>
 		<Alert title="Chief could not reach your records" meta="The server did not answer in time or refused the request. Check the connection, then try again." />
