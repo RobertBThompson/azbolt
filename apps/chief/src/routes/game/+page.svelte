@@ -1,20 +1,888 @@
 <script>
 	/**
-	 * The Game: the red circle under Home. The scenario simulator ("Oregon
-	 * Trail" for a Chief, with the Sphere as the objective) comes later;
-	 * this page only says so.
+	 * Kingdom Trail: the Game behind the red circle (design: Donald,
+	 * Seattle, Claude, on Robert's rules). An Oregon Trail–style run of
+	 * real-life seasons: start with little, form and align organizations,
+	 * then assets, and rise above natural and harmful forces.
+	 *
+	 * The run is kept on this device only and never touches your records.
+	 * "Make it real" is the one bridge: it turns a played scenario into a
+	 * plan in one of your spheres, by your own act.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Btn, Note } from '$lib/kit';
+	import { Alert, Banner, Btn, Field, Note, Select } from '$lib/kit';
+	import { addPlan, savePlan } from '$lib/live.js';
+	import { shell, status } from '$lib/state.svelte.js';
+	import { sphereOf } from '$lib/spheres.js';
+	import { sphereLabel } from '$lib/rows.js';
+	import { scenarioById } from '$lib/game/scenarios.js';
+	import {
+		DIFFICULTY,
+		GAME_NAME,
+		PACES,
+		SEASONS,
+		STARTS,
+		choose,
+		draw,
+		gradeOf,
+		ledger,
+		move,
+		movesFor,
+		newRun,
+		planFrom,
+		riseOf,
+		setPace,
+		settle,
+		stagesOf,
+		stalledOrgs
+	} from '$lib/game/engine.js';
+
+	const KEY = 'chief.game.run.v1';
+	/** @returns {import('$lib/game/engine.js').Run|null} */
+	function load() {
+		try {
+			const t = localStorage.getItem(KEY);
+			return t ? JSON.parse(t) : null;
+		} catch {
+			return null;
+		}
+	}
+	let run = $state(load());
+	function save() {
+		try {
+			if (run) localStorage.setItem(KEY, JSON.stringify($state.snapshot(run)));
+			else localStorage.removeItem(KEY);
+		} catch {
+			// Private browsing: the run lasts while the page is open.
+		}
+	}
+
+	/* ── Start ── */
+	let pickStart = $state('paycheck');
+	let pickDiff = $state(/** @type {'calm'|'real'|'hard'} */ ('real'));
+	let purpose = $state('');
+	function begin() {
+		run = newRun(pickStart, pickDiff, Date.now() & 0x7fffffff, purpose);
+		said = '';
+		result = null;
+		settled = [];
+		save();
+	}
+
+	/* ── Season ── */
+	let said = $state('');
+	let forming = $state(false);
+	let formRole = $state('Operating');
+	let formName = $state('');
+	const l = $derived(run ? ledger(run) : null);
+	const stages = $derived(run ? stagesOf(run) : null);
+	const moves = $derived(run ? movesFor(run) : []);
+	const stalled = $derived(run ? stalledOrgs(run) : []);
+	const fresh = $derived(run ? run.movesLeft === PACES[run.pace].moves : false);
+
+	/** @param {string} id */
+	function doMove(id) {
+		if (!run) return;
+		if (id === 'form' && !forming) {
+			forming = true;
+			return;
+		}
+		said = move(run, id, id === 'form' ? { role: formRole, name: formName } : {});
+		forming = false;
+		formName = '';
+		save();
+	}
+	/** @param {'conserve'|'steady'|'push'} p */
+	function pace(p) {
+		if (!run) return;
+		setPace(run, p);
+		save();
+	}
+
+	/* ── The season's event ── */
+	let picked = $state(-1);
+	/** @type {import('$lib/game/engine.js').Entry|null} */
+	let result = $state(null);
+	/** @type {string[]} */
+	let settled = $state([]);
+	const scenario = $derived(run?.event ? scenarioById(run.event) : null);
+	const grade = $derived(run && scenario ? gradeOf(run, scenario.severity) : null);
+	const rise = $derived(run ? riseOf(run) : null);
+
+	function face() {
+		if (!run) return;
+		said = '';
+		picked = -1;
+		const s = draw(run);
+		if (!s) close([`A quiet season. Nothing arrived that fits where you are.`]);
+		save();
+	}
+	function decide() {
+		if (!run || picked < 0) return;
+		result = choose(run, picked);
+		picked = -1;
+		save();
+	}
+	/** @param {string[]} [extra] */
+	function close(extra = []) {
+		if (!run) return;
+		settled = [...extra, ...settle(run)];
+		result = null;
+		realOf = null;
+		save();
+	}
+	function next() {
+		settled = [];
+		said = '';
+	}
+	function endRun() {
+		if (!run) return;
+		run.ended = true;
+		save();
+	}
+	function fresh_start() {
+		run = null;
+		settled = [];
+		result = null;
+		save();
+	}
+
+	/* ── Make it real ── */
+	/** @type {import('$lib/game/engine.js').Entry|null} */
+	let realOf = $state(null);
+	let realSphere = $state('');
+	let making = $state(false);
+	let madeId = $state('');
+	let makeError = $state('');
+	const live = $derived(status.source === 'live');
+	const sphereOptions = $derived(
+		shell.spheres.filter((k) => k && k !== 'all').map((k) => ({ value: k, label: sphereLabel(sphereOf(k).name) }))
+	);
+	/** @param {import('$lib/game/engine.js').Entry} e */
+	function openReal(e) {
+		realOf = e;
+		madeId = '';
+		makeError = '';
+		realSphere = realSphere || (shell.sphere !== 'all' ? shell.sphere : '');
+		setTimeout(() => document.querySelector('.real')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+	}
+	async function makeReal() {
+		if (!realOf || !realSphere || making) return;
+		making = true;
+		makeError = '';
+		const p = planFrom(realOf);
+		const id = await addPlan({ title: p.title, purpose: p.purpose, sphere: realSphere });
+		if (id) {
+			await savePlan(id, {
+				paragraphs: p.paragraphs.map((x, i) => ({ id: `g${Date.now().toString(36)}${i}`, section: x.section, text: x.text, pushed: null }))
+			});
+			madeId = id;
+		} else makeError = status.error || 'Could not make the plan.';
+		making = false;
+	}
+
+	/* ── Words ── */
+	const money = (/** @type {number} */ n) =>
+		`${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
+	const when = (/** @type {number} */ s) => `Year ${Math.ceil(s / 4)}, season ${((s - 1) % 4) + 1}`;
+	const KIND = { natural: 'Natural force', evil: 'Harmful force', good: 'Good organization', inside: 'Inside your Sphere' };
+	const GRADE = { neutralized: 'Neutralized', weathered: 'Weathered', hit: 'A hit: recovery ahead', none: '' };
+	const ROLES = ['Operating', 'Holding', 'Family', 'Service'];
 </script>
 
-<svelte:head><title>Game · Chief</title></svelte:head>
+<svelte:head><title>{GAME_NAME} · Chief</title></svelte:head>
 
 <Screen back="/" nav={false}>
-	<Banner title="Game" meta="Not built yet" />
-	<Note>
-		The simulator is coming later. It will play out scenarios for your spheres, organizations and
-		assets. Nothing here is saved or changed yet.
-	</Note>
-	<Btn t="cool" href="/" label="Back to Home" />
+	{#if !run}
+		<!-- ── START ── -->
+		<header class="hero">
+			<p class="eyebrow">The Game</p>
+			<h1>{GAME_NAME}</h1>
+			<p class="lede">
+				Start with little. Live through real-life seasons. Form your organizations and align them, then
+				form and align your assets, and rise above what comes against you. Any scenario you play can
+				become a real plan.
+			</p>
+		</header>
+
+		<section class="surface rules" aria-label="The rules">
+			<div class="surface-head"><span class="name">The rules</span></div>
+			<ol class="surface-body">
+				<li>If your organizations are not becoming and overcoming, neither are you.</li>
+				<li>Good organizations outside yours do not need to fall for yours to rise.</li>
+				<li>Negotiation is key: by persuasion and influence, not bullying.</li>
+				<li>The forces against you are natural or harmful. You neutralize them by your strength to rise above.</li>
+				<li>Money is one medium; assets are the other.</li>
+				<li>Real life, not fantasy.</li>
+				<li>A scenario you play can become a real plan.</li>
+			</ol>
+		</section>
+
+		<section class="surface" aria-label="Choose a start">
+			<div class="surface-head"><span class="name">Choose a start</span></div>
+			<div class="surface-body">
+				{#each STARTS as s (s.id)}
+					<button type="button" class="opt" aria-pressed={pickStart === s.id} onclick={() => (pickStart = s.id)}>
+						<span class="radio" aria-hidden="true"></span>
+						<span class="ot"><strong>{s.name}</strong><span>{s.meta}</span><em>Aim: {s.goal}</em></span>
+					</button>
+				{/each}
+			</div>
+		</section>
+
+		<div class="seg" role="radiogroup" aria-label="How hard">
+			{#each Object.entries(DIFFICULTY) as [k, d] (k)}
+				<button type="button" role="radio" aria-checked={pickDiff === k} onclick={() => (pickDiff = /** @type {any} */ (k))}>
+					<strong>{d.label}</strong><span>{d.meta}</span>
+				</button>
+			{/each}
+		</div>
+		<Field label="Your Sphere's purpose (optional)" placeholder="For example: provide, build, serve" bind:value={purpose} />
+		<Btn t="warm" label="Begin season 1" onclick={begin} />
+		<Note>
+			Amounts are examples for learning, not financial, legal or tax advice. The game is kept on this
+			device and never touches your records.
+		</Note>
+	{:else if run.ended}
+		<!-- ── END ── -->
+		<header class="hero">
+			<p class="eyebrow">{GAME_NAME} · {when(Math.min(run.season, SEASONS))}</p>
+			<h1>{stages?.established ? 'Your Kingdom stands' : 'The run is over'}</h1>
+			<p class="lede">
+				Net worth {money(l?.net ?? 0)}, from {money(run.startNet)} at the start. Real life continues: what you
+				learned is in the Journal, and any of it can become a real plan.
+			</p>
+		</header>
+		{@render standing()}
+		{@render journal()}
+		<Btn t="warm" label="Start a new run" onclick={fresh_start} />
+	{:else if scenario && grade}
+		<!-- ── EVENT ── -->
+		<p class="when">{when(run.season)} · {run.purpose || 'Your Sphere'}</p>
+		<section class="surface event k-{scenario.kind}" aria-label={scenario.title}>
+			<div class="surface-head">
+				<span class="name">{scenario.title}</span>
+				<span class="meta">{KIND[scenario.kind]} · {scenario.force}</span>
+			</div>
+			<div class="surface-body">
+				<p class="setup">{scenario.setup}</p>
+				{#if scenario.severity}
+					<div class="rise">
+						<div class="rise-top">
+							<span>Strength to rise above</span>
+							<strong>{grade.have} of {grade.need} needed</strong>
+						</div>
+						<div class="bar" aria-hidden="true"><span style="width:{Math.min(100, (grade.have / Math.max(1, grade.need)) * 100)}%"></span></div>
+						<p class="rise-parts">
+							Reserve {rise?.reserve} · Coverage {rise?.coverage} · Proof {rise?.proof} · Allies {rise?.allies} · Standing {rise?.standing}
+							· Severity {scenario.severity} of 5
+						</p>
+						<p class="rise-grade g-{grade.grade}">{GRADE[/** @type {keyof typeof GRADE} */ (grade.grade)]}{grade.grade === 'neutralized' ? ': losses halved' : grade.grade === 'hit' ? ': losses are heavier' : ''}</p>
+					</div>
+				{:else}
+					<p class="friend">Not an enemy. Their rise does not cost yours.</p>
+				{/if}
+			</div>
+		</section>
+		<p class="label">Choose a way through</p>
+		<div class="choices" role="radiogroup" aria-label="Choices">
+			{#each scenario.choices as c, i (c.label)}
+				<button type="button" role="radio" aria-checked={picked === i} class="choice" class:pressure={c.path === 'pressure'} onclick={() => (picked = i)}>
+					<strong>{c.label}</strong>
+					<span>{c.cost}</span>
+					{#if c.path === 'pressure'}<em>Pressure: wins once, costs trust</em>{/if}
+				</button>
+			{/each}
+		</div>
+		<Btn t="warm" label={picked < 0 ? 'Pick one above' : 'Choose this'} disabled={picked < 0} onclick={decide} />
+	{:else if result}
+		<!-- ── RESULT ── -->
+		<p class="when">{when(run.season)}</p>
+		<section class="surface" aria-label="What happened">
+			<div class="surface-head">
+				<span class="name">{result.title}</span>
+				{#if result.grade !== 'none'}<span class="meta">{GRADE[/** @type {keyof typeof GRADE} */ (result.grade)]}</span>{/if}
+			</div>
+			<div class="surface-body">
+				<p class="setup"><strong>You chose:</strong> {result.choice}</p>
+				{#each result.notes as n (n)}<p class="setup">{n}</p>{/each}
+				<p class="lesson">{result.lesson}</p>
+			</div>
+		</section>
+		<Btn t="cool" label="Make it real" onclick={() => result && openReal(result)} />
+		<Btn primary={false} label="Close the season's books" onclick={() => close()} />
+	{:else if settled.length}
+		<!-- ── SETTLED ── -->
+		<p class="when">The books for {when(run.season - 1)} are closed</p>
+		<section class="surface" aria-label="Season closed">
+			<div class="surface-head"><span class="name">Season report</span></div>
+			<div class="surface-body">
+				{#each settled as n (n)}<p class="setup">{n}</p>{/each}
+			</div>
+		</section>
+		<Btn t="warm" label={run.ended ? 'See how it ended' : `Begin ${when(run.season).toLowerCase()}`} onclick={next} />
+	{:else}
+		<!-- ── SEASON ── -->
+		<header class="hero small">
+			<p class="eyebrow">{GAME_NAME} · {STARTS.find((s) => s.id === run?.start)?.name}</p>
+			<h1>{when(run.season)}</h1>
+			<div class="trail" aria-label="Season {run.season} of {SEASONS}">
+				{#each Array.from({ length: SEASONS }, (_, i) => i + 1) as s (s)}
+					<span class:past={s < (run?.season ?? 0)} class:now={s === run?.season}></span>
+				{/each}
+			</div>
+		</header>
+
+		{#if l}
+			<section class="surface" aria-label="Ledger">
+				<div class="surface-head"><span class="name">The ledger</span><span class="meta">{l.runway >= 99 ? '' : `${l.runway.toFixed(1)} months of runway`}</span></div>
+				<div class="surface-body ledger">
+					<div><span>Cash</span><strong class:neg={l.cash < 0}>{money(l.cash)}</strong></div>
+					<div><span>Worth</span><strong>{money(l.worth)}</strong></div>
+					<div><span>Owed</span><strong>{money(l.owed)}</strong></div>
+					<div><span>Net worth</span><strong>{money(l.net)}</strong></div>
+					<div><span>Cash In a month</span><strong>{money(l.inMonthly)}</strong></div>
+					<div><span>Cash Out a month</span><strong>{money(l.outMonthly)}</strong></div>
+				</div>
+			</section>
+		{/if}
+
+		{#if stalled.length}
+			<Alert title="If your organizations are not becoming and overcoming, neither are you" meta="{stalled.map((o) => o.name).join(', ')} {stalled.length === 1 ? 'has' : 'have'} stalled. A move that adds a customer, a Manager or an aim gets it going." />
+		{/if}
+
+		{@render standing()}
+
+		<section class="surface" aria-label="Your organizations">
+			<div class="surface-head"><span class="name">Your organizations</span><span class="meta">{run.orgs.length}</span></div>
+			<div class="surface-body">
+				{#each run.orgs as o (o.id)}
+					{@const held = run.assets.filter((a) => a.org === o.id)}
+					<div class="org">
+						<strong>{o.name}</strong>
+						<span>{o.id === 'me' ? 'You' : `${o.role} · ${o.manager ? 'Manager named' : 'no Manager yet'}`}{stalled.includes(o) ? ' · stalled' : ''}</span>
+						{#if held.length}<span class="held">{held.map((a) => `${a.name}${a.worth ? ` ${money(a.worth)}` : ''}${a.leased ? ' (leased out)' : ''}`).join(' · ')}</span>{/if}
+					</div>
+				{/each}
+			</div>
+		</section>
+
+		{#if fresh}
+			<div class="seg" role="radiogroup" aria-label="Pace this season">
+				{#each Object.entries(PACES) as [k, p] (k)}
+					<button type="button" role="radio" aria-checked={run.pace === k} onclick={() => pace(/** @type {any} */ (k))}>
+						<strong>{p.label}</strong><span>{p.meta}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
+
+		<section class="surface" aria-label="Moves">
+			<div class="surface-head"><span class="name">Your moves</span><span class="meta">{run.movesLeft} left this season</span></div>
+			<div class="surface-body">
+				{#each moves as m (m.id)}
+					<button type="button" class="mv" disabled={!m.open || run.movesLeft <= 0} onclick={() => doMove(m.id)}>
+						<strong>{m.label}</strong><span>{m.meta}</span>
+					</button>
+					{#if m.id === 'form' && forming}
+						<div class="form-org">
+							<div class="roles" role="radiogroup" aria-label="Role">
+								{#each ROLES as r (r)}
+									<button type="button" role="radio" aria-checked={formRole === r} onclick={() => (formRole = r)}>{r}</button>
+								{/each}
+							</div>
+							<Field label="Name (optional)" placeholder="{formRole} organization" bind:value={formName} />
+							<div class="row2">
+								<Btn t="warm" label="Form it" onclick={() => doMove('form')} />
+								<Btn primary={false} label="Cancel" onclick={() => (forming = false)} />
+							</div>
+						</div>
+					{/if}
+				{/each}
+			</div>
+		</section>
+		{#if said}<p class="said" role="status">{said}</p>{/if}
+
+		<Btn t="warm" label="Face the season" onclick={face} />
+		{@render journal()}
+		<button type="button" class="quiet" onclick={endRun}>End this run</button>
+	{/if}
+
+	{#if realOf}
+		<!-- ── MAKE IT REAL ── -->
+		{@const p = planFrom(realOf)}
+		<section class="surface real" aria-label="Make it real">
+			<div class="surface-head"><span class="name">Make it real</span><span class="meta">a plan in one of your spheres</span></div>
+			<div class="surface-body">
+				<p class="setup"><strong>{p.title}</strong></p>
+				<p class="setup">{p.purpose}</p>
+				<ul class="tasks">
+					{#each p.paragraphs.filter((x) => x.section === 'goals') as t (t.text)}<li>{t.text}</li>{/each}
+				</ul>
+				<p class="small">Game amounts come across as examples to verify. Nothing is posted to your books.</p>
+			</div>
+		</section>
+		{#if madeId}
+			<Btn t="cool" href="/sphere/plans/{madeId}" label="Open the plan" />
+			<button type="button" class="quiet" onclick={() => (realOf = null)}>Back to the game</button>
+		{:else if live}
+			<Select label="Which sphere" options={sphereOptions} placeholder="Choose a sphere" bind:value={realSphere} />
+			{#if makeError}<Alert title="Could not make the plan" meta={makeError} />{/if}
+			<Btn t="cool" label={making ? 'Making…' : 'Create the plan'} disabled={!realSphere || making} onclick={makeReal} />
+			<button type="button" class="quiet" onclick={() => (realOf = null)}>Not now</button>
+		{:else}
+			<Note>Sign in to make it a real plan. The game never touches your records until you do this.</Note>
+			<button type="button" class="quiet" onclick={() => (realOf = null)}>Not now</button>
+		{/if}
+	{/if}
 </Screen>
+
+{#snippet standing()}
+	{#if run && stages}
+		<section class="surface" aria-label="Establishing your Sphere">
+			<div class="surface-head">
+				<span class="name">Establishing your Sphere</span>
+				<span class="meta">{stages.stages.filter((s) => s.done).length} of 4</span>
+			</div>
+			<div class="surface-body">
+				{#each stages.stages as s (s.key)}
+					<div class="stage" class:done={s.done}>
+						<span class="tick" aria-hidden="true">{s.done ? '✓' : ''}</span>
+						<span><strong>{s.label}</strong>{#if !s.done}<em>{s.need}</em>{/if}</span>
+					</div>
+				{/each}
+				<p class="counts">
+					Formed {run.counts.formed} · Aligned {run.counts.aligned} · Overcome {run.counts.overcome} · Kept {run.counts.kept} · Lifted {run.counts.lifted}
+				</p>
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
+{#snippet journal()}
+	{#if run?.journal.length}
+		<section class="surface" aria-label="Trail journal">
+			<div class="surface-head"><span class="name">Trail journal</span><span class="meta">{run.journal.length}</span></div>
+			<div class="surface-body">
+				{#each [...run.journal].reverse() as e (e.season + e.id)}
+					<div class="entry">
+						<span class="ew">{when(e.season)} · {e.title}</span>
+						<span>{e.choice}. {e.lesson}</span>
+						<button type="button" class="mk" onclick={() => openReal(e)}>Make it real ›</button>
+					</div>
+				{/each}
+			</div>
+		</section>
+	{/if}
+{/snippet}
+
+<style>
+	.hero h1 {
+		margin: 2px 0 6px;
+		font-family: var(--font-display);
+		font-size: 32px;
+		line-height: 1.1;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.hero.small h1 {
+		font-size: 26px;
+	}
+	.eyebrow,
+	.when {
+		margin: 0;
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--on-field-2);
+	}
+	.lede {
+		margin: 0;
+		font-size: 15.5px;
+		line-height: 1.5;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.trail {
+		display: grid;
+		grid-template-columns: repeat(20, 1fr);
+		gap: 3px;
+		margin-top: 8px;
+	}
+	.trail span {
+		height: 8px;
+		border-radius: 4px;
+		background: rgba(255, 255, 255, 0.22);
+	}
+	.trail span.past {
+		background: rgba(255, 255, 255, 0.7);
+	}
+	.trail span.now {
+		background: var(--pop);
+		box-shadow: var(--glow-pop);
+	}
+	.rules ol {
+		margin: 0;
+		padding: 10px 16px 12px 36px;
+		font-size: 14.5px;
+		line-height: 1.5;
+		color: var(--ink);
+	}
+	.rules li {
+		border: 0 !important;
+		padding: 2px 0;
+	}
+	.opt,
+	.mv,
+	.choice {
+		display: flex;
+		gap: 12px;
+		align-items: flex-start;
+		width: 100%;
+		min-height: 56px;
+		padding: 12px 16px;
+		border: 0;
+		background: transparent;
+		font: inherit;
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+	}
+	.opt:hover,
+	.mv:hover:not(:disabled) {
+		background: color-mix(in srgb, var(--tone-cool) 7%, #ffffff) !important;
+	}
+	.ot,
+	.mv,
+	.choice {
+		flex-direction: column;
+		gap: 2px;
+	}
+	.ot {
+		display: flex;
+	}
+	.ot span,
+	.mv span,
+	.choice span {
+		font-size: 14px;
+		color: var(--ink-2);
+	}
+	.ot em {
+		font-size: 13px;
+		font-style: normal;
+		color: var(--ink-3);
+	}
+	.radio {
+		display: block;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		margin-top: 2px;
+		border-radius: 50%;
+		border: 2px solid var(--tone-warm);
+	}
+	.opt[aria-pressed='true'] .radio {
+		background: radial-gradient(circle, var(--tone-warm) 45%, transparent 50%);
+	}
+	.opt[aria-pressed='true'] {
+		background: color-mix(in srgb, var(--tone-warm) 12%, #ffffff) !important;
+	}
+	.mv:disabled {
+		cursor: default;
+		opacity: 0.45;
+	}
+	.seg {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 6px;
+	}
+	.seg button {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-height: 60px;
+		padding: 8px 10px;
+		border-radius: 14px;
+		border: 1.5px solid rgba(255, 255, 255, 0.35);
+		background: rgba(255, 255, 255, 0.1);
+		color: var(--on-field);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.seg button span {
+		font-size: 12.5px;
+		color: var(--on-field-2);
+	}
+	.seg button[aria-checked='true'] {
+		background: #ffffff;
+		color: var(--ink);
+		border-color: var(--pop);
+		box-shadow: var(--glow-pop);
+	}
+	.seg button[aria-checked='true'] span {
+		color: var(--ink-2);
+	}
+	.ledger {
+		display: grid !important;
+		grid-template-columns: 1fr 1fr;
+	}
+	.ledger > div {
+		display: flex;
+		flex-direction: column;
+		padding: 10px 16px;
+	}
+	.ledger > div:nth-child(odd) {
+		border-right: 1px solid rgba(40, 30, 90, 0.11) !important;
+	}
+	.ledger > div:nth-child(2) {
+		border-top: 0 !important;
+	}
+	.ledger span {
+		font-size: 13px;
+		color: var(--ink-3);
+	}
+	.ledger strong {
+		font-size: 19px;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.ledger strong.neg {
+		color: var(--tone-alert);
+	}
+	.org,
+	.entry,
+	.stage {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: 10px 16px;
+		color: var(--ink);
+	}
+	.org span,
+	.entry span {
+		font-size: 14px;
+		color: var(--ink-2);
+	}
+	.org .held {
+		font-size: 13px;
+		color: var(--ink-3);
+	}
+	.ew {
+		font-weight: 700;
+		color: var(--ink) !important;
+	}
+	.stage {
+		flex-direction: row;
+		align-items: flex-start;
+		gap: 10px;
+	}
+	.stage > span:last-child {
+		display: flex;
+		flex-direction: column;
+	}
+	.stage em {
+		font-size: 13px;
+		font-style: normal;
+		color: var(--ink-3);
+	}
+	.tick {
+		flex: none;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		border: 2px solid #b9b2cc;
+		font-size: 13px;
+		font-weight: 800;
+		color: #ffffff;
+	}
+	.stage.done .tick {
+		background: #2e8b57;
+		border-color: #2e8b57;
+	}
+	.counts {
+		margin: 0;
+		padding: 10px 16px;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: var(--ink-2);
+	}
+	.form-org {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 10px 16px 14px;
+		--label-ink: var(--ink-2);
+	}
+	.roles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.roles button {
+		min-height: 40px;
+		padding: 0 14px;
+		border-radius: 999px;
+		border: 1.5px solid var(--tone-warm);
+		background: #ffffff;
+		font: inherit;
+		font-weight: 600;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.roles button[aria-checked='true'] {
+		background: var(--tone-warm);
+		color: #ffffff;
+	}
+	.row2 {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+	.said {
+		margin: 0;
+		padding: 10px 14px;
+		border-radius: 12px;
+		background: color-mix(in srgb, #2e8b57 18%, #ffffff);
+		color: var(--ink);
+		font-size: 14.5px;
+	}
+	.event.k-natural {
+		--s-ink: #4a7fb5;
+	}
+	.event.k-evil {
+		--s-ink: var(--tone-alert);
+	}
+	.event.k-good {
+		--s-ink: #2e8b57;
+	}
+	.event.k-inside {
+		--s-ink: var(--tone-warm);
+	}
+	.setup,
+	.friend,
+	.lesson,
+	.small {
+		margin: 0;
+		padding: 10px 16px;
+		font-size: 15px;
+		line-height: 1.5;
+		color: var(--ink);
+	}
+	.friend {
+		font-weight: 600;
+		color: #2e7a4f;
+	}
+	.lesson {
+		font-weight: 700;
+		background: color-mix(in srgb, var(--pop) 18%, #ffffff) !important;
+	}
+	.small {
+		font-size: 13px;
+		color: var(--ink-3);
+	}
+	.rise {
+		padding: 10px 16px 12px;
+		color: var(--ink);
+	}
+	.rise-top {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		font-size: 14px;
+	}
+	.bar {
+		height: 10px;
+		margin: 6px 0;
+		border-radius: 5px;
+		background: #e7e3ef;
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: linear-gradient(90deg, #4a7fb5, #2e8b57);
+	}
+	.rise-parts {
+		margin: 0;
+		font-size: 12.5px;
+		color: var(--ink-3);
+	}
+	.rise-grade {
+		margin: 6px 0 0;
+		font-weight: 700;
+	}
+	.g-neutralized {
+		color: #2e7a4f;
+	}
+	.g-weathered {
+		color: #8a5a12;
+	}
+	.g-hit {
+		color: var(--tone-alert);
+	}
+	.label {
+		margin: 6px 2px 0;
+		font-size: 15px;
+		font-weight: 700;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.choices {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.choice {
+		border-radius: 16px;
+		background: #ffffff;
+		border: 2px solid transparent;
+		box-shadow: 0 6px 16px -8px rgba(10, 6, 40, 0.6);
+	}
+	.choice[aria-checked='true'] {
+		border-color: var(--pop);
+		box-shadow: var(--glow-pop);
+	}
+	.choice em {
+		font-size: 12.5px;
+		font-style: normal;
+		font-weight: 700;
+		color: var(--tone-alert);
+	}
+	.tasks {
+		margin: 0;
+		padding: 4px 16px 8px 34px;
+		font-size: 14.5px;
+		color: var(--ink);
+	}
+	.tasks li {
+		border: 0 !important;
+		padding: 2px 0;
+	}
+	.mk {
+		align-self: flex-start;
+		min-height: 36px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		cursor: pointer;
+	}
+	.quiet {
+		align-self: center;
+		min-height: 44px;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-weight: 600;
+		color: var(--on-field-2);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+</style>
