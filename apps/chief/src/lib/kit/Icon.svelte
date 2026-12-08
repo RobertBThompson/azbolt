@@ -63,7 +63,15 @@
 		// Email — an envelope; mailto: opens the default mail app.
 		mail: 'M3.5 6.5h17v11h-17v-11ZM3.5 6.5 12 13l8.5-6.5',
 		// A Rule — a shield: a boundary that must hold.
-		rule: 'M12 2.8 20 6.4v6.2c0 5.1-3.5 8.4-8 9.6-4.5-1.2-8-4.5-8-9.6V6.4L12 2.8Z'
+		rule: 'M12 2.8 20 6.4v6.2c0 5.1-3.5 8.4-8 9.6-4.5-1.2-8-4.5-8-9.6V6.4L12 2.8Z',
+		plus: 'M12 5v14M5 12h14',
+		check: 'M5 12.5l4.5 4.5L19 7',
+		chev: 'M9.5 5.5 16 12l-6.5 6.5',
+		close: 'M6 6l12 12M18 6 6 18',
+		// Pin to Front — a thumbtack; filled once pinned.
+		pin: 'M9 3.5h6M10 3.5v6l-3 4h10l-3-4v-6M12 13.5v7',
+		'pin-solid':
+			'M8.5 2.5h7a.8.8 0 0 1 0 1.6h-.9v5.2l2.8 3.6c.4.5 0 1.3-.6 1.3h-4v6.3a.8.8 0 0 1-1.6 0v-6.3h-4c-.6 0-1-.8-.6-1.3l2.8-3.6V4.1h-.9a.8.8 0 0 1 0-1.6Z'
 	};
 </script>
 

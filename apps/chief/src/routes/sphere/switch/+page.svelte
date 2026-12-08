@@ -22,7 +22,6 @@
 	import { setSphere, shell, status } from '$lib/state.svelte.js';
 	import { LEVELS, neighbours } from '$lib/focus.js';
 	import { addSphere, addStarterSpheres, savePair } from '$lib/live.js';
-	import { goto } from '$app/navigation';
 
 	// The Chief's own spheres once signed in (records), the usual seven otherwise.
 	const keys = $derived(shell.spheres);
@@ -68,10 +67,9 @@
 		hobby: 'Time that answers to nobody'
 	};
 
-	/** @param {string} key */
+	/** Switching is a change of focus and nothing more (Robert, 8 Dec 2026): it stays here. @param {string} key */
 	function pick(key) {
 		setSphere(key);
-		goto('/sphere');
 	}
 </script>
 

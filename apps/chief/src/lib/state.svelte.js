@@ -119,7 +119,7 @@ export function sampleWork() {
  *   milestones: Record<string, import('./tasks.js').Milestone>,
  *   jots: Record<string, import('./rows.js').Jot>,
  *   reporting: Record<string, import('./rows.js').Report>,
- *   people: Record<string, { name: string, spheres?: string[], email?: string, phone?: string, friendship?: number|null }>,
+ *   people: Record<string, { name: string, spheres?: string[], email?: string, phone?: string, friendship?: number|null, stage?: string, role?: string, relationship?: string }>,
  *   rules: Record<string, import('./jotrules.js').Rule>,
  *   decisions: Record<string, import('./jotrules.js').Decision>,
  *   lifeRules: Record<string, import('./liferules.js').LifeRule>,

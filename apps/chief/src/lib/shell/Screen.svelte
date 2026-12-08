@@ -326,7 +326,11 @@
 		   above the bar, not the whole bar (Robert, 5 Dec 2026). A screen
 		   without the bar needs just a margin and the device's safe area. */
 		padding: 20px var(--shell-gutter) calc(24px + env(safe-area-inset-bottom, 0px));
+		/* Clip, not hidden: hidden makes this a scroll box of its own, and
+		   then nothing inside can stay in view as the page scrolls (Home's
+		   FRONT is held in place this way). */
 		overflow-x: hidden;
+		overflow-x: clip;
 	}
 
 	.railed main {

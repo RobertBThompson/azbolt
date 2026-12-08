@@ -6,7 +6,8 @@
 	 * holds it, what it is worth, and whether that can be shown. Under it
 	 * the page is the record's five parts, in the order they are needed:
 	 * the proof, the attributes, what is owed against it, what work it is
-	 * tied to, and what has happened to it.
+	 * tied to, and what has happened to it. Its open tasks come first,
+	 * with + Task to put it to work with an organization (AssetWork).
 	 *
 	 * An asset can sit inside another (decision 6). The page says which,
 	 * and whose figure counts: a part of a whole-valued asset shows its
@@ -70,6 +71,7 @@
 	import { Select } from '$lib/kit';
 	import { isLastMoneyAccount, LAST_MONEY_MESSAGE } from '$lib/foundations.js';
 	import { isMoneyCategory } from '$lib/money.js';
+	import AssetWork from '$lib/AssetWork.svelte';
 
 	// Its group (wave 22): for browsing only; adds no value.
 	const groupOptions = $derived(
@@ -230,6 +232,10 @@
 			<Alert title="Needs attention" meta={why.join(' · ')} />
 		{/if}
 	</section>
+	{#if stageOf(a) !== 'done' && !isMoneyCategory(a.category)}
+		<!-- Its work first: tasks on it, who does them, and + Task with an organization. -->
+		<AssetWork {id} name={a.name} />
+	{/if}
 	<section class="blk">
 		<Row
 			t="warm"
