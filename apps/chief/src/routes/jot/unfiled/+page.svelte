@@ -17,7 +17,7 @@
 	const live = status.source === 'live';
 	let active = $state(0);
 	const waiting = $derived(Object.entries(work.jots).filter(([, j]) => j.stage === 'thrown'));
-	const filed = $derived(Object.entries(work.jots).filter(([, j]) => j.stage !== 'thrown'));
+	const filed = $derived(Object.entries(work.jots).filter(([, j]) => j.stage !== 'thrown' && j.stage !== 'discarded'));
 </script>
 
 <svelte:head><title>Unfiled jots · Chief</title></svelte:head>

@@ -31,6 +31,7 @@
 	import { ensureMarks, nowMarks, setMarks } from '$lib/now-marks.svelte.js';
 	import { changeMarks } from '$lib/now-actions.js';
 	import { homeUi } from '$lib/home-ui.svelte.js';
+	import { isOpenJot } from '$lib/rows.js';
 	import { say } from '$lib/toast.svelte.js';
 	import { onDestroy, onMount } from 'svelte';
 
@@ -74,7 +75,7 @@
 	);
 	const live = $derived(status.source === 'live');
 	const emptyLive = $derived(live && Object.keys(currentBook().orgs).length === 0);
-	const unfinished = $derived(Object.values(work.jots).filter((j) => j.stage !== 'tasked'));
+	const unfinished = $derived(Object.values(work.jots).filter((j) => isOpenJot(j)));
 	const toUpdate = $derived(unfinished.length);
 	const newestThrow = $derived(unfinished[0]?.text ?? '');
 

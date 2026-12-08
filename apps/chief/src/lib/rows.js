@@ -973,13 +973,13 @@ export function cashToRow(f, owner) {
 /* ── Jots (wave 4) ──────────────────────────────────────────────────── */
 
 /**
- * @typedef {'thrown'|'sphered'|'tasked'} JotStage
+ * @typedef {'thrown'|'sphered'|'tasked'|'discarded'} JotStage
  * @typedef {{ type: string, id: string }} JotResult
  * @typedef {{
  *   text: string, stage: JotStage, org: string|null, people: string[],
  *   assets: string[], task: string|null, thrown: string, at: string,
  *   sphere?: string|null, result?: JotResult|null, pending?: boolean,
- *   refused?: boolean
+ *   refused?: boolean, discardedAt?: string
  * }} Jot
  *   `stage` is where the jot is: thrown (waiting for Sphere it), sphered
  *   (it has an organization or a sphere) or tasked (it became `task`).
@@ -1015,7 +1015,14 @@ export function jotFromRow(r, now = new Date(), keyOf = () => null) {
 	const sphere = r.sphere ? keyOf(r.sphere) : null;
 	// A jot marked sphered with neither an organization nor a sphere (an
 	// older one) is back in the queue (decision 19).
-	const stage = r.status === 'tasked' ? 'tasked' : r.status === 'sphered' && (org || sphere) ? 'sphered' : 'thrown';
+	const stage =
+		r.status === 'tasked'
+			? 'tasked'
+			: r.status === 'discarded'
+				? 'discarded'
+				: r.status === 'sphered' && (org || sphere)
+					? 'sphered'
+					: 'thrown';
 	const at = String(r.created ?? '');
 	const when = at ? new Date(at.replace(' ', 'T')) : null;
 	return {
@@ -1028,6 +1035,7 @@ export function jotFromRow(r, now = new Date(), keyOf = () => null) {
 		assets: keys(r.assets),
 		task: r.result_type === 'task' && r.result_id ? r.result_id : null,
 		result: r.result_type ? { type: r.result_type, id: r.result_id ?? '' } : null,
+		...(r.status === 'discarded' ? { discardedAt: String(r.updated ?? '') } : {}),
 		thrown: when && !Number.isNaN(when.getTime()) ? thrownLabel(when, now) : '',
 		at
 	};
@@ -1057,6 +1065,26 @@ export function jotToRow(j) {
 		row.result_id = j.result?.id ?? '';
 	}
 	return row;
+}
+
+/**
+ * Whether a throw is still waiting to be finished (in Update it): not
+ * finished, kept or discarded.
+ * @param {{ stage: JotStage }} j
+ */
+export const isOpenJot = (j) => j.stage === 'thrown' || j.stage === 'sphered';
+
+/** How long a discarded throw is kept before it is deleted for good. */
+export const DISCARD_DAYS = 30;
+
+/**
+ * The day a discarded throw goes for good, or null if unknown.
+ * @param {{ discardedAt?: string }} j
+ */
+export function goneOn(j) {
+	const at = j.discardedAt ? new Date(j.discardedAt.replace(' ', 'T')) : null;
+	if (!at || Number.isNaN(at.getTime())) return null;
+	return new Date(at.getTime() + DISCARD_DAYS * 86400000);
 }
 
 /* ── Milestones (wave 4) ────────────────────────────────────────────── */

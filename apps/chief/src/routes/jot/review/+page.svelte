@@ -43,7 +43,7 @@
 	// Jots still being placed, newest first, with what Chief suggests for each.
 	const groups = $derived(
 		Object.entries(work.jots)
-			.filter(([, j]) => j.stage !== 'tasked')
+			.filter(([, j]) => j.stage !== 'tasked' && j.stage !== 'discarded')
 			.map(([id, j]) => ({ id, text: j.text, list: suggestionsFor(id) }))
 			.filter((g) => g.list.length > 0)
 	);

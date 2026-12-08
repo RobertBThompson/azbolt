@@ -5,7 +5,7 @@
 	 * tap from every screen instead of two taps from one.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Row } from '$lib/kit';
+	import { Banner, Row, SectionHead } from '$lib/kit';
 	import ImportLink from '$lib/ImportLink.svelte';
 	import { currentBook } from '$lib/assets.js';
 	import { status } from '$lib/state.svelte.js';
@@ -30,6 +30,10 @@
 		meta="What Chief learned from you"
 		trailing="›"
 	/>
+	<SectionHead label="Data management" />
+	<Row href="/settings/data/edit" title="Bulk edits" meta="Change existing records" trailing="›" />
+	<Row href="/settings/data/import" title="Bulk import" meta="Create new records" trailing="›" />
+	<Row href="/settings/data/history" title="Operation history" meta="What each bulk change did, and undo" trailing="›" />
 	{#if live}<ImportLink />{/if}
 	<Row href="/settings/account/data/export" title="Export Chief map" meta="Not built yet" trailing="›" />
 	<Row

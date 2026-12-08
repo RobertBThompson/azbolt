@@ -69,8 +69,11 @@ export function release(account, id) {
 export const isNetwork = (e) => (e?.status === 0 && !e?.isAbort) || (typeof navigator !== 'undefined' && navigator.onLine === false);
 
 /**
- * Whether the server refused because that id is already saved: the throw
- * reached it before, and the answer was lost.
+ * Whether the server refused because the row is already there (its id, or
+ * another field that must be unique): the throw reached it before and the
+ * answer was lost, or another device got there first.
  * @param {any} e
  */
-export const alreadySaved = (e) => e?.status === 400 && e?.response?.data?.id?.code === 'validation_not_unique';
+export const alreadySaved = (e) =>
+	e?.status === 400 &&
+	Object.values(e?.response?.data ?? {}).some((/** @type {any} */ f) => f?.code === 'validation_not_unique');

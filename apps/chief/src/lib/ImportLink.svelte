@@ -15,5 +15,5 @@
 </script>
 
 {#if SHOW_BULK_IMPORT}
-	<Row href="/import" title="Bulk import" meta="Testing: fill the records from Excel CSV files" trailing="›" t="cool" />
+	<Row href="/import" title="CSV files, every section" meta="The older importer: many files at once, for test data" trailing="›" />
 {/if}
