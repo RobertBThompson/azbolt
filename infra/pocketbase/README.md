@@ -176,6 +176,13 @@ cd C:\dev\pocketbase\chief7171
   Kingdom Trail run (owner, start, season, ended, and the run itself as
   JSON). Owner-only rules. Game figures only: nothing in it is or points at
   a real record. Way back: the collection is dropped.
+- `1794607600_chief_wave26.js` (in `pending/`): `now_marks`, Home's FRONT
+  pins, each Now record's own place in its lane and its "Why now?" note
+  (owner, kind, record, front 0–5, rank, reason; one row per owner, kind and
+  record). Whether a record is in NOW is its own Now stage, never stored
+  here. Owner-only rules. Until it is applied, Home keeps the marks on the
+  device and sends them up the first time the collection is there. Way
+  back: the collection is dropped.
 
 New waves can wait in `pending/` until they have been tried on a copy of
 the data. To apply one, back up `pb_data`, move the file into

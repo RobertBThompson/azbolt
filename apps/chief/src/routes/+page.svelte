@@ -1,36 +1,67 @@
 <script>
+	/**
+	 * Home (Robert, 8 Dec 2026): JOT, NOW and DASH, in that order.
+	 *
+	 *   JOT   Throw it: a thought out of your head at once, KEY if you
+	 *         want to say what it is. Update it: finishes what a throw
+	 *         needs to land (what it is, and its links between
+	 *         organization, task and asset), nothing more.
+	 *   NOW   live work: subjects (an asset, a person, an organization)
+	 *         with tasks at Now, each saying what is going on and what can
+	 *         be done with it. FRONT is the five you pinned; the rest
+	 *         follow as one line each, opened in place.
+	 *   DASH  where you stand, unchanged.
+	 *
+	 * A phone shows one at a time, JOT first, with a switch. From about
+	 * 900px JOT keeps the left column and NOW or DASH shares the right;
+	 * from about 1360px all three show, DASH in the summary column.
+	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Blank, Btn, Expander, Icon, Row, SectionHead, SourceNote, StateSwitch, Stats } from '$lib/kit';
+	import { Banner, Blank, Btn, Icon, Row, SectionHead, SourceNote, Stats } from '$lib/kit';
 	import { currentBook, dayLabel, inSentence, money, short, valueWithUnit } from '$lib/assets.js';
 	import { dashboard, runwayText } from '$lib/dash.js';
 	import { page } from '$app/stores';
 	import { sphereOf } from '$lib/spheres.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { waitingLine } from '$lib/tasks.js';
-	import { throwJot } from '$lib/live.js';
-	import SphereIt from '$lib/SphereIt.svelte';
-	import TaskIt from '$lib/TaskIt.svelte';
-
-	const viewId = 'home-view';
+	import ThrowIt from '$lib/ThrowIt.svelte';
+	import UpdateIt from '$lib/UpdateIt.svelte';
+	import WorkCard from '$lib/WorkCard.svelte';
+	import { FRONT_MAX, nowWork, pinChanges, stalePins } from '$lib/now.js';
+	import { ensureMarks, nowMarks, setMarks } from '$lib/now-marks.svelte.js';
+	import { changeMarks } from '$lib/now-actions.js';
+	import { homeUi } from '$lib/home-ui.svelte.js';
+	import { say } from '$lib/toast.svelte.js';
 	import { onMount } from 'svelte';
-	// From about 1200px Jot and Dash sit side by side (audit M8).
-	let wide = $state(false);
-	onMount(() => {
-		const q = window.matchMedia('(min-width: 75rem)');
-		const set = () => (wide = q.matches);
-		set();
-		q.addEventListener('change', set);
-		return () => q.removeEventListener('change', set);
-	});
-	let view = $state($page.url.searchParams.get('view') === 'dash' ? 1 : 0);
-	/** 0 = text, 1 = voice. Text is first because it needs no permission. */
-	let draft = $state('');
 
-	// Signed in, the account's own jots (decision 19); otherwise the sample's.
+	/* ── How many show side by side ────────────────────────────────── */
+	let two = $state(false);
+	let three = $state(false);
+	onMount(() => {
+		const q2 = window.matchMedia('(min-width: 56rem)');
+		const q3 = window.matchMedia('(min-width: 85rem)');
+		const set = () => {
+			two = q2.matches;
+			three = q3.matches;
+		};
+		set();
+		q2.addEventListener('change', set);
+		q3.addEventListener('change', set);
+		return () => {
+			q2.removeEventListener('change', set);
+			q3.removeEventListener('change', set);
+		};
+	});
+	const mode = $derived(three ? 'three' : two ? 'two' : 'one');
+	// ?view=now (or dash, or jot) opens that one, as the old Dash link did.
+	onMount(() => {
+		const v = $page.url.searchParams.get('view');
+		if (v === 'dash' || v === 'jot' || v === 'now') homeUi.view = v;
+		if (v === 'dash' || v === 'now') homeUi.right = v;
+	});
+
 	const book = currentBook();
 	const ORGS = /** @type {Record<string, any>} */ (book.orgs);
-	// The Dash, from the records on screen: the account's own when signed
-	// in, the sample's otherwise (decision 22).
 	const dash = $derived(
 		dashboard({
 			book,
@@ -43,92 +74,110 @@
 	);
 	const live = $derived(status.source === 'live');
 	const emptyLive = $derived(live && Object.keys(currentBook().orgs).length === 0);
-	const jots = $derived(Object.entries(work.jots));
-	const queue = $derived(jots.filter(([, j]) => j.stage === 'thrown'));
-	const toTask = $derived(jots.filter(([, j]) => j.stage === 'sphered'));
-	let throwing = $state(false);
-	let failed = $state(false);
-	let sphereJotId = $state('');
-	/** The jot just sphered, said back so it does not seem to vanish. */
-	let justSphered = $state(/** @type {{ text: string, org: string }|null} */ (null));
-	const sphereAt = $derived(Math.max(0, queue.findIndex(([qid]) => qid === activeSphereId)));
-	/** @param {number} step */
-	const stepSphere = (step) => {
-		if (!queue.length) return;
-		const i = (sphereAt + step + queue.length) % queue.length;
-		sphereJotId = queue[i][0];
-	};
-	let taskJotId = $state('');
-	const canThrow = $derived(draft.trim().length > 0 && !throwing);
-	const activeSphereId = $derived(queue.some(([id]) => id === sphereJotId) ? sphereJotId : (queue[0]?.[0] ?? ''));
-	const activeTaskId = $derived(toTask.some(([id]) => id === taskJotId) ? taskJotId : (toTask[0]?.[0] ?? ''));
+	const unfinished = $derived(Object.values(work.jots).filter((j) => j.stage !== 'tasked'));
+	const toUpdate = $derived(unfinished.length);
+	const newestThrow = $derived(unfinished[0]?.text ?? '');
 
-	async function throwIt() {
-		if (!canThrow) return;
-		throwing = true;
-		const id = await throwJot(draft);
-		throwing = false;
-		failed = !id;
-		if (id) {
-			draft = '';
-			sphereJotId = id;
-		}
-	}
-
-	/**
-	 * Enter throws; Shift+Enter still starts a new line. Ignore IME
-	 * composition so a confirming Enter does not throw mid-character.
-	 * @param {KeyboardEvent} e
-	 */
-	function onDraftKey(e) {
-		if (e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
-		e.preventDefault();
-		throwIt();
-	}
-
-	/** @param {import('$lib/rows.js').Jot} j @param {string} id */
-	const taskProps = (j, id) => ({
-		name: j.text,
-		jotId: id,
-		org: j.org ?? '',
-		people: [...(j.people ?? [])],
-		assets: [...(j.assets ?? [])],
-		sphere: j.sphere || ''
+	/* ── NOW ───────────────────────────────────────────────────────── */
+	onMount(() => ensureMarks());
+	const nw = $derived(
+		nowWork({
+			tasks: work.tasks,
+			endeavors: work.endeavors,
+			people: work.people,
+			book,
+			marks: nowMarks.marks,
+			focus: shell.sphere,
+			overlaps: shell.overlaps,
+			now: new Date()
+		})
+	);
+	const liveKeys = $derived(new Set([...nw.front, ...nw.rest].map((s) => s.key)));
+	// A pin left on a record that is gone is cleared, so it never holds a
+	// place in FRONT (only once the account's records are in).
+	$effect(() => {
+		if (!live || nowMarks.remote === 'unknown') return;
+		const stale = stalePins(nowMarks.marks, liveKeys);
+		if (Object.keys(stale).length) setMarks(stale);
 	});
 
+	/** The rest, as one line each until opened. */
+	let opened = $state(/** @type {Record<string, boolean>} */ ({}));
+	const REST_SHOWN = 12;
+	let restAll = $state(false);
+	const restShown = $derived(restAll ? nw.rest : nw.rest.slice(0, REST_SHOWN));
+	// With room in FRONT, the busiest of the rest start open, so NOW never
+	// opens as a list of names: three cards show what is going on.
+	const openFirst = $derived(Math.max(0, 3 - nw.front.length));
+
+	/** A subject waiting for a place in a full FRONT. */
+	let replacing = $state('');
+	const waitingPin = $derived(nw.rest.find((s) => s.key === replacing) ?? null);
+
+	/** @param {import('$lib/now.js').Subject} s */
+	function pin(s) {
+		const r = pinChanges(nowMarks.marks, s.key, liveKeys);
+		if (r.full) {
+			replacing = s.key;
+			return;
+		}
+		replacing = '';
+		say(`Pinned to Front: ${s.name}`, { undo: changeMarks(r.changes) });
+	}
+	/** @param {string} out the pin it takes the place of */
+	function replaceWith(out) {
+		const s = waitingPin;
+		replacing = '';
+		if (!s) return;
+		const r = pinChanges(nowMarks.marks, s.key, liveKeys, out);
+		if (!r.full) say(`Pinned to Front: ${s.name}`, { undo: changeMarks(r.changes) });
+	}
+	/** @param {import('$lib/now.js').Subject} s */
+	function unpin(s) {
+		say(`Unpinned: ${s.name}`, { undo: changeMarks({ [s.key]: { front: 0 } }) });
+	}
+
+	/* ── Throw it from NOW or DASH on a phone ──────────────────────── */
+	/** @type {HTMLButtonElement|undefined} */
+	let fab = $state();
+	function closeComposer() {
+		homeUi.composer = false;
+		fab?.focus();
+	}
+	/** @param {KeyboardEvent} e */
+	function onKey(e) {
+		if (e.key !== 'Escape') return;
+		if (homeUi.composer) closeComposer();
+		else if (replacing) replacing = '';
+	}
+
 	const now = new Date();
-	const hour = now.getHours();
-	const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-	const greetLead = $derived(greeting.slice(0, greeting.lastIndexOf(' ') + 1));
-	const greetLast = $derived(greeting.slice(greeting.lastIndexOf(' ') + 1));
 	const weekday = now.toLocaleDateString(undefined, { weekday: 'long' });
 	const date = now.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+	// One line under the date: the most pressing thing, plainly.
+	const lead = $derived.by(() => {
+		if (!live) return { text: 'Capture thoughts. Organize life. Live fully.', tone: 'neutral' };
+		for (const s of [...nw.front, ...nw.rest]) {
+			const t = s.tasks.find((w) => w.badge?.tone === 'alert');
+			if (t?.badge) return { text: `${t.badge.text}: ${t.name}`, tone: 'alert' };
+		}
+		if (dash.tasks.waiting.length) return { text: `${dash.tasks.waiting.length} waiting on someone`, tone: 'warm' };
+		const where = shell.sphere !== 'all' ? ` in ${sphereOf(shell.sphere).name}` : '';
+		return { text: nw.tasks ? `${nw.tasks} ${nw.tasks === 1 ? 'task' : 'tasks'} in Now${where}` : `Nothing in Now${where}`, tone: 'neutral' };
+	});
 
-	/**
-	 * What the second line says. Ordered by what would hurt most to miss.
-	 * @type {{ text: string, tone: string }[]}
-	 */
-	const PRESSING = [
-		{ text: '1 overdue since Friday — storage walkthrough', tone: 'alert' },
-		{ text: 'Carmen at 3:30 PM, then your daughter at 7:00', tone: 'warm' }
-	];
-	const TAGLINE = { text: 'Capture thoughts. Organize life. Live fully.', tone: 'neutral' };
-	// Signed in, the line is the account's own most pressing thing.
-	const lead = $derived(
-		!live
-			? TAGLINE
-			: dash.tasks.now[0]
-				? { text: `Now: ${dash.tasks.now[0].name}${dash.tasks.now.length > 1 ? ` and ${dash.tasks.now.length - 1} more` : ''}`, tone: 'warm' }
-				: dash.tasks.waiting.length
-					? { text: `${dash.tasks.waiting.length} waiting on someone`, tone: 'warm' }
-					: TAGLINE
-	);
+	const TABS = /** @type {const} */ ([
+		['jot', 'Jot'],
+		['now', 'Now'],
+		['dash', 'Dash']
+	]);
+	/** @param {string} key */
+	const countOf = (key) => (key === 'jot' ? toUpdate : key === 'now' ? nw.tasks : 0);
 </script>
 
-<svelte:head><title>Today · Chief</title></svelte:head>
+<svelte:window onkeydown={onKey} />
+<svelte:head><title>Home · Chief</title></svelte:head>
 
-<!-- The Dash's content. On a wide screen it is the summary column beside
-     Jot, both at once (audit M8); narrower, it is the second view. -->
 {#snippet dashBody()}
 <div class="dash-body">
 		{#if live}
@@ -137,12 +186,8 @@
 			<SectionHead label="A sample Dash" t="cool" />
 		{/if}
 
-		{#if dash.jots.toSphere.length}
-			<Banner
-				t="ai"
-				title="{dash.jots.toSphere.length} {dash.jots.toSphere.length === 1 ? 'jot' : 'jots'} to sphere"
-				meta="Newest: “{dash.jots.toSphere[0][1].text}”"
-			/>
+		{#if newestThrow}
+			<Banner t="ai" title="{toUpdate} {toUpdate === 1 ? 'throw' : 'throws'} to update" meta="Newest: “{newestThrow}”" />
 		{/if}
 
 		<!-- One lead figure, one line under it, and the definitions behind
@@ -256,206 +301,168 @@
 {/snippet}
 
 {#snippet dashAside()}
-	<div class="dash-aside">{@render dashBody()}</div>
+	<div class="dash-aside">
+		<h2 class="dash-h">Dash</h2>
+		{@render dashBody()}
+	</div>
 {/snippet}
 
-<Screen horizon aside={wide ? dashAside : undefined}>
-	<div class="home-top">
-		{#if live && !wide}
-			<div class="home-switch">
-				<StateSwitch
-					a="Jot"
-					b="Dash"
-					aIcon="spark"
-					bIcon="dash"
-					id={viewId}
-					label="Home view"
-					bind:active={view}
-				/>
+{#snippet jotSection(/** @type {boolean} */ titled)}
+	<section class="pane" aria-labelledby={titled ? 'jot-h' : undefined} aria-label={titled ? undefined : 'Jot'}>
+		{#if titled}
+			<header class="pane-h"><h2 id="jot-h">Jot</h2></header>
+		{/if}
+		<div class="part">
+			<h3 class="part-h">Throw it</h3>
+			<ThrowIt />
+			{#if !live}<p class="fine">Sample: throws stay on this screen until you sign in.</p>{/if}
+		</div>
+		<div class="part">
+			<h3 class="part-h">Update it{#if toUpdate}<span class="n">{toUpdate}</span>{/if}</h3>
+			<UpdateIt />
+		</div>
+	</section>
+{/snippet}
+
+{#snippet nowSection(/** @type {boolean} */ titled)}
+	<section class="pane" aria-labelledby={titled ? 'now-h' : undefined} aria-label={titled ? undefined : 'Now'}>
+		<header class="pane-h">
+			{#if titled}<h2 id="now-h">Now</h2>{/if}
+			<span class="ph-meta">
+				{nw.tasks}
+				{nw.tasks === 1 ? 'task' : 'tasks'} · {nw.subjects}
+				{nw.subjects === 1 ? 'subject' : 'subjects'}{shell.sphere !== 'all' ? ` · ${sphereOf(shell.sphere).name}` : ''}
+			</span>
+		</header>
+
+		{#if waitingPin}
+			<div class="replace" role="group" aria-label="Front is full">
+				<p>Front holds {FRONT_MAX}. Put <strong>{waitingPin.name}</strong> in place of:</p>
+				<div class="rp">
+					{#each nw.front as f (f.key)}
+						<button type="button" onclick={() => replaceWith(f.key)}>{f.name}</button>
+					{/each}
+					<button type="button" class="cancel" onclick={() => (replacing = '')}>Cancel</button>
+				</div>
 			</div>
 		{/if}
 
-		<header class="hello">
-			<p class="eyebrow hello-date">{weekday} · {date}</p>
-			<h1>{greetLead}<span class="pop-word">{greetLast}</span></h1>
-			<p class="lead" class:urgent={lead.tone === 'alert'}>{lead.text}</p>
-		</header>
+		<div class="part front">
+			<h3 class="part-h">Front<span class="n">{nw.front.length} of {FRONT_MAX}</span></h3>
+			<div class="list">
+				{#each nw.front as s (s.key)}
+					<div class="subj" style:opacity={s.weight < 1 ? 0.4 + 0.6 * s.weight : null}>
+						<WorkCard subject={s} onunpin={() => unpin(s)} />
+					</div>
+				{:else}
+					<p class="fine">Tap the tack on a subject to keep it here, up to {FRONT_MAX}.</p>
+				{/each}
+			</div>
+		</div>
+
+		<div class="part">
+			<h3 class="part-h">The rest{#if nw.rest.length}<span class="n">{nw.rest.length}</span>{/if}</h3>
+			<div class="list">
+				{#each restShown as s, i (s.key)}
+					<div class="subj" style:opacity={s.weight < 1 ? 0.4 + 0.6 * s.weight : null}>
+						<WorkCard
+							subject={s}
+							open={opened[s.key] ?? i < openFirst}
+							ontoggle={() => (opened[s.key] = !(opened[s.key] ?? i < openFirst))}
+							onpin={s.kind === 'self' ? undefined : () => pin(s)}
+						/>
+					</div>
+				{:else}
+					<p class="fine">
+						{nw.front.length ? 'No other work at Now.' : `Nothing at Now${shell.sphere !== 'all' ? ' in this sphere' : ''}. A task set to Now shows here under what it is about.`}
+					</p>
+				{/each}
+			</div>
+			{#if nw.rest.length > REST_SHOWN}
+				<button type="button" class="more" onclick={() => (restAll = !restAll)}>
+					{restAll ? 'Show fewer' : `Show all ${nw.rest.length}`}
+				</button>
+			{/if}
+		</div>
+	</section>
+{/snippet}
+
+{#snippet tabs(/** @type {readonly (readonly [string, string])[]} */ list, /** @type {string} */ value, /** @type {(k: string) => void} */ pick, /** @type {string} */ id)}
+	<div class="sections" role="tablist" aria-label="Home" style:grid-template-columns="repeat({list.length}, 1fr)">
+		{#each list as [key, label] (key)}
+			<button
+				type="button"
+				role="tab"
+				id="{id}-tab-{key}"
+				aria-selected={value === key}
+				aria-controls="{id}-panel"
+				onclick={() => pick(key)}
+			>
+				{label}{#if countOf(key)}<span class="tn">{countOf(key)}</span>{/if}
+			</button>
+		{/each}
 	</div>
+{/snippet}
+
+<Screen horizon aside={mode === 'three' ? dashAside : undefined}>
+	<header class="hello">
+		<h1 class="day">{weekday}, {date}</h1>
+		<p class="lead" class:urgent={lead.tone === 'alert'}>{lead.text}</p>
+	</header>
 
 	{#if !live}
-		<Banner
-			t="cool"
-			title="Welcome to Chief"
-			meta="Sign in to keep your own records. Nothing here is saved until you do."
-		/>
+		<Banner t="cool" title="Welcome to Chief" meta="Sign in to keep your own records. What you see below is a sample." />
 		<Btn t="cool" href="/signin" label="Sign in" />
 	{:else if emptyLive}
-		<Banner
-			t="cool"
-			title="This account is empty"
-			meta="Set up your first organization to begin."
-		/>
+		<Banner t="cool" title="This account is empty" meta="Set up your first organization to begin." />
 		<Row href="/onboarding/welcome" title="Set up this account" trailing="›" />
 	{/if}
 
-	{#if live}
-	<div
-		class="jot-panel"
-		role={wide ? undefined : 'tabpanel'}
-		id="{viewId}-panel-0"
-		aria-labelledby={wide ? undefined : `${viewId}-tab-0`}
-		hidden={!wide && view !== 0}
-	>
-		<div class="stages">
-			<Expander
-				label="Throw it"
-				icon="throw"
-				t="brand"
-				lead
-				lede="No title, nothing to choose — it lands in All spheres."
-			>
-				<div class="composer">
-					<textarea
-						rows="3"
-						bind:value={draft}
-						aria-label="Jot text"
-						placeholder="Type a thought. One line is enough."
-						onkeydown={onDraftKey}
-					></textarea>
-
-					<!-- Text only for now: voice capture is not built, so it is not
-					     offered (it used to lead to a mock listening screen). -->
-					<div class="tools">
-						<button class="go" type="button" disabled={!canThrow} onclick={throwIt}>
-							<Icon name="throw" size={18} />
-							Throw it
-						</button>
+	{#if mode === 'one'}
+		{@render tabs(TABS, homeUi.view, (k) => (homeUi.view = /** @type {any} */ (k)), 'home')}
+		<div class="panel" role="tabpanel" id="home-panel" aria-labelledby="home-tab-{homeUi.view}">
+			{#if homeUi.view === 'jot'}
+				{@render jotSection(false)}
+			{:else if homeUi.view === 'now'}
+				{@render nowSection(false)}
+			{:else}
+				{@render dashBody()}
+			{/if}
+		</div>
+		{#if homeUi.view !== 'jot'}
+			<button type="button" class="fab" bind:this={fab} onclick={() => (homeUi.composer = true)} aria-label="Throw it: capture a thought">
+				<Icon name="throw" size={24} />
+			</button>
+		{/if}
+	{:else}
+		<div class="cols">
+			<div class="col">{@render jotSection(true)}</div>
+			<div class="col">
+				{#if mode === 'three'}
+					{@render nowSection(true)}
+				{:else}
+					{@render tabs(TABS.slice(1), homeUi.right, (k) => (homeUi.right = /** @type {any} */ (k)), 'side')}
+					<div class="panel" role="tabpanel" id="side-panel" aria-labelledby="side-tab-{homeUi.right}">
+						{#if homeUi.right === 'now'}{@render nowSection(false)}{:else}{@render dashBody()}{/if}
 					</div>
-					{#if failed}<Alert title="Could not throw it" meta={status.error || 'Try again.'} />{/if}
-				</div>
-			</Expander>
-
-			<div class="rest">
-				<Expander
-					label="Sphere it"
-					icon="sphere"
-					t="cool"
-					count={queue.length}
-					lede="Group your thoughts"
-					open={queue.length > 0}
-				>
-					{#if justSphered}
-						<div class="sphered-note" role="status">
-							<strong>Sphered{justSphered.org ? ` to ${justSphered.org}` : ''}.</strong>
-							“{justSphered.text}” now waits in Task it below.
-							<a href="/jot/history">All sphered jots ›</a>
-						</div>
-					{/if}
-					<!-- How many are waiting, and a way through them, at the top
-					     where it is seen (Robert, 5 Dec 2026). -->
-					{#if queue.length > 1}
-						<div class="stepper">
-							<button type="button" onclick={() => stepSphere(-1)} aria-label="Previous jot">‹</button>
-							<span><strong>{sphereAt + 1}</strong> of <strong>{queue.length}</strong> waiting</span>
-							<button type="button" onclick={() => stepSphere(1)} aria-label="Next jot">›</button>
-						</div>
-					{/if}
-					{#each queue as [id, jot] (id)}
-						{#if id === activeSphereId}
-							<SphereIt
-								{id}
-								{jot}
-								ondone={(next) => {
-									const after = work.jots[id];
-									justSphered = {
-										text: jot.text.length > 60 ? `${jot.text.slice(0, 57)}…` : jot.text,
-										org: after?.org ? (currentBook().orgs[after.org]?.name ?? '') : ''
-									};
-									if (next === 'task') {
-										taskJotId = id;
-										queueMicrotask(() =>
-											document.querySelector('.task-it')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-										);
-									}
-								}}
-							/>
-						{:else}
-							<button type="button" class="queued" onclick={() => (sphereJotId = id)}>{jot.text}</button>
-						{/if}
-					{:else}
-						<Blank onCard>Nothing waiting. Every jot has a place.</Blank>
-					{/each}
-				</Expander>
-
-				<Expander label="Task it" icon="task" t="warm" count={toTask.length} lede="Turn into action" open={toTask.length > 0}>
-					{#each toTask as [id, jot] (id)}
-						{#if id === activeTaskId}
-							<TaskIt {...taskProps(jot, id)} stay ondone={() => (taskJotId = '')} />
-						{:else}
-							<button type="button" class="queued" onclick={() => (taskJotId = id)}>{jot.text}</button>
-						{/if}
-					{:else}
-						<Blank onCard>Sphered jots wait here until you make one a task — or never do.</Blank>
-					{/each}
-				</Expander>
+				{/if}
 			</div>
 		</div>
-	</div>
 	{/if}
-	<!-- Signed out, Home shows the sample Dash under the welcome rather
-	     than empty dusk (audit M1). -->
-	{#if !wide}
-		<div
-			class="dash-panel"
-			role={live ? 'tabpanel' : undefined}
-			id="{viewId}-panel-1"
-			aria-labelledby={live ? `${viewId}-tab-1` : undefined}
-			hidden={live && view !== 1}
-		>
-			{@render dashBody()}
+
+	{#if homeUi.composer && mode === 'one'}
+		<button type="button" class="scrim" aria-label="Close Throw it" tabindex="-1" onclick={closeComposer}></button>
+		<div class="composer-sheet" role="dialog" aria-modal="true" aria-label="Throw it">
+			<div class="cs-head">
+				<strong>Throw it</strong>
+				<button type="button" class="close" onclick={closeComposer}>Done</button>
+			</div>
+			<ThrowIt autofocus />
 		</div>
 	{/if}
 </Screen>
 
 <style>
-	.sphered-note {
-		padding: 10px 12px;
-		border-radius: 12px;
-		background: color-mix(in srgb, var(--tone-cool) 12%, #ffffff);
-		border: 1px solid color-mix(in srgb, var(--tone-cool) 35%, #ffffff);
-		font-size: 14px;
-		line-height: 1.45;
-		color: var(--ink);
-	}
-	.sphered-note a {
-		display: inline-block;
-		margin-left: 4px;
-		font-weight: 700;
-		color: var(--tone-cool);
-	}
-	.stepper {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		padding: 4px;
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--tone-cool) 14%, #ffffff);
-		font-size: 15px;
-		color: var(--ink);
-	}
-	.stepper button {
-		width: 44px;
-		height: 44px;
-		border: 0;
-		border-radius: 50%;
-		background: #ffffff;
-		box-shadow: 0 2px 6px rgba(20, 12, 60, 0.18);
-		font-size: 22px;
-		font-weight: 700;
-		color: var(--tone-cool);
-		cursor: pointer;
-	}
 	.lead-fig {
 		display: flex;
 		flex-direction: column;
@@ -526,228 +533,334 @@
 		margin: 0;
 		line-height: 1.45;
 	}
-	.queued {
-		display: block;
-		width: 100%;
-		text-align: left;
-		min-height: 44px;
-		padding: 8px 14px;
-		border: 1px solid var(--glass-line);
-		border-radius: var(--r-sm);
-		background: var(--glass);
-		font-family: inherit;
-		font-size: 15px;
-		color: var(--ink-2);
-		cursor: pointer;
-		box-shadow: var(--pane-shadow, var(--glass-shadow));
-	}
-	.home-top,
 	.dash-body {
 		display: flex;
 		flex-direction: column;
 		gap: 11px;
-	}
-	.jot-panel {
-		container-type: inline-size;
-	}
-	.stages,
-	.rest {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 24px;
-	}
-
-	.hello {
-		padding: 6px 2px 0;
-		margin-bottom: 11px;
-	}
-	.hello-date {
-		display: none;
-	}
-	/* The one line of display type on the screen, set heavy enough to
-	   hold against the sunrise behind it. */
-	.hello h1 {
-		margin: 0;
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 33px;
-		line-height: 1.08;
-		letter-spacing: -0.018em;
-		color: var(--on-field);
-		text-shadow: var(--on-field-shade);
-	}
-	.lead {
-		margin: 5px 0 0;
-		font-size: 15px;
-		font-weight: 500;
-		line-height: 1.4;
-		color: var(--on-field-2);
-		text-shadow: 0 1px 10px rgba(24, 16, 80, 0.4);
-	}
-	/* Still the attention tone, lifted to carry on the field. */
-	.lead.urgent {
-		color: #ffd9ad;
-		font-weight: 600;
 	}
 	.date {
 		margin: 0 2px;
 		color: var(--on-field-2);
 	}
 
-	/* A light object held inside the coloured panel: lit along its top,
-	   shaded underneath, with the panel's own shadow falling on it. */
-	.composer {
-		border: 1px solid rgba(255, 255, 255, 0.95);
-		border-radius: var(--r-md);
-		background: linear-gradient(180deg, #ffffff 0%, #fbf9ff 55%, #f1edfc 100%);
-		padding: 6px;
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			inset 0 -12px 18px -14px rgba(86, 66, 170, 0.3),
-			0 12px 26px -12px rgba(24, 4, 50, 0.7);
+	.lead {
+		margin: 3px 0 0;
+		font-size: 15px;
+		font-weight: 500;
+		line-height: 1.35;
+		color: var(--on-field-2);
+		text-shadow: 0 1px 10px rgba(24, 16, 80, 0.4);
 	}
-	.composer:focus-within {
-		box-shadow:
-			inset 0 1px 0 #ffffff,
-			inset 0 -12px 18px -14px rgba(86, 66, 170, 0.3),
-			0 0 0 3px rgba(255, 255, 255, 0.45),
-			0 12px 26px -12px rgba(24, 4, 50, 0.7);
+	.lead.urgent {
+		color: #ffd9ad;
+		font-weight: 700;
 	}
-	textarea {
-		display: block;
-		width: 100%;
-		border: 0;
-		background: transparent;
-		padding: 12px 12px 6px;
-		font-family: inherit;
-		font-size: 17px;
-		line-height: 1.45;
-		color: var(--ink);
-		resize: none;
+
+	/* ── FRONT: held in view while NOW scrolls ── */
+	.day {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 22px;
+		font-weight: 800;
+		line-height: 1.15;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
 	}
-	textarea:focus {
-		outline: none;
+	.hello {
+		padding: 2px 2px 0;
 	}
-	textarea::placeholder {
-		color: var(--ink-4);
+
+	/* ── The switch: Jot · Now · Dash on a phone, Now · Dash beside Jot ── */
+	.sections {
+		display: grid;
+		gap: 4px;
+		padding: 4px;
+		border-radius: 999px;
+		background: var(--smoke);
+		border: 1px solid var(--smoke-line);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
 	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 7px;
-		padding: 4px 4px 4px;
-	}
-	.go {
-		margin-left: auto;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 44px;
-		padding: 0 16px;
+	.sections button {
+		min-height: 42px;
 		border: 0;
 		border-radius: 999px;
-		background: var(--gloss), linear-gradient(118deg, #4b8dd3 0%, #2f6aa8 45%, #204d7b 100%);
+		background: transparent;
+		color: var(--on-field);
+		font: inherit;
+		font-size: 15.5px;
+		font-weight: 700;
+		cursor: pointer;
+	}
+	.sections button[aria-selected='true'] {
+		background: #ffffff;
+		color: var(--ink);
+		box-shadow: 0 4px 12px -6px rgba(10, 6, 40, 0.6);
+	}
+	.sections button:focus-visible {
+		outline: 2px solid #ffffff;
+		outline-offset: 2px;
+	}
+	.tn {
+		display: inline-block;
+		min-width: 20px;
+		margin-left: 6px;
+		padding: 0 6px;
+		border-radius: 999px;
+		background: rgba(255, 226, 184, 0.9);
+		color: #3a2600;
+		font-size: 12px;
+		line-height: 20px;
+	}
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+	}
+
+	/* ── Columns from about 900px ── */
+	.cols {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(16px, 2vw, 28px);
+	}
+	.col {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
+		min-width: 0;
+	}
+
+	/* ── Sections: one panel each, its parts inside it ── */
+	.pane {
+		display: flex;
+		flex-direction: column;
+		border-radius: 18px;
+		background: #fcfbff;
+		color: var(--ink);
+		box-shadow:
+			0 1px 0 rgba(255, 255, 255, 0.9) inset,
+			0 20px 44px -26px rgba(8, 4, 36, 0.95);
+		overflow: hidden;
+	}
+	.pane-h {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 11px 16px 9px;
+		background: #f1eef9;
+		border-bottom: 1px solid #e4dff2;
+	}
+	.pane-h h2 {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 16px;
+		font-weight: 800;
+		letter-spacing: 0.02em;
+		color: #2a2160;
+	}
+	.ph-meta {
+		margin-left: auto;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: var(--ink-3);
+	}
+	.part {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 11px 14px 12px;
+	}
+	.part + .part {
+		border-top: 1px solid #e4dff2;
+	}
+	.part.front {
+		background: #fffaf1;
+	}
+	.part-h {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: 0;
+		font-size: 11.5px;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: #6a6191;
+	}
+	.front .part-h {
+		color: #9a5a12;
+	}
+	.n {
+		font-size: 11.5px;
+		font-weight: 700;
+		letter-spacing: 0;
+		text-transform: none;
+		color: var(--ink-3);
+	}
+	.list {
+		display: flex;
+		flex-direction: column;
+	}
+	.subj + .subj {
+		border-top: 1px solid #ece8f5;
+	}
+	.fine {
+		margin: 0;
+		font-size: 12.5px;
+		line-height: 1.4;
+		color: var(--ink-3);
+	}
+	.more {
+		align-self: flex-start;
+		min-height: 32px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		cursor: pointer;
+	}
+
+	/* ── A full FRONT: which pin gives up its place ── */
+	.replace {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 10px 16px;
+		background: #fff1d9;
+		border-bottom: 1px solid #f0dcb6;
+		color: var(--ink);
+	}
+	.replace p {
+		margin: 0;
+		font-size: 14.5px;
+	}
+	.rp {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.rp button {
+		min-height: 34px;
+		padding: 0 12px;
+		border: 1px solid #ead9bb;
+		border-radius: 999px;
+		background: #ffffff;
+		font: inherit;
+		font-size: 14px;
+		font-weight: 700;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.rp .cancel {
+		border-color: transparent;
+		background: transparent;
+		color: var(--ink-3);
+	}
+
+	/* ── Throw it from NOW or DASH on a phone ── */
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 80;
+		border: 0;
+		padding: 0;
+		background: rgba(14, 8, 48, 0.45);
+		cursor: default;
+	}
+	.composer-sheet {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 81;
+		max-height: 88dvh;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 18px var(--shell-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
+		border-radius: 22px 22px 0 0;
+		background: #fcfbff;
+		color: var(--ink);
+		box-shadow: 0 -20px 50px -20px rgba(10, 6, 40, 0.7);
+	}
+	.cs-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+	.cs-head strong {
+		font-family: var(--font-display);
+		font-size: 18px;
+	}
+	.close {
+		min-height: 44px;
+		padding: 0 18px;
+		border: 0;
+		border-radius: 999px;
+		background: #efecf8;
+		font: inherit;
+		font-weight: 800;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.fab {
+		position: fixed;
+		right: max(16px, env(safe-area-inset-right, 0px));
+		bottom: calc(var(--nav, 96px) + 14px + env(safe-area-inset-bottom, 0px));
+		z-index: 40;
+		width: 56px;
+		height: 56px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 50%;
+		background: var(--gloss), linear-gradient(135deg, #4b8dd3 0%, #2f6aa8 50%, #204d7b 100%);
 		color: #ffffff;
 		box-shadow:
 			inset 0 1px 0 rgba(255, 255, 255, 0.6),
-			0 0 0 1px rgba(32, 77, 123, 0.35),
-			0 10px 20px -8px rgba(32, 77, 123, 0.9);
-		font-family: var(--font-display);
-		font-size: 16px;
-		font-weight: 700;
-		letter-spacing: 0.01em;
-		text-decoration: none;
-		text-shadow: 0 1px 2px rgba(10, 30, 60, 0.4);
+			0 14px 28px -10px rgba(16, 40, 80, 0.9);
 		cursor: pointer;
 	}
-	/* Disabled reads as waiting, not as a different colour of button:
-	   the same pill in unlit glass. */
-	.go:disabled {
-		background: linear-gradient(180deg, #ebe7f8 0%, #dcd6f0 100%);
-		color: #6a6592;
-		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.9),
-			inset 0 0 0 1px rgba(86, 66, 170, 0.14);
-		text-shadow: none;
-		cursor: default;
-	}
-	.go:focus-visible {
-		outline: 2px solid var(--tone-cool);
-		outline-offset: 2px;
+	.fab:focus-visible {
+		outline: 3px solid #ffffff;
+		outline-offset: 3px;
 	}
 
-	@media (max-width: 23.5rem) {
-		.go {
-			padding-inline: 13px;
-			font-size: 15px;
-		}
+	/* ── The Dash in the summary column ── */
+	.dash-aside {
+		display: flex;
+		flex-direction: column;
+		gap: 11px;
 	}
-
+	.dash-h {
+		margin: 0;
+		padding: 10px 2px 0;
+		font-family: var(--font-display);
+		font-size: 16px;
+		font-weight: 800;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
 	@media (min-width: 48rem) {
-		.home-top {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			grid-template-areas: 'greeting switch';
-			align-items: start;
-			gap: 18px;
-			padding: clamp(20px, 2.5vw, 32px);
-			margin-bottom: 11px;
-			/* Smoke, not paper: the greeting stays white on the field at
-			   every width, and the sunrise shows through behind it. */
-			border: 1px solid var(--smoke-line);
-			border-radius: var(--r-lg);
-			background: rgba(26, 18, 92, 0.16);
-			box-shadow: var(--smoke-shadow);
+		.day {
+			font-size: 26px;
 		}
-		.home-switch {
-			grid-area: switch;
-		}
-		.hello {
-			grid-area: greeting;
-			margin: 0;
-			padding: 0;
-		}
-		.hello-date {
-			display: block;
-			margin: 0 0 9px;
-			color: var(--on-field-2);
-		}
-		.hello h1 {
-			font-size: clamp(2.25rem, 3.6vw, 3.1rem);
-		}
-		.lead {
-			margin-top: 8px;
-			font-size: 16.5px;
-		}
-		.dash-panel .date {
-			display: none;
-		}
-		.stages,
-		.rest {
-			gap: 18px;
-		}
-		.composer {
-			padding: 8px;
-		}
-		textarea {
-			min-height: 8rem;
-			padding: 14px;
-			font-size: 18px;
-		}
-		textarea {
-			resize: vertical;
-		}
-		textarea::placeholder {
-			color: var(--ink-3);
-		}
-
-		@container (min-width: 42rem) {
-			.stages {
-				grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-				align-items: start;
-				gap: 20px;
-			}
+		.composer-sheet {
+			left: 50%;
+			right: auto;
+			bottom: 24px;
+			width: min(36rem, calc(100vw - 48px));
+			transform: translateX(-50%);
+			border-radius: 22px;
 		}
 	}
 </style>

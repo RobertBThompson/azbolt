@@ -6,6 +6,7 @@
 	import { retryLoad } from '$lib/live.js';
 	import BackendProblem from '$lib/shell/BackendProblem.svelte';
 	import NotBuilt from '$lib/kit/NotBuilt.svelte';
+	import Toast from '$lib/shell/Toast.svelte';
 	import { isPrototypeRoute } from '$lib/prototype.js';
 	import { status } from '$lib/state.svelte.js';
 
@@ -79,3 +80,7 @@
 		{@render children()}
 	{/if}
 {/key}
+
+<!-- One quiet line (Captured., or a change with Undo), outside the redraw
+     above so it survives the reload that follows a save. -->
+<Toast />

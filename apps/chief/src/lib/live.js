@@ -260,7 +260,11 @@ async function load() {
 					spheres: rec.spheres,
 					email: rec.email,
 					phone: rec.phone,
-					friendship: rec.friendship
+					friendship: rec.friendship,
+					// For Home's NOW (now.js): the person's stage and a line about them.
+					stage: rec.stage,
+					role: rec.role,
+					relationship: rec.relationship
 				}
 			];
 		})
@@ -1261,6 +1265,24 @@ export async function taskJot(id, task) {
 	work.jots[id] = { ...before, stage: 'tasked', task };
 	if (!isLive()) return true;
 	const ok = await attempt(() => updateRow('jots', id, jotToRow({ stage: 'tasked', task })));
+	if (ok === null) work.jots[id] = before;
+	return ok !== null;
+}
+
+/**
+ * Update it finished a jot (Homepage, 8 Dec 2026): it became a record, or
+ * the Chief kept it as a thought. Either way it leaves Update it and stays
+ * in the jot history with its words. `task` is the task it became, if it
+ * became one.
+ * @param {string} id
+ * @param {string|null} [task]
+ */
+export async function finishJot(id, task = null) {
+	const before = work.jots[id];
+	if (!before) return false;
+	work.jots[id] = { ...before, stage: 'tasked', task };
+	if (!isLive()) return true;
+	const ok = await attempt(() => updateRow('jots', id, jotToRow(task ? { stage: 'tasked', task } : { stage: 'tasked' })));
 	if (ok === null) work.jots[id] = before;
 	return ok !== null;
 }
