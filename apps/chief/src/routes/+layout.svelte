@@ -3,10 +3,11 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { beforeNavigate } from '$app/navigation';
-	import { retryLoad } from '$lib/live.js';
+	import { retryLoad, syncOutbox } from '$lib/live.js';
 	import BackendProblem from '$lib/shell/BackendProblem.svelte';
 	import NotBuilt from '$lib/kit/NotBuilt.svelte';
 	import Toast from '$lib/shell/Toast.svelte';
+	import ThrowAnywhere from '$lib/shell/ThrowAnywhere.svelte';
 	import { isPrototypeRoute } from '$lib/prototype.js';
 	import { status } from '$lib/state.svelte.js';
 
@@ -59,10 +60,17 @@
 		location.href = nav.to.url.href;
 	});
 
+	// Throws saved on this device while offline go up once the records are
+	// in, and again whenever the connection comes back (outbox.js).
+	$effect(() => {
+		if (data.version && status.source === 'live') syncOutbox();
+	});
+
 	// Back online after a failed reload: try again by itself.
 	onMount(() => {
 		const again = () => {
 			if (status.stale) retryLoad();
+			syncOutbox();
 		};
 		window.addEventListener('online', again);
 		return () => window.removeEventListener('online', again);
@@ -84,3 +92,5 @@
 <!-- One quiet line (Captured., or a change with Undo), outside the redraw
      above so it survives the reload that follows a save. -->
 <Toast />
+<!-- Throw it from any screen: the round button and Ctrl+Shift+J. -->
+<ThrowAnywhere />

@@ -154,3 +154,212 @@ export const KEY_INSERTS = {
 		{ text: ' T..ac ', label: 'Category' }
 	]
 };
+
+/* ── Reading a throw for finishing (Update it) ──────────────────────── */
+
+/**
+ * @typedef {'t'|'a'|'p'|'o'|'link'} Kind
+ *   What a throw becomes: a task, asset, person or organization, or a
+ *   link between two records already in Chief.
+ * @typedef {{ type: KeyType, id: string, name: string }} Ref
+ * @typedef {'owner'|'control'|'on'|'group'} Relation
+ *   owner / control: an organization holds an asset or another
+ *   organization; on: a task is on an asset, with a person, or for an
+ *   organization; group: an asset is in a group.
+ * @typedef {{
+ *   kind: Kind|null, name: string, value: number|null,
+ *   org: string, asset: string, person: string, category: string, group: string,
+ *   newOrg: string, newPerson: string, newCategory: string, newGroup: string,
+ *   from: Ref|null, to: Ref|null, relation: Relation|'', relations: Relation[]
+ * }} Draft
+ *   `new…` are names of records the throw makes alongside the main one
+ *   (T. or a second A.). `from`/`to` are the two ends of a link throw;
+ *   `relations` the ways they can be linked, `relation` the one chosen.
+ * @typedef {{
+ *   orgs?: Record<string, { name?: string }>, assets?: Record<string, { name?: string }>,
+ *   people?: Record<string, { name?: string }>, categories?: Record<string, { name?: string }>,
+ *   groups?: Record<string, { name?: string }>, tasks?: Record<string, { name?: string }>
+ * }} Records
+ */
+
+const KIND_OF = /** @type {Record<string, Kind>} */ ({ t: 't', a: 'a', p: 'p', po: 'p', o: 'o' });
+
+/** R. codes and the relation each names. */
+const RELATION_CODES = /** @type {Record<string, Relation>} */ ({
+	owner: 'owner',
+	owns: 'owner',
+	own: 'owner',
+	control: 'control',
+	controls: 'control'
+});
+
+/** Plain words for a relation, from one end to the other. */
+export const RELATION_WORDS = /** @type {Record<Relation, string>} */ ({
+	owner: 'owns',
+	control: 'controls',
+	on: 'is tied to',
+	group: 'is in'
+});
+
+/**
+ * The ways two records can be linked, holder first. Only links Chief has
+ * a handler for; anything else is not offered (spec §6.1: never invent a
+ * relationship).
+ * @param {KeyType} a @param {KeyType} b
+ * @returns {Relation[]}
+ */
+export function linkOptions(a, b) {
+	const org = (/** @type {string} */ t) => t === 'o' || t === 'po';
+	const pair = (/** @type {(t: string) => boolean} */ x, /** @type {(t: string) => boolean} */ y) => (x(a) && y(b)) || (x(b) && y(a));
+	const is = (/** @type {string} */ c) => (/** @type {string} */ t) => t === c;
+	if (pair(org, is('a')) || (org(a) && org(b))) return ['owner', 'control'];
+	if (pair(is('t'), (t) => t === 'a' || t === 'p' || org(t))) return ['on'];
+	if (pair(is('a'), is('ag'))) return ['group'];
+	return [];
+}
+
+/**
+ * Reads a throw for Update it: what it makes, what it goes with, and what
+ * is still missing. A name is filled in only when exactly one record has
+ * it; anything else is left for a pick, with a note saying why. Pure.
+ * @param {string} text
+ * @param {Records} recs
+ * @returns {{ draft: Draft, notes: string[], isKey: boolean }}
+ */
+export function readThrow(text, recs) {
+	const parsed = parseKey(text);
+	const { make, links, extra } = intentOf(parsed);
+	/** @type {string[]} */
+	const notes = [];
+	/** @type {Draft} */
+	const d = {
+		kind: null,
+		name: '',
+		value: null,
+		org: '',
+		asset: '',
+		person: '',
+		category: '',
+		group: '',
+		newOrg: '',
+		newPerson: '',
+		newCategory: '',
+		newGroup: '',
+		from: null,
+		to: null,
+		relation: '',
+		relations: []
+	};
+	if (!parsed.isKey) {
+		d.name = text.trim();
+		return { draft: d, notes, isKey: false };
+	}
+	if (make) {
+		d.kind = KIND_OF[make.type] ?? 't';
+		d.name = make.name;
+		d.value = make.value;
+		if (!KIND_OF[make.type]) notes.push(`A new ${typeLabel(make.type).toLowerCase()} is made on its own screen for now; this one starts as a task.`);
+	} else {
+		d.name = parsed.plain;
+	}
+
+	/** @type {Ref[]} */
+	const refs = [];
+	for (const l of links) {
+		/** @param {Record<string, { name?: string }>|undefined} pool @param {string} what */
+		const find = (pool, what) => {
+			const f = findByName(l.name, pool ?? {});
+			if (f.id) return f.id;
+			notes.push(
+				f.matches.length > 1
+					? `More than one ${what} is called “${l.name}”: pick one.`
+					: `No ${what} called “${l.name}” yet: pick one, or add it first.`
+			);
+			return '';
+		};
+		const pool =
+			l.type === 'o' || l.type === 'po'
+				? recs.orgs
+				: l.type === 'p'
+					? recs.people
+					: l.type === 'a'
+						? recs.assets
+						: l.type === 'ac'
+							? recs.categories
+							: l.type === 'ag'
+								? recs.groups
+								: l.type === 't'
+									? recs.tasks
+									: null;
+		if (!pool) {
+			notes.push(`“${l.name}” (${typeLabel(l.type).toLowerCase()}) is noted, not linked yet.`);
+			continue;
+		}
+		const id = find(pool, typeLabel(l.type).toLowerCase());
+		if (!id) continue;
+		refs.push({ type: l.type, id, name: pool[id]?.name ?? l.name });
+		if (l.type === 'o' || l.type === 'po') d.org ||= id;
+		else if (l.type === 'p') d.person ||= id;
+		else if (l.type === 'a') d.asset ||= id;
+		else if (l.type === 'ac') d.category ||= id;
+		else if (l.type === 'ag') d.group ||= id;
+	}
+
+	for (const x of extra) {
+		if ((x.type === 'o' || x.type === 'po') && !d.org && !d.newOrg) d.newOrg = x.name;
+		else if (x.type === 'p' && !d.person && !d.newPerson) d.newPerson = x.name;
+		else if (x.type === 'ac' && !d.category && !d.newCategory) d.newCategory = x.name;
+		else if (x.type === 'ag' && !d.group && !d.newGroup) d.newGroup = x.name;
+		else notes.push(`Also new: ${typeLabel(x.type).toLowerCase()} “${x.name}”. Add it after this one.`);
+	}
+
+	// Nothing new, two records named: a link between them.
+	if (!make && links.length) {
+		d.kind = 'link';
+		const [from, to] = refs;
+		d.from = from ?? null;
+		d.to = to ?? null;
+		if (from && to) {
+			d.relations = linkOptions(from.type, to.type);
+			if (!d.relations.length) notes.push(`Chief has no link between a ${typeLabel(from.type).toLowerCase()} and a ${typeLabel(to.type).toLowerCase()} yet.`);
+		}
+		const said = parsed.relation ? RELATION_CODES[parsed.relation.toLowerCase()] : undefined;
+		if (said && d.relations.includes(said)) d.relation = said;
+		else if (parsed.relation) notes.push(`R.${parsed.relation} is not a link Chief knows here: pick one.`);
+		else if (d.relations.length === 1) d.relation = d.relations[0];
+	} else if (parsed.relation) {
+		notes.push(`R.${parsed.relation} is kept with the words; links are set when two records are named.`);
+	}
+	return { draft: d, notes, isKey: true };
+}
+
+/**
+ * What still stops a throw from finishing, in a few words; '' when it
+ * can finish.
+ * @param {Draft} d
+ */
+export function missingFor(d) {
+	if (!d.kind) return 'What is it?';
+	if (d.kind === 'link') {
+		if (!d.from || !d.to) return 'Needs two records';
+		if (!d.relations.length) return 'No link for these';
+		return d.relation ? '' : 'Pick the link';
+	}
+	if (!d.name.trim()) return 'Needs a name';
+	if (d.kind === 'a' && !d.category && !d.newCategory.trim()) return 'Needs a category';
+	return '';
+}
+
+/**
+ * Whether a throw may run by itself the moment it is saved (spec §6.1):
+ * one new task, person or organization, named, and nothing else — no
+ * second record, no link, no relationship, no reference. Everything else
+ * waits in Update it for one tap.
+ * @param {string} text
+ */
+export function runsByItself(text) {
+	const p = parseKey(text);
+	if (p.parts.length !== 1 || p.relation) return false;
+	const [only] = p.parts;
+	return only.role === 'A' && only.create && (only.type === 't' || only.type === 'p' || only.type === 'o') && only.name.trim().length > 0;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findByName, intentOf, parseKey } from './key.js';
+import { findByName, intentOf, parseKey, linkOptions, missingFor, readThrow, runsByItself } from './key.js';
 
 describe('KEY', () => {
 	it('a plain thought is a thought', () => {
@@ -57,5 +57,55 @@ describe('KEY', () => {
 		expect(findByName('Acme', orgs).id).toBeNull();
 		expect(findByName('Acme', orgs).matches).toHaveLength(2);
 		expect(findByName('Nobody', orgs).id).toBeNull();
+	});
+});
+
+describe('reading a throw for Update it', () => {
+	const recs = {
+		orgs: { o1: { name: 'Thompson LLC' }, o2: { name: 'Twin' }, o3: { name: 'Twin' } },
+		assets: { a1: { name: 'Family home' } },
+		people: { p1: { name: 'Carmen Ruiz' } },
+		categories: { equipment: { name: 'Equipment' } },
+		groups: { g1: { name: 'Baseball cards' } },
+		tasks: { t1: { name: 'Call the roofer' } }
+	};
+
+	it('an asset with its holder and category is ready', () => {
+		const { draft } = readThrow('A.a Lawn mower 300 T..o Thompson LLC T..ac Equipment', recs);
+		expect(draft).toMatchObject({ kind: 'a', name: 'Lawn mower', value: 300, org: 'o1', category: 'equipment' });
+		expect(missingFor(draft)).toBe('');
+	});
+
+	it('a same-name match is never guessed', () => {
+		const { draft, notes } = readThrow('A.t Pay rent T..o Twin', recs);
+		expect(draft.org).toBe('');
+		expect(notes.join(' ')).toMatch(/More than one organization/);
+	});
+
+	it('T. makes a second record to go with the first', () => {
+		const { draft } = readThrow('A.a Tractor T.o New Farm LLC T.ac Farm gear', recs);
+		expect(draft).toMatchObject({ kind: 'a', newOrg: 'New Farm LLC', newCategory: 'Farm gear', org: '' });
+		expect(missingFor(draft)).toBe('');
+	});
+
+	it('two references are a link; the relation is picked or said', () => {
+		const a = readThrow('A..a Family home T..o Thompson LLC', recs).draft;
+		expect(a).toMatchObject({ kind: 'link', relations: ['owner', 'control'], relation: '' });
+		expect(missingFor(a)).toBe('Pick the link');
+		const b = readThrow('A..a Family home T..o Thompson LLC R.control', recs).draft;
+		expect(b.relation).toBe('control');
+		const c = readThrow('A..t Call the roofer T..a Family home', recs).draft;
+		expect(c).toMatchObject({ kind: 'link', relation: 'on' });
+		expect(missingFor(c)).toBe('');
+	});
+
+	it('only a lone new task, person or organization runs by itself', () => {
+		expect(runsByItself('A.t Call the bank')).toBe(true);
+		expect(runsByItself('A.o Thompson Farms LLC')).toBe(true);
+		expect(runsByItself('A.a Lawn mower 300')).toBe(false);
+		expect(runsByItself('A.t Call the bank T..o Thompson LLC')).toBe(false);
+		expect(runsByItself('A.t Call R.owner')).toBe(false);
+		expect(runsByItself('Call the bank')).toBe(false);
+		expect(linkOptions('p', 'a')).toEqual([]);
 	});
 });

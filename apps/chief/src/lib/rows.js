@@ -974,16 +974,20 @@ export function cashToRow(f, owner) {
 
 /**
  * @typedef {'thrown'|'sphered'|'tasked'} JotStage
+ * @typedef {{ type: string, id: string }} JotResult
  * @typedef {{
  *   text: string, stage: JotStage, org: string|null, people: string[],
  *   assets: string[], task: string|null, thrown: string, at: string,
- *   sphere?: string|null
+ *   sphere?: string|null, result?: JotResult|null, pending?: boolean,
+ *   refused?: boolean
  * }} Jot
  *   `stage` is where the jot is: thrown (waiting for Sphere it), sphered
  *   (it has an organization or a sphere) or tasked (it became `task`).
  *   `sphere` is the sphere picked in Sphere It, as a key; it is stored in
  *   `jots.sphere` (wave 18) as the sphere's record. `thrown` is the time shown; `at` the
- *   stored time, for ordering.
+ *   stored time, for ordering. `result` is what Update it made of it (a
+ *   task, asset, person, organization or link) and its id. `pending` is a
+ *   throw still waiting on this device to reach the server (outbox.js).
  */
 
 /**
@@ -1023,6 +1027,7 @@ export function jotFromRow(r, now = new Date(), keyOf = () => null) {
 		people: keys(r.people),
 		assets: keys(r.assets),
 		task: r.result_type === 'task' && r.result_id ? r.result_id : null,
+		result: r.result_type ? { type: r.result_type, id: r.result_id ?? '' } : null,
 		thrown: when && !Number.isNaN(when.getTime()) ? thrownLabel(when, now) : '',
 		at
 	};
@@ -1032,7 +1037,7 @@ export function jotFromRow(r, now = new Date(), keyOf = () => null) {
  * Only what is given. A jot's words are never rewritten after it is thrown.
  * `sphereId` is the sphere's record id (not its key), or null for none.
  * @param {{ text?: string, stage?: JotStage, org?: string|null, people?: string[],
- *           assets?: string[], task?: string|null, sphereId?: string|null }} j
+ *           assets?: string[], task?: string|null, sphereId?: string|null, result?: JotResult|null }} j
  */
 export function jotToRow(j) {
 	/** @type {Record<string, any>} */
@@ -1046,6 +1051,10 @@ export function jotToRow(j) {
 	if (j.task !== undefined) {
 		row.result_type = j.task ? 'task' : '';
 		row.result_id = j.task ?? '';
+	}
+	if (j.result !== undefined) {
+		row.result_type = j.result?.type ?? '';
+		row.result_id = j.result?.id ?? '';
 	}
 	return row;
 }
