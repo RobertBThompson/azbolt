@@ -9,6 +9,13 @@
 	 * out: it turns a played scenario into a plan in one of your spheres, by
 	 * your own act. The way back is Proven (proven.js): when that plan's
 	 * near-term goals are done for real, you face the scenario stronger.
+	 *
+	 * Pictures (Robert's art, art.js): the title card at the start; the
+	 * season set in the scene of the level you have reached, with the trail
+	 * lit season by season and the ledger counting to its new numbers; your
+	 * organizations as a tree; each force in its own scene and weather, met
+	 * by the Rise meter; the other side's portrait at the table; and a badge
+	 * for every Sphere level.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Alert, Banner, Btn, Field, Note, Select } from '$lib/kit';
@@ -23,6 +30,12 @@
 	import { mirrorFrom } from '$lib/game/mirror.js';
 	import { CAMPAIGNS } from '$lib/game/campaigns.js';
 	import { forgetRun, loadRun, readLocal, saveRun } from '$lib/game/store.js';
+	import { LEVEL_ART, ROAD, TITLE, YOU, counterpartArt, scenarioArt, seasonScene } from '$lib/game/art.js';
+	import KingdomTree from '$lib/game/KingdomTree.svelte';
+	import RiseMeter from '$lib/game/RiseMeter.svelte';
+	import StatTiles from '$lib/game/StatTiles.svelte';
+	import TrailLights from '$lib/game/TrailLights.svelte';
+	import Weather from '$lib/game/Weather.svelte';
 	import { onMount } from 'svelte';
 	import {
 		DIFFICULTY,
@@ -137,6 +150,16 @@
 	const grade = $derived(run && scenario ? gradeOf(run, scenario.severity, scenario.id) : null);
 	const rise = $derived(run ? riseOf(run, run.event) : null);
 	const provenHere = $derived(Boolean(run && scenario && isProven(run, scenario.id)));
+	// The pictures for where you are: the force's scene, the other side's
+	// portrait, and the season's scene (the level reached, or the road).
+	const scenePic = $derived(scenario ? scenarioArt(scenario) : null);
+	const themPic = $derived(counterpartArt(scenario?.counterpart));
+	const backPic = $derived(run?.campaign ? ROAD : seasonScene(lv?.reached ?? 0));
+	const resultScenario = $derived.by(() => {
+		const r = /** @type {import('$lib/game/engine.js').Entry|null} */ (result);
+		return r ? scenarioById(r.id) : null;
+	});
+	const resultPic = $derived(resultScenario ? scenarioArt(resultScenario) : null);
 
 	function face() {
 		if (!run) return;
@@ -294,8 +317,9 @@
 	{#if !run}
 		<!-- ── START ── -->
 		<header class="hero">
+			<figure class="banner"><img src={TITLE.src} alt={TITLE.alt} width="1280" height="720" /></figure>
 			<p class="eyebrow">The Game</p>
-			<h1>{GAME_NAME}</h1>
+			<h1 class="sr">{GAME_NAME}</h1>
 			<p class="lede">
 				Start with little. Live through real-life seasons. Form your organizations and align them, then
 				form and align your assets, and rise above what comes against you. Any scenario you play can
@@ -344,6 +368,7 @@
 				{#each STARTS as s (s.id)}
 					<button type="button" class="opt" aria-pressed={pickStart === s.id} onclick={() => (pickStart = s.id)}>
 						<span class="radio" aria-hidden="true"></span>
+						{#if YOU[s.id]}<img class="face" src={YOU[s.id].src} alt="" width="56" height="56" loading="lazy" />{/if}
 						<span class="ot"><strong>{s.name}</strong><span>{s.meta}</span><em>Aim: {s.goal}</em></span>
 					</button>
 				{/each}
@@ -390,6 +415,12 @@
 		</Note>
 	{:else if run.ended}
 		<!-- ── END ── -->
+		<figure class="banner tall"><img src={backPic.src} alt={backPic.alt} width="1280" height="853" /></figure>
+		{#if lv?.reached}
+			<div class="earned" aria-label="Badges earned">
+				{#each LEVEL_ART.slice(0, lv.reached) as a, i (i)}<img src={a.badge} alt="Level {i + 1}: {LEVELS[i].name}" width="64" height="64" />{/each}
+			</div>
+		{/if}
 		<header class="hero">
 			<p class="eyebrow">{GAME_NAME} · {run.campaign ? CAMPAIGNS[run.campaign]?.name : when(Math.min(run.season, total))}</p>
 			{#if camp}
@@ -419,12 +450,25 @@
 		<section class="surface k-good event" aria-label="The other side">
 			<div class="surface-head"><span class="name">{scenario.counterpart}</span><span class="meta">trust {run.trust[scenario.counterpart ?? ''] ?? 0}</span></div>
 			<div class="surface-body">
-				<p class="setup"><strong>Their position:</strong> {table.position}</p>
+				<div class="table-top">
+					{#if scenePic}<img class="table-bg" src={scenePic.src} alt="" width="1280" height="853" />{/if}
+					<figure class="seat">
+						<img class="them" src={themPic.src} alt={themPic.alt} width="180" height="225" />
+						<figcaption>{scenario.counterpart}</figcaption>
+					</figure>
+					<p class="says">“{table.position}”</p>
+					{#if YOU[run.start]}
+						<figure class="seat mine">
+							<img class="them" src={YOU[run.start].src} alt="" width="180" height="180" />
+							<figcaption>You</figcaption>
+						</figure>
+					{/if}
+				</div>
 				<div class="chips-row">
 					<span class="chips-label">Why they want it</span>
 					{#each table.interests as i (i)}
 						{#if run.table.revealed.includes(i)}
-							<span class="chip on">{INTERESTS[i]}</span>
+							<span class="chip on reveal">{INTERESTS[i]}</span>
 						{:else}
 							<span class="chip">Not known yet</span>
 						{/if}
@@ -469,27 +513,23 @@
 	{:else if scenario && grade}
 		<!-- ── EVENT ── -->
 		<p class="when">{when(run.season)} · {run.purpose || 'Your Sphere'}</p>
-		<section class="surface event k-{scenario.kind}" aria-label={scenario.title}>
-			<div class="surface-head">
-				<span class="name">{scenario.title}</span>
-				<span class="meta">{KIND[scenario.kind]} · {scenario.force}</span>
+		<section class="scene k-{scenario.kind}" class:dim={scenePic?.dim} aria-label={scenario.title}>
+			{#if scenePic}
+				<img src={scenePic.src} alt={scenePic.alt} width="1280" height="853" />
+				<Weather kind={scenePic.weather} />
+			{/if}
+			<div class="scene-words">
+				<span class="kind-tag">{KIND[scenario.kind]} · {scenario.force}{scenario.severity ? ` · severity ${scenario.severity} of 5` : ''}</span>
+				<h2>{scenario.title}</h2>
+				{#if scenario.counterpart && scenario.kind === 'good'}
+					<img class="them-chip" src={themPic.src} alt="" width="48" height="60" />
+				{/if}
 			</div>
+		</section>
+		<section class="surface event k-{scenario.kind}" aria-label="What is happening">
 			<div class="surface-body">
 				<p class="setup">{scenario.setup}</p>
-				{#if scenario.severity}
-					<div class="rise">
-						<div class="rise-top">
-							<span>Strength to rise above</span>
-							<strong>{grade.have} of {grade.need} needed</strong>
-						</div>
-						<div class="bar" aria-hidden="true"><span style="width:{Math.min(100, (grade.have / Math.max(1, grade.need)) * 100)}%"></span></div>
-						<p class="rise-parts">
-							Reserve {rise?.reserve} · Coverage {rise?.coverage} · Proof {rise?.proof} · Allies {rise?.allies} · Standing {rise?.standing}
-							{#if rise?.proven}· Proven {rise.proven}{/if} · Severity {scenario.severity} of 5
-						</p>
-						<p class="rise-grade g-{grade.grade}">{GRADE[/** @type {keyof typeof GRADE} */ (grade.grade)]}{grade.grade === 'neutralized' ? ': losses halved' : grade.grade === 'hit' ? ': losses are heavier' : ''}</p>
-					</div>
-				{:else if scenario.kind === 'good'}
+				{#if scenario.kind === 'good'}
 					<p class="friend">Not an enemy. Their rise does not cost yours.</p>
 				{/if}
 				{#if provenHere}
@@ -497,6 +537,9 @@
 				{/if}
 			</div>
 		</section>
+		{#if scenario.severity && rise}
+			<RiseMeter {rise} need={grade.need} severity={scenario.severity} grade={grade.grade} />
+		{/if}
 		<p class="label">Choose a way through</p>
 		<div class="choices" role="radiogroup" aria-label="Choices">
 			{#each scenario.choices as c, i (c.label)}
@@ -511,16 +554,30 @@
 	{:else if result}
 		<!-- ── RESULT ── -->
 		<p class="when">{when(run.season)}</p>
+		{#if resultPic}
+			<figure class="scene after" class:dim={resultPic.dim}>
+				<img src={resultPic.src} alt={resultPic.alt} width="1280" height="853" />
+				{#if result.grade !== 'none'}
+					<p class="stamp on-scene s-{result.grade}" aria-hidden="true">{GRADE[/** @type {keyof typeof GRADE} */ (result.grade)]}</p>
+				{/if}
+			</figure>
+		{/if}
 		<section class="surface" aria-label="What happened">
 			<div class="surface-head">
 				<span class="name">{result.title}</span>
 				{#if result.grade !== 'none'}<span class="meta">{GRADE[/** @type {keyof typeof GRADE} */ (result.grade)]}</span>{/if}
 			</div>
 			<div class="surface-body">
+				{#if result.grade !== 'none' && !resultPic}
+					<p class="stamp s-{result.grade}" aria-hidden="true">{GRADE[/** @type {keyof typeof GRADE} */ (result.grade)]}</p>
+				{/if}
 				<p class="setup"><strong>You chose:</strong> {result.choice}</p>
 				{#each result.notes as n (n)}<p class="setup">{n}</p>{/each}
-				<p class="lesson">{result.lesson}</p>
 			</div>
+		</section>
+		<section class="keep" aria-label="Keep this in mind">
+			<span>Keep this in mind</span>
+			<p>{result.lesson}</p>
 		</section>
 		<Btn t="cool" label="Make it real" onclick={() => result && openReal(result)} />
 		<Btn primary={false} label={run.campaign ? 'Close the books' : "Close the season's books"} onclick={() => close()} />
@@ -536,29 +593,26 @@
 		<Btn t="warm" label={run.ended ? 'See how it ended' : `Begin ${when(run.season).toLowerCase()}`} onclick={next} />
 	{:else}
 		<!-- ── SEASON ── -->
-		<header class="hero small">
-			<p class="eyebrow">{GAME_NAME} · {run.campaign ? CAMPAIGNS[run.campaign]?.name : run.start === 'mirror' ? 'From your own records' : STARTS.find((s) => s.id === run?.start)?.name}</p>
-			<h1>{when(run.season)}</h1>
-			{#if turn}<p class="lede">This turn: {turn.aim}.</p>{/if}
-			<div class="trail" style="grid-template-columns: repeat({total}, 1fr)" aria-label="Turn {run.season} of {total}">
-				{#each Array.from({ length: total }, (_, i) => i + 1) as s (s)}
-					<span class:past={s < (run?.season ?? 0)} class:now={s === run?.season}></span>
-				{/each}
+		<header class="season-hero">
+			<img class="bg" src={backPic.src} alt="" width="1280" height="853" />
+			<div class="season-in">
+				<div class="season-top">
+					{#if YOU[run.start]}<img class="you" src={YOU[run.start].src} alt="" width="56" height="56" />{/if}
+					<div>
+						<p class="eyebrow">{GAME_NAME} · {run.campaign ? CAMPAIGNS[run.campaign]?.name : run.start === 'mirror' ? 'From your own records' : STARTS.find((s) => s.id === run?.start)?.name}</p>
+						<h1>{when(run.season)}</h1>
+						{#if turn}<p class="lede">This turn: {turn.aim}.</p>{/if}
+					</div>
+				</div>
+				<TrailLights total={total} at={run.season} label="{run.campaign ? 'Turn' : 'Season'} {run.season} of {total}" />
+				{#if l}<StatTiles cash={l.cash} runway={l.runway} worth={l.worth} owed={l.owed} />{/if}
 			</div>
 		</header>
 
 		{#if l}
-			<section class="surface" aria-label="Ledger">
-				<div class="surface-head"><span class="name">The ledger</span><span class="meta">{l.runway >= 99 ? '' : `${l.runway.toFixed(1)} months of runway`}</span></div>
-				<div class="surface-body ledger">
-					<div><span>Cash</span><strong class:neg={l.cash < 0}>{money(l.cash)}</strong></div>
-					<div><span>Worth</span><strong>{money(l.worth)}</strong></div>
-					<div><span>Owed</span><strong>{money(l.owed)}</strong></div>
-					<div><span>Net worth</span><strong>{money(l.net)}</strong></div>
-					<div><span>Cash In a month</span><strong>{money(l.inMonthly)}</strong></div>
-					<div><span>Cash Out a month</span><strong>{money(l.outMonthly)}</strong></div>
-				</div>
-			</section>
+			<p class="month">
+				A month: <strong>{money(l.inMonthly)}</strong> in · <strong>{money(l.outMonthly)}</strong> out · net worth <strong>{money(l.net)}</strong>
+			</p>
 		{/if}
 
 		{#if stalled.length}
@@ -568,8 +622,11 @@
 		{@render standing()}
 
 		<section class="surface" aria-label="Your organizations">
-			<div class="surface-head"><span class="name">Your organizations</span><span class="meta">{run.orgs.length}</span></div>
+			<div class="surface-head"><span class="name">Your Kingdom</span><span class="meta">{run.orgs.length - 1} organization{run.orgs.length === 2 ? '' : 's'}</span></div>
 			<div class="surface-body">
+				<div class="tree-band">
+					<KingdomTree orgs={run.orgs} assets={run.assets} stalled={stalled.map((o) => o.id)} {money} />
+				</div>
 				{#each run.orgs as o (o.id)}
 					{@const held = run.assets.filter((a) => a.org === o.id)}
 					<div class="org">
@@ -676,9 +733,18 @@
 			<div class="surface-body">
 				<div class="ladder" aria-hidden="true">
 					{#each lv.levels as x (x.n)}
-						<span class:on={x.n <= lv.reached} class:next={x.n === lv.reached + 1}>{x.n}<em>{x.name}</em></span>
+						<span class:on={x.n <= lv.reached} class:next={x.n === lv.reached + 1}>
+							<img src={LEVEL_ART[x.n - 1].badge} alt="" width="52" height="52" loading="lazy" />
+							<em>{x.name}</em>
+						</span>
 					{/each}
 				</div>
+				{#if lv.next}
+					<figure class="next-scene">
+						<img src={LEVEL_ART[lv.next.n - 1].scene} alt={LEVEL_ART[lv.next.n - 1].alt} width="1280" height="853" loading="lazy" />
+						<figcaption>Next: {lv.next.name}</figcaption>
+					</figure>
+				{/if}
 				{#if lv.next}
 					<p class="small">To reach level {lv.next.n}, {lv.next.name}: {lv.next.words.charAt(0).toLowerCase() + lv.next.words.slice(1)}</p>
 					{#each lv.next.gates as g (g.label)}
@@ -764,9 +830,6 @@
 		color: var(--on-field);
 		text-shadow: var(--on-field-shade);
 	}
-	.hero.small h1 {
-		font-size: 26px;
-	}
 	.eyebrow,
 	.when {
 		margin: 0;
@@ -782,24 +845,6 @@
 		line-height: 1.5;
 		color: var(--on-field);
 		text-shadow: var(--on-field-shade);
-	}
-	.trail {
-		display: grid;
-		grid-template-columns: repeat(20, 1fr);
-		gap: 3px;
-		margin-top: 8px;
-	}
-	.trail span {
-		height: 8px;
-		border-radius: 4px;
-		background: rgba(255, 255, 255, 0.22);
-	}
-	.trail span.past {
-		background: rgba(255, 255, 255, 0.7);
-	}
-	.trail span.now {
-		background: var(--pop);
-		box-shadow: var(--glow-pop);
 	}
 	.seg.two {
 		grid-template-columns: 1fr 1fr;
@@ -839,8 +884,8 @@
 		font-weight: 600;
 	}
 	.ladder span.on {
-		background: #2e8b57;
-		color: #ffffff;
+		background: #e3f4e9;
+		color: #1f6b43;
 	}
 	.ladder span.next {
 		outline: 2px solid var(--pop);
@@ -947,33 +992,6 @@
 	}
 	.seg button[aria-checked='true'] span {
 		color: var(--ink-2);
-	}
-	.ledger {
-		display: grid !important;
-		grid-template-columns: 1fr 1fr;
-	}
-	.ledger > div {
-		display: flex;
-		flex-direction: column;
-		padding: 10px 16px;
-	}
-	.ledger > div:nth-child(odd) {
-		border-right: 1px solid rgba(40, 30, 90, 0.11) !important;
-	}
-	.ledger > div:nth-child(2) {
-		border-top: 0 !important;
-	}
-	.ledger span {
-		font-size: 13px;
-		color: var(--ink-3);
-	}
-	.ledger strong {
-		font-size: 19px;
-		font-variant-numeric: tabular-nums;
-		color: var(--ink);
-	}
-	.ledger strong.neg {
-		color: var(--tone-alert);
 	}
 	.org,
 	.entry,
@@ -1094,7 +1112,6 @@
 	}
 	.setup,
 	.friend,
-	.lesson,
 	.small {
 		margin: 0;
 		padding: 10px 16px;
@@ -1106,53 +1123,9 @@
 		font-weight: 600;
 		color: #2e7a4f;
 	}
-	.lesson {
-		font-weight: 700;
-		background: color-mix(in srgb, var(--pop) 18%, #ffffff) !important;
-	}
 	.small {
 		font-size: 13px;
 		color: var(--ink-3);
-	}
-	.rise {
-		padding: 10px 16px 12px;
-		color: var(--ink);
-	}
-	.rise-top {
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-		font-size: 14px;
-	}
-	.bar {
-		height: 10px;
-		margin: 6px 0;
-		border-radius: 5px;
-		background: #e7e3ef;
-		overflow: hidden;
-	}
-	.bar span {
-		display: block;
-		height: 100%;
-		background: linear-gradient(90deg, #4a7fb5, #2e8b57);
-	}
-	.rise-parts {
-		margin: 0;
-		font-size: 12.5px;
-		color: var(--ink-3);
-	}
-	.rise-grade {
-		margin: 6px 0 0;
-		font-weight: 700;
-	}
-	.g-neutralized {
-		color: #2e7a4f;
-	}
-	.g-weathered {
-		color: #8a5a12;
-	}
-	.g-hit {
-		color: var(--tone-alert);
 	}
 	.label {
 		margin: 6px 2px 0;
@@ -1274,5 +1247,384 @@
 		color: var(--on-field-2);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	/* ── Pictures (art.js) ── */
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+	.banner {
+		margin: 0 0 10px;
+		border-radius: 18px;
+		overflow: hidden;
+		box-shadow: 0 22px 44px -24px rgba(8, 4, 36, 0.95);
+	}
+	.banner img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+	}
+	.banner.tall img {
+		aspect-ratio: 21 / 9;
+	}
+	@media (max-width: 40rem) {
+		.banner.tall img {
+			aspect-ratio: 3 / 2;
+		}
+	}
+	.earned {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		margin: -40px 0 4px;
+		position: relative;
+	}
+	.earned img {
+		width: 64px;
+		height: 64px;
+		filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+	}
+	.face {
+		flex: none;
+		width: 56px;
+		height: 56px;
+		border-radius: 14px;
+		object-fit: cover;
+		object-position: top;
+		box-shadow: 0 4px 10px -4px rgba(10, 6, 40, 0.6);
+	}
+
+	/* A season: its scene behind the trail and the ledger. */
+	.season-hero {
+		position: relative;
+		overflow: hidden;
+		border-radius: 20px;
+		box-shadow: 0 24px 48px -26px rgba(8, 4, 36, 0.95);
+	}
+	.season-hero .bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.season-hero::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(180deg, rgba(16, 9, 44, 0.78) 0%, rgba(16, 9, 44, 0.25) 45%, rgba(16, 9, 44, 0.82) 100%);
+	}
+	.season-in {
+		position: relative;
+		z-index: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 16px;
+	}
+	.season-top {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.season-top h1 {
+		margin: 2px 0 4px;
+		font-family: var(--font-display);
+		font-size: 28px;
+		line-height: 1.1;
+		color: #ffffff;
+		text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+	}
+	.season-top .eyebrow {
+		color: #ffe2b8;
+	}
+	.season-top .lede {
+		font-size: 14.5px;
+	}
+	.you {
+		flex: none;
+		width: 56px;
+		height: 56px;
+		border-radius: 50%;
+		object-fit: cover;
+		object-position: top;
+		border: 2.5px solid #ffe39a;
+		box-shadow: 0 0 0 4px rgba(242, 182, 50, 0.25);
+	}
+	.month {
+		margin: -2px 4px 0;
+		font-size: 13.5px;
+		color: var(--on-field-2);
+	}
+	.month strong {
+		color: var(--on-field);
+	}
+	.surface-body .tree-band {
+		padding: 10px 8px 4px;
+		background: radial-gradient(ellipse at 50% 100%, #3b2a86 0%, #1d1446 75%) !important;
+		border-radius: 0;
+	}
+
+	/* A force: its scene, its weather. */
+	.scene {
+		position: relative;
+		overflow: hidden;
+		min-height: 220px;
+		border-radius: 20px;
+		box-shadow: 0 24px 48px -26px rgba(8, 4, 36, 0.95);
+		color: #ffffff;
+	}
+	.scene > img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.scene::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(180deg, rgba(10, 6, 30, 0.05) 30%, rgba(10, 6, 30, 0.85) 100%);
+	}
+	.scene.dim > img {
+		filter: saturate(0.55) brightness(0.8);
+	}
+	.scene-words {
+		position: relative;
+		z-index: 2;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		gap: 4px;
+		min-height: 220px;
+		padding: 16px 18px;
+	}
+	.scene-words h2 {
+		margin: 0;
+		max-width: 80%;
+		font-family: var(--font-display);
+		font-size: clamp(24px, 4vw, 34px);
+		line-height: 1.1;
+		text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+	}
+	.kind-tag {
+		align-self: flex-start;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: rgba(20, 12, 50, 0.7);
+		font-size: 12.5px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+		color: #ffe2b8;
+	}
+	.k-evil .kind-tag {
+		color: #ffb3a3;
+	}
+	.k-good .kind-tag {
+		color: #b8f0c8;
+	}
+	.them-chip {
+		position: absolute;
+		right: 16px;
+		bottom: 16px;
+		width: 56px;
+		height: 70px;
+		border-radius: 12px;
+		object-fit: cover;
+		object-position: top;
+		border: 2px solid rgba(255, 255, 255, 0.85);
+	}
+
+	/* The table: who sits across from you. */
+	.surface-body .table-top {
+		position: relative;
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: end;
+		gap: 12px;
+		padding: 16px;
+		overflow: hidden;
+		background: #1d1446 !important;
+		color: #ffffff;
+	}
+	.table-bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		filter: blur(2px) brightness(0.45) saturate(0.8);
+		transform: scale(1.05);
+	}
+	.seat {
+		position: relative;
+		margin: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+	}
+	.seat figcaption {
+		font-size: 12.5px;
+		font-weight: 800;
+		color: #ffe2b8;
+	}
+	.them {
+		width: 108px;
+		height: 135px;
+		border-radius: 14px;
+		object-fit: cover;
+		object-position: top;
+		border: 2px solid rgba(255, 255, 255, 0.85);
+		box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.8);
+	}
+	.mine .them {
+		width: 84px;
+		height: 84px;
+		border-radius: 50%;
+		border-color: #ffe39a;
+	}
+	.says {
+		position: relative;
+		align-self: center;
+		margin: 0;
+		padding: 10px 14px;
+		border-radius: 14px 14px 14px 4px;
+		background: rgba(255, 255, 255, 0.94);
+		font-size: 14.5px;
+		font-weight: 700;
+		line-height: 1.4;
+		color: var(--ink);
+	}
+	.chip.reveal {
+		animation: reveal 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+	}
+	@keyframes reveal {
+		from {
+			opacity: 0;
+			transform: scale(0.6);
+		}
+	}
+
+	/* What happened: the grade, and the lesson to keep. */
+	.stamp {
+		align-self: flex-start;
+		margin: 12px 16px 0;
+		padding: 6px 14px;
+		border: 2.5px solid currentColor;
+		border-radius: 10px;
+		font-family: var(--font-display);
+		font-size: 18px;
+		font-weight: 800;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		transform: rotate(-3deg);
+		animation: stamp 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+	}
+	/* After the choice: the same scene, shorter, with the grade pressed onto it. */
+	.scene.after {
+		margin: 0;
+		min-height: 150px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.stamp.on-scene {
+		position: relative;
+		z-index: 2;
+		align-self: center;
+		margin: 0;
+		padding: 8px 20px;
+		font-size: 26px;
+		background: rgba(255, 250, 238, 0.92);
+		border-width: 3.5px;
+		box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
+	}
+	.s-neutralized {
+		color: #2e7a4f;
+	}
+	.s-weathered {
+		color: #a9650f;
+	}
+	.s-hit {
+		color: var(--tone-alert);
+	}
+	@keyframes stamp {
+		from {
+			opacity: 0;
+			transform: rotate(-3deg) scale(1.6);
+		}
+	}
+	.keep {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 14px 16px;
+		border-radius: 16px;
+		background: linear-gradient(135deg, #4a1838, #2a1450);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		color: #ffffff;
+	}
+	.keep span {
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--pop);
+	}
+	.keep p {
+		margin: 0;
+		font-family: var(--font-display);
+		font-size: 17px;
+		line-height: 1.4;
+	}
+
+	/* Sphere levels: badges and the next scene. */
+	.ladder img {
+		width: 52px;
+		height: 52px;
+		filter: grayscale(1) opacity(0.45);
+	}
+	.ladder span.on img {
+		filter: none;
+	}
+	.ladder span.next img {
+		filter: grayscale(0.3) opacity(0.85);
+	}
+	.next-scene {
+		position: relative;
+		margin: 4px 16px 10px;
+		border-radius: 14px;
+		overflow: hidden;
+	}
+	.next-scene img {
+		display: block;
+		width: 100%;
+		height: 120px;
+		object-fit: cover;
+		filter: saturate(0.7) brightness(0.75);
+	}
+	.next-scene figcaption {
+		position: absolute;
+		left: 12px;
+		bottom: 8px;
+		font-size: 14px;
+		font-weight: 800;
+		color: #ffffff;
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.chip.reveal,
+		.stamp {
+			animation: none;
+		}
 	}
 </style>
