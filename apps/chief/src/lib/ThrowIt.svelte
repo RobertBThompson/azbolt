@@ -17,15 +17,21 @@
 	 * T..o Thompson LLC" is a new asset held by Thompson LLC. The KEY
 	 * button opens the codes to tap in at the cursor, and under the box a
 	 * line says in plain words how KEY reads what is typed. Plain words are
-	 * still fine: Update it asks what they are.
+	 * still fine: Update it asks what they are. One new task, person or
+	 * organization and nothing else ("A.t Call the bank") is made at once,
+	 * with an Undo; everything else waits in Update it for one tap.
+	 *
+	 * With no connection the throw is saved on this device and synced
+	 * later (outbox.js); it says so, so nothing seems lost.
 	 */
 	import Icon from '$lib/kit/Icon.svelte';
-	import { throwJot } from '$lib/live.js';
+	import { finishJot, reopenJot, throwJot } from '$lib/live.js';
+	import { removeMade, runThrow } from '$lib/key-run.js';
 	import { pb } from '$lib/pb.js';
-	import { status } from '$lib/state.svelte.js';
+	import { status, work } from '$lib/state.svelte.js';
 	import { homeUi, keepDraft, loadDraft } from '$lib/home-ui.svelte.js';
 	import { say } from '$lib/toast.svelte.js';
-	import { KEY_INSERTS, intentOf, parseKey, typeLabel } from '$lib/key.js';
+	import { KEY_INSERTS, intentOf, parseKey, readThrow, runsByItself, typeLabel } from '$lib/key.js';
 	import { onMount, tick } from 'svelte';
 
 	/** @type {{ compact?: boolean, autofocus?: boolean, onthrown?: (id: string) => void }} */
@@ -62,12 +68,37 @@
 			failed = status.error || 'Could not save it. Your words are still here.';
 			return;
 		}
+		const words = homeUi.draft;
 		keepDraft('');
 		await tick();
 		grow();
 		box?.focus();
-		say('Captured.');
 		onthrown?.(id);
+		if (work.jots[id]?.pending) {
+			say('Saved on this device. It syncs when you are back online.', { ms: 4000 });
+			return;
+		}
+		if (!runsByItself(words)) {
+			say('Captured.');
+			return;
+		}
+		// One new task, person or organization and nothing else: made now,
+		// after the throw is safely saved (spec §6.1). If it cannot be, the
+		// throw waits in Update it with the reason.
+		const r = readThrow(words, {});
+		const made = await runThrow(r.draft);
+		if (!made) {
+			say(`Captured. In Update it: ${status.error || 'it could not be made yet'}`, { ms: 5000 });
+			return;
+		}
+		await finishJot(id, /** @type {any} */ (made));
+		const word = made.type === 'organization' ? 'organization' : made.type;
+		say(`Added ${word}: ${r.draft.name}`, {
+			undo: async () => {
+				await removeMade(made);
+				await reopenJot(id);
+			}
+		});
 	}
 
 	/* ── KEY ── */
@@ -83,6 +114,8 @@
 		if (make) bits.push(`New ${named(make)}`);
 		if (links.length) bits.push(`with ${links.map(named).join(', ')}`);
 		if (extra.length) bits.push(`also new: ${extra.map(named).join(', ')}`);
+		if (runsByItself(homeUi.draft)) bits.push('made when you throw it');
+		else if (make || links.length) bits.push('finish in Update it');
 		return bits.join(' · ');
 	});
 	/**
@@ -188,8 +221,10 @@
 		resize: none;
 		overflow-y: auto;
 	}
-	textarea:focus {
+	textarea:focus,
+	textarea:focus-visible {
 		outline: none;
+		box-shadow: none;
 	}
 	textarea::placeholder {
 		color: #8a83a3;

@@ -17,7 +17,7 @@
 	 * from about 1360px all three show, DASH in the summary column.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Banner, Blank, Btn, Icon, Row, SectionHead, SourceNote, Stats } from '$lib/kit';
+	import { Banner, Blank, Btn, Row, SectionHead, SourceNote, Stats } from '$lib/kit';
 	import { currentBook, dayLabel, inSentence, money, short, valueWithUnit } from '$lib/assets.js';
 	import { dashboard, runwayText } from '$lib/dash.js';
 	import { page } from '$app/stores';
@@ -32,7 +32,7 @@
 	import { changeMarks } from '$lib/now-actions.js';
 	import { homeUi } from '$lib/home-ui.svelte.js';
 	import { say } from '$lib/toast.svelte.js';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 
 	/* ── How many show side by side ────────────────────────────────── */
 	let two = $state(false);
@@ -137,18 +137,18 @@
 		say(`Unpinned: ${s.name}`, { undo: changeMarks({ [s.key]: { front: 0 } }) });
 	}
 
-	/* ── Throw it from NOW or DASH on a phone ──────────────────────── */
-	/** @type {HTMLButtonElement|undefined} */
-	let fab = $state();
-	function closeComposer() {
-		homeUi.composer = false;
-		fab?.focus();
-	}
+	/* ── Throw it is open on screen wherever JOT shows ─────────────── */
+	// The round button and Ctrl+Shift+J (ThrowAnywhere, in the layout) use
+	// this box instead of opening their own while it is showing.
+	$effect(() => {
+		homeUi.jotShown = mode !== 'one' || homeUi.view === 'jot';
+	});
+	onDestroy(() => {
+		homeUi.jotShown = false;
+	});
 	/** @param {KeyboardEvent} e */
 	function onKey(e) {
-		if (e.key !== 'Escape') return;
-		if (homeUi.composer) closeComposer();
-		else if (replacing) replacing = '';
+		if (e.key === 'Escape' && replacing) replacing = '';
 	}
 
 	const now = new Date();
@@ -318,7 +318,10 @@
 			{#if !live}<p class="fine">Sample: throws stay on this screen until you sign in.</p>{/if}
 		</div>
 		<div class="part">
-			<h3 class="part-h">Update it{#if toUpdate}<span class="n">{toUpdate}</span>{/if}</h3>
+			<div class="part-top">
+				<h3 class="part-h">Update it{#if toUpdate}<span class="n">{toUpdate}</span>{/if}</h3>
+				<a class="part-link" href="/jot/history">History <span aria-hidden="true">›</span></a>
+			</div>
 			<UpdateIt />
 		</div>
 	</section>
@@ -429,11 +432,7 @@
 				{@render dashBody()}
 			{/if}
 		</div>
-		{#if homeUi.view !== 'jot'}
-			<button type="button" class="fab" bind:this={fab} onclick={() => (homeUi.composer = true)} aria-label="Throw it: capture a thought">
-				<Icon name="throw" size={24} />
-			</button>
-		{/if}
+
 	{:else}
 		<div class="cols">
 			<div class="col">{@render jotSection(true)}</div>
@@ -450,16 +449,6 @@
 		</div>
 	{/if}
 
-	{#if homeUi.composer && mode === 'one'}
-		<button type="button" class="scrim" aria-label="Close Throw it" tabindex="-1" onclick={closeComposer}></button>
-		<div class="composer-sheet" role="dialog" aria-modal="true" aria-label="Throw it">
-			<div class="cs-head">
-				<strong>Throw it</strong>
-				<button type="button" class="close" onclick={closeComposer}>Done</button>
-			</div>
-			<ThrowIt autofocus />
-		</div>
-	{/if}
 </Screen>
 
 <style>
@@ -690,6 +679,22 @@
 		text-transform: uppercase;
 		color: #6a6191;
 	}
+	.part-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.part-link {
+		font-size: 12.5px;
+		font-weight: 700;
+		color: var(--tone-cool);
+		text-decoration: none;
+	}
+	.part-link:focus-visible {
+		outline: 2px solid var(--tone-cool);
+		outline-offset: 2px;
+	}
 	.front .part-h {
 		color: #9a5a12;
 	}
@@ -763,77 +768,6 @@
 		color: var(--ink-3);
 	}
 
-	/* ── Throw it from NOW or DASH on a phone ── */
-	.scrim {
-		position: fixed;
-		inset: 0;
-		z-index: 80;
-		border: 0;
-		padding: 0;
-		background: rgba(14, 8, 48, 0.45);
-		cursor: default;
-	}
-	.composer-sheet {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 81;
-		max-height: 88dvh;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding: 18px var(--shell-gutter) calc(18px + env(safe-area-inset-bottom, 0px));
-		border-radius: 22px 22px 0 0;
-		background: #fcfbff;
-		color: var(--ink);
-		box-shadow: 0 -20px 50px -20px rgba(10, 6, 40, 0.7);
-	}
-	.cs-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px;
-	}
-	.cs-head strong {
-		font-family: var(--font-display);
-		font-size: 18px;
-	}
-	.close {
-		min-height: 44px;
-		padding: 0 18px;
-		border: 0;
-		border-radius: 999px;
-		background: #efecf8;
-		font: inherit;
-		font-weight: 800;
-		color: var(--ink);
-		cursor: pointer;
-	}
-	.fab {
-		position: fixed;
-		right: max(16px, env(safe-area-inset-right, 0px));
-		bottom: calc(var(--nav, 96px) + 14px + env(safe-area-inset-bottom, 0px));
-		z-index: 40;
-		width: 56px;
-		height: 56px;
-		display: grid;
-		place-items: center;
-		border: 0;
-		border-radius: 50%;
-		background: var(--gloss), linear-gradient(135deg, #4b8dd3 0%, #2f6aa8 50%, #204d7b 100%);
-		color: #ffffff;
-		box-shadow:
-			inset 0 1px 0 rgba(255, 255, 255, 0.6),
-			0 14px 28px -10px rgba(16, 40, 80, 0.9);
-		cursor: pointer;
-	}
-	.fab:focus-visible {
-		outline: 3px solid #ffffff;
-		outline-offset: 3px;
-	}
 
 	/* ── The Dash in the summary column ── */
 	.dash-aside {
@@ -853,14 +787,6 @@
 	@media (min-width: 48rem) {
 		.day {
 			font-size: 26px;
-		}
-		.composer-sheet {
-			left: 50%;
-			right: auto;
-			bottom: 24px;
-			width: min(36rem, calc(100vw - 48px));
-			transform: translateX(-50%);
-			border-radius: 22px;
 		}
 	}
 </style>

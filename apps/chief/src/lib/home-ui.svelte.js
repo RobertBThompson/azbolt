@@ -8,17 +8,20 @@
  * the one showing on a phone. `right` is the one beside JOT on a middle
  * width (NOW or DASH); on a wide screen all three show. `draft` is Throw
  * it's unsent text, also kept on the device per account so a restart does
- * not lose it. `composer` is the Throw it sheet a phone opens from NOW or
- * DASH.
+ * not lose it. `composer` is the Throw it sheet any screen opens (the
+ * round button, Ctrl+Shift+J). `jotShown` is true while Home's JOT is on
+ * screen, where Throw it is already open and the round button is not
+ * needed.
  */
 
-/** @type {{ view: 'jot'|'now'|'dash', right: 'now'|'dash', draft: string, draftFor: string|null, composer: boolean }} */
+/** @type {{ view: 'jot'|'now'|'dash', right: 'now'|'dash', draft: string, draftFor: string|null, composer: boolean, jotShown: boolean }} */
 export const homeUi = $state({
 	view: 'jot',
 	right: 'now',
 	draft: '',
 	draftFor: null,
-	composer: false
+	composer: false,
+	jotShown: false
 });
 
 /** @param {string} account */

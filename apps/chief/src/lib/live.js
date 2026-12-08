@@ -7,6 +7,7 @@ import { followThroughName, lifeRuleFromRow, lifeRuleToRow } from './liferules.j
 import { personOrgFields, personOrgOf } from './personorg.js';
 import { nextParagraphId, planFromRow, planOrg, planToRow, pushName } from './plans.js';
 import { SAMPLE_OVERLAPS, setOverlap } from './focus.js';
+import { alreadySaved, hold, isNetwork, newRecordId, release, waiting } from './outbox.js';
 import { backendUp, createRow, createSphere, deleteRow, ensureSpheres, forgetBackend, hasSession, loadAll, myId, pb, renameSphereRow, saveOverlap, updateRow } from './pb.js';
 import { deleteSphere, sphereUsage } from './sphereops.js';
 import { canSeed, removeSample, sampleStateOf, seedAccount } from './seed.js';
@@ -240,6 +241,12 @@ async function load() {
 				return [id, j];
 			})
 	);
+	// Throws still waiting on this device show with the rest, marked as
+	// waiting to sync, and are sent once the page is up (syncOutbox).
+	for (const w of waiting(pb.authStore.record?.id ?? '')) {
+		if (work.jots[w.id]) release(pb.authStore.record?.id ?? '', w.id);
+		else work.jots = { [w.id]: waitingJot(w), ...work.jots };
+	}
 	work.reporting = Object.fromEntries(
 		rows.reporting.map((r) => {
 			const { id, ...x } = reportFromRow(r, (p) => names.get(p) ?? null, {
@@ -1195,23 +1202,90 @@ export async function toggleMilestone(id) {
 
 /**
  * Throw it: the words, kept exactly, in All life. Nothing to choose.
+ *
+ * Each throw has its id before it is sent. If the server cannot be
+ * reached, the throw waits on this device (outbox.js), shows at once
+ * marked as waiting, and is sent once when the connection is back; the
+ * same id means a second send can never make a second jot.
  * @param {string} text
- * @returns {Promise<string|null>}
+ * @returns {Promise<string|null>} the jot's id (it may be waiting to sync: `pending`)
  */
 export async function throwJot(text) {
 	const words = text.trim();
 	if (!words) return null;
 	/** @type {import('./rows.js').Jot} */
-	const jot = { text: words, stage: 'thrown', org: null, people: [], assets: [], task: null, thrown: 'just now', at: new Date().toISOString() };
+	const jot = { text: words, stage: 'thrown', org: null, people: [], assets: [], task: null, result: null, thrown: 'just now', at: new Date().toISOString() };
 	if (!isLive()) {
 		const id = `j-${Date.now().toString(36)}`;
 		work.jots = { [id]: jot, ...work.jots };
 		return id;
 	}
-	const row = await attempt(() => createRow('jots', { ...jotToRow(jot), owner: myId() }));
-	if (!row) return null;
-	work.jots = { [row.id]: jot, ...work.jots };
-	return row.id;
+	const id = newRecordId();
+	const sent = await sendJot(id, words);
+	if (sent === 'refused') return null;
+	if (sent === 'offline') {
+		hold(myId(), { id, text: words, at: jot.at });
+		work.jots = { [id]: { ...jot, pending: true }, ...work.jots };
+		return id;
+	}
+	work.jots = { [id]: jot, ...work.jots };
+	return id;
+}
+
+/** @param {import('./outbox.js').Waiting} w @returns {import('./rows.js').Jot} */
+const waitingJot = (w) => ({ text: w.text, stage: 'thrown', org: null, people: [], assets: [], task: null, result: null, thrown: 'waiting', at: w.at, pending: true });
+
+/**
+ * Sends one throw. `offline` when nothing answered; `refused` when the
+ * server said no (status.error says why).
+ * @param {string} id @param {string} words
+ * @returns {Promise<'saved'|'offline'|'refused'>}
+ */
+async function sendJot(id, words) {
+	status.error = '';
+	try {
+		await createRow('jots', { id, ...jotToRow({ text: words, stage: 'thrown' }), owner: myId() });
+		return 'saved';
+	} catch (/** @type {any} */ e) {
+		if (alreadySaved(e)) return 'saved';
+		if (isNetwork(e)) return 'offline';
+		await attempt(() => Promise.reject(e));
+		return 'refused';
+	}
+}
+
+let syncing = false;
+/**
+ * Sends the throws waiting on this device, oldest first, each once. Stops
+ * at the first that cannot get through and tries again later (back
+ * online, or the next load). Returns how many went up.
+ */
+export async function syncOutbox() {
+	if (!isLive() || syncing) return 0;
+	const account = myId();
+	const list = waiting(account);
+	if (!list.length) return 0;
+	syncing = true;
+	let sent = 0;
+	try {
+		for (const w of list) {
+			const r = await sendJot(w.id, w.text);
+			if (r === 'offline') break;
+			release(account, w.id);
+			if (r === 'refused') {
+				// Kept on screen as a thought the server would not take; its
+				// words are not lost, but it is no longer waiting.
+				if (work.jots[w.id]) work.jots[w.id] = { ...work.jots[w.id], pending: false, refused: true };
+				continue;
+			}
+			sent += 1;
+			const had = work.jots[w.id];
+			work.jots = had ? { ...work.jots, [w.id]: { ...had, pending: false, thrown: had.thrown === 'waiting' ? '' : had.thrown } } : { [w.id]: { ...waitingJot(w), pending: false }, ...work.jots };
+		}
+	} finally {
+		syncing = false;
+	}
+	return sent;
 }
 
 /**
@@ -1272,17 +1346,33 @@ export async function taskJot(id, task) {
 /**
  * Update it finished a jot (Homepage, 8 Dec 2026): it became a record, or
  * the Chief kept it as a thought. Either way it leaves Update it and stays
- * in the jot history with its words. `task` is the task it became, if it
- * became one.
+ * in the jot history with its words. `result` is what it became, if it
+ * became something.
  * @param {string} id
- * @param {string|null} [task]
+ * @param {{ type: 'task'|'asset'|'person'|'organization'|'link', id: string }|null} [result]
  */
-export async function finishJot(id, task = null) {
+export async function finishJot(id, result = null) {
 	const before = work.jots[id];
 	if (!before) return false;
-	work.jots[id] = { ...before, stage: 'tasked', task };
+	const task = result?.type === 'task' ? result.id : null;
+	work.jots[id] = { ...before, stage: 'tasked', task, result };
 	if (!isLive()) return true;
-	const ok = await attempt(() => updateRow('jots', id, jotToRow(task ? { stage: 'tasked', task } : { stage: 'tasked' })));
+	const ok = await attempt(() => updateRow('jots', id, jotToRow({ stage: 'tasked', result })));
+	if (ok === null) work.jots[id] = before;
+	return ok !== null;
+}
+
+/**
+ * Reopen: a finished or kept throw goes back into Update it. What it made
+ * is not touched; the throw just no longer says it made it.
+ * @param {string} id
+ */
+export async function reopenJot(id) {
+	const before = work.jots[id];
+	if (!before) return false;
+	work.jots[id] = { ...before, stage: 'thrown', task: null, result: null };
+	if (!isLive()) return true;
+	const ok = await attempt(() => updateRow('jots', id, jotToRow({ stage: 'thrown', result: null })));
 	if (ok === null) work.jots[id] = before;
 	return ok !== null;
 }
