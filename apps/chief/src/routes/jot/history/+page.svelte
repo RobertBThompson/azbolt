@@ -4,13 +4,15 @@
 	 * with what it became — a task, asset, person, organization or link, a
 	 * thought kept as it is, or still waiting in Update it. Find narrows it
 	 * by its words. Reopen puts a finished throw back into Update it; what
-	 * it made is not touched.
+	 * it made is not touched. Discarded throws wait here 30 days, where
+	 * Restore brings them back, before they are deleted for good.
 	 *
 	 * The words are always shown exactly as thrown.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { currentBook } from '$lib/assets.js';
-	import { finishJot, reopenJot } from '$lib/live.js';
+	import { discardJot, finishJot, reopenJot } from '$lib/live.js';
+	import { goneOn } from '$lib/rows.js';
 	import { status, work } from '$lib/state.svelte.js';
 	import { say } from '$lib/toast.svelte.js';
 
@@ -20,13 +22,17 @@
 		['all', 'All'],
 		['made', 'Made something'],
 		['kept', 'Kept as thoughts'],
-		['open', 'In Update it']
+		['open', 'In Update it'],
+		['gone', 'Discarded']
 	]);
-	let show = $state(/** @type {'all'|'made'|'kept'|'open'} */ ('all'));
+	let show = $state(/** @type {'all'|'made'|'kept'|'open'|'gone'} */ ('all'));
 	let find = $state('');
 
 	/** @param {import('$lib/rows.js').Jot} j */
-	const stateOf = (j) => (j.stage !== 'tasked' ? 'open' : j.result || j.task ? 'made' : 'kept');
+	const stateOf = (j) =>
+		j.stage === 'discarded' ? 'gone' : j.stage !== 'tasked' ? 'open' : j.result || j.task ? 'made' : 'kept';
+	/** @param {Date} d */
+	const day = (d) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 	/**
 	 * What a throw became, and where it is, if it is still there.
@@ -35,6 +41,10 @@
 	 */
 	function became(j) {
 		if (j.pending) return { text: 'Saved on this device · waits to sync', href: null };
+		if (j.stage === 'discarded') {
+			const gone = goneOn(j);
+			return { text: gone ? `Discarded · deleted for good ${day(gone)}` : 'Discarded', href: null };
+		}
 		if (j.stage !== 'tasked') return { text: 'Waiting in Update it', href: '/?view=jot' };
 		const r = j.result ?? (j.task ? { type: 'task', id: j.task } : null);
 		if (!r) return { text: 'Kept as a thought', href: null };
@@ -53,14 +63,17 @@
 
 	const all = $derived(Object.entries(work.jots));
 	const counts = $derived({
-		all: all.length,
+		all: all.filter(([, j]) => stateOf(j) !== 'gone').length,
 		made: all.filter(([, j]) => stateOf(j) === 'made').length,
 		kept: all.filter(([, j]) => stateOf(j) === 'kept').length,
-		open: all.filter(([, j]) => stateOf(j) === 'open').length
+		open: all.filter(([, j]) => stateOf(j) === 'open').length,
+		gone: all.filter(([, j]) => stateOf(j) === 'gone').length
 	});
 	const shown = $derived.by(() => {
 		const q = find.trim().toLowerCase();
-		return all.filter(([, j]) => (show === 'all' || stateOf(j) === show) && (!q || j.text.toLowerCase().includes(q)));
+		return all.filter(
+			([, j]) => (show === 'all' ? stateOf(j) !== 'gone' : stateOf(j) === show) && (!q || j.text.toLowerCase().includes(q))
+		);
 	});
 
 	/** @param {string} id */
@@ -70,6 +83,10 @@
 		status.error = '';
 		if (!(await reopenJot(id))) {
 			say(status.error || 'Could not reopen it.');
+			return;
+		}
+		if (before.stage === 'discarded') {
+			say('Restored to Update it.', { undo: () => discardJot(id) });
 			return;
 		}
 		const result = before.result ?? (before.task ? { type: 'task', id: before.task } : null);
@@ -103,7 +120,7 @@
 						</span>
 					</div>
 					{#if stateOf(j) !== 'open'}
-						<button type="button" class="reopen" onclick={() => reopen(id)}>Reopen</button>
+						<button type="button" class="reopen" onclick={() => reopen(id)}>{stateOf(j) === 'gone' ? 'Restore' : 'Reopen'}</button>
 					{/if}
 				</li>
 			{:else}

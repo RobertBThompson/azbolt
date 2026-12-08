@@ -18,7 +18,9 @@ import {
 	taskToRow,
 	toCents,
 	toPbDay,
-	valuationToRow
+	valuationToRow,
+	isOpenJot,
+	goneOn
 } from './rows.js';
 import { assetRow, assetSpheres, assetValue, transactions } from './assets.js';
 import { taskLinks } from './tasks.js';
@@ -431,5 +433,21 @@ describe('category names', () => {
 		expect(book.categories.find((c) => c.id === 'equipment')?.name).toBe('Tools and gear');
 		expect(book.categories.find((c) => c.id === 'money')?.name).toBe('Money');
 		expect(book.categories.filter((c) => c.id === 'equipment')).toHaveLength(1);
+	});
+});
+
+describe('discarded throws (wave 27)', () => {
+	it('reads a discarded jot as discarded, not waiting, and says when it goes', () => {
+		const j = jotFromRow({ id: 'j9', text: 'Old idea', status: 'discarded', created: '2026-12-01 10:00:00.000Z', updated: '2026-12-02 10:00:00.000Z' });
+		expect(j.stage).toBe('discarded');
+		expect(isOpenJot(j)).toBe(false);
+		expect(goneOn(j)?.toISOString().slice(0, 10)).toBe('2027-01-01');
+		expect(isOpenJot(jotFromRow({ id: 'j1', text: 'x', status: 'thrown' }))).toBe(true);
+	});
+	it('keeps what a throw became', () => {
+		const j = jotFromRow({ id: 'j2', text: 'A.a Tractor', status: 'tasked', result_type: 'asset', result_id: 'a1' });
+		expect(j.result).toEqual({ type: 'asset', id: 'a1' });
+		expect(j.task).toBe(null);
+		expect(jotToRow({ result: null })).toEqual({ result_type: '', result_id: '' });
 	});
 });

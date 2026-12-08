@@ -26,6 +26,7 @@ import {
 	endeavorToRow,
 	fullName,
 	jotFromRow,
+	goneOn,
 	jotToRow,
 	liabilityToRow,
 	milestoneFromRow,
@@ -241,6 +242,14 @@ async function load() {
 				return [id, j];
 			})
 	);
+	// A throw discarded more than 30 days ago is deleted for good now.
+	for (const [id, j] of Object.entries(work.jots)) {
+		const gone = j.stage === 'discarded' ? goneOn(j) : null;
+		if (!gone || gone > new Date()) continue;
+		const { [id]: _, ...rest } = work.jots;
+		work.jots = rest;
+		deleteRow('jots', id).catch(() => {});
+	}
 	// Throws still waiting on this device show with the rest, marked as
 	// waiting to sync, and are sent once the page is up (syncOutbox).
 	for (const w of waiting(pb.authStore.record?.id ?? '')) {
@@ -1363,18 +1372,85 @@ export async function finishJot(id, result = null) {
 }
 
 /**
- * Reopen: a finished or kept throw goes back into Update it. What it made
- * is not touched; the throw just no longer says it made it.
+ * Reopen: a finished, kept or discarded throw goes back into Update it.
+ * What it made is not touched; the throw just no longer says it made it,
+ * and it can be finished again (its run is cleared).
  * @param {string} id
  */
 export async function reopenJot(id) {
 	const before = work.jots[id];
 	if (!before) return false;
-	work.jots[id] = { ...before, stage: 'thrown', task: null, result: null };
+	work.jots[id] = { ...before, stage: 'thrown', task: null, result: null, discardedAt: undefined };
 	if (!isLive()) return true;
 	const ok = await attempt(() => updateRow('jots', id, jotToRow({ stage: 'thrown', result: null })));
-	if (ok === null) work.jots[id] = before;
-	return ok !== null;
+	if (ok === null) {
+		work.jots[id] = before;
+		return false;
+	}
+	await releaseJot(id);
+	return true;
+}
+
+/**
+ * Claims a throw before it is finished into records (wave 27): the run's
+ * id is the throw's own, so if another device has already claimed it the
+ * database refuses and nothing is made twice. Without wave 27 yet, the
+ * throw still finishes, unguarded.
+ * @param {string} id
+ * @returns {Promise<boolean>} false: do not finish it (status.error says why)
+ */
+export async function claimJot(id) {
+	if (!isLive()) return true;
+	status.error = '';
+	try {
+		await createRow('jot_runs', { id, owner: myId(), jot: id });
+		return true;
+	} catch (/** @type {any} */ e) {
+		if (e?.status === 404) return true;
+		if (alreadySaved(e)) {
+			status.error = 'This throw has already been finished, maybe on another device.';
+			return false;
+		}
+		if (isNetwork(e)) {
+			status.error = 'No connection. Finish it when you are back online.';
+			return false;
+		}
+		await attempt(() => Promise.reject(e));
+		return false;
+	}
+}
+
+/** Lets a throw be finished again: after a failed finish, or a reopen. @param {string} id */
+export async function releaseJot(id) {
+	if (!isLive()) return;
+	await deleteRow('jot_runs', id).catch(() => {});
+}
+
+/**
+ * Discard: the throw leaves Update it and waits 30 days in Throw history,
+ * where it can be restored, before it is deleted for good (wave 27).
+ * Without wave 27 yet it is deleted at once.
+ * @param {string} id
+ * @returns {Promise<'discarded'|'deleted'|null>}
+ */
+export async function discardJot(id) {
+	const before = work.jots[id];
+	if (!before) return null;
+	if (!isLive()) {
+		work.jots[id] = { ...before, stage: 'discarded', discardedAt: new Date().toISOString() };
+		return 'discarded';
+	}
+	try {
+		status.error = '';
+		await updateRow('jots', id, { status: 'discarded' });
+		work.jots[id] = { ...before, stage: 'discarded', discardedAt: new Date().toISOString() };
+		return 'discarded';
+	} catch (/** @type {any} */ e) {
+		// The server does not know `discarded` yet (wave 27 not applied).
+		if (e?.status === 400 && e?.response?.data?.status) return (await removeJot(id)) ? 'deleted' : null;
+		await attempt(() => Promise.reject(e));
+		return null;
+	}
 }
 
 /* ── Jot suggestions and rules (decision 28) ───────────────────────── */

@@ -13,9 +13,11 @@
 	 * `plain` strips the bar to the mark and name, for sign-in (M6).
 	 * `aside` is a screen's summary column: beside the content from about
 	 * 1200px wide (audit M8), and at the end of it on anything narrower.
-	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, aside?: import('svelte').Snippet, children: import('svelte').Snippet }}
+	 * `full`: a screen without the nav that uses the whole width (the bulk
+	 * workspaces' grids) instead of a reading column.
+	 * @type {{ search?: boolean, back?: string|null, backLabel?: string, nav?: boolean, horizon?: boolean, plain?: boolean, full?: boolean, aside?: import('svelte').Snippet, children: import('svelte').Snippet }}
 	 */
-	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, aside, children } = $props();
+	let { search = false, back = null, backLabel = '', nav = true, horizon = false, plain = false, full = false, aside, children } = $props();
 
 	// One filled link button per screen: the first one keeps its fill.
 	setContext('btn-fills', { taken: false });
@@ -61,7 +63,7 @@
 	});
 </script>
 
-<div class="screen" class:railed={nav} class:sided={!!aside && wide}>
+<div class="screen" class:railed={nav} class:sided={!!aside && wide} class:full>
 	<div class="field" class:horizon aria-hidden="true">
 		<div class="sun"></div>
 		{#if horizon}
@@ -386,6 +388,9 @@
 			width: 100%;
 			max-width: 44rem;
 			margin-inline: auto;
+		}
+		.screen.full:not(.railed) main {
+			max-width: none;
 		}
 	}
 </style>

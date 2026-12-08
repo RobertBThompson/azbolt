@@ -172,17 +172,29 @@ cd C:\dev\pocketbase\chief7171
   Way back: the fields are removed and the rules restored from
   `chief_wave24.json`.
 
-- `1794607500_chief_wave25.js` (in `pending/`): `game_runs`, one row per
+- `1794607500_chief_wave25.js`: `game_runs`, one row per
   Kingdom Trail run (owner, start, season, ended, and the run itself as
   JSON). Owner-only rules. Game figures only: nothing in it is or points at
   a real record. Way back: the collection is dropped.
-- `1794607600_chief_wave26.js` (in `pending/`): `now_marks`, Home's FRONT
-  pins, each Now record's own place in its lane and its "Why now?" note
-  (owner, kind, record, front 0–5, rank, reason; one row per owner, kind and
-  record). Whether a record is in NOW is its own Now stage, never stored
-  here. Owner-only rules. Until it is applied, Home keeps the marks on the
-  device and sends them up the first time the collection is there. Way
-  back: the collection is dropped.
+- `1794607600_chief_wave26.js`: `now_marks`, Home's Front pins (owner,
+  kind, record, front 0–5; rank and reason are kept but no longer used by
+  Home; one row per owner, kind and record). Owner-only rules. Until it is
+  applied, Home keeps the marks on the device and sends them up the first
+  time the collection is there. Way back: the collection is dropped.
+- `1794607700_chief_wave27.js`: `jot_runs`, one row per
+  throw finished into a record, its id the jot's own id, so a second device
+  finishing the same throw is refused and makes nothing (removed again when
+  the throw is reopened); and `jots.status` gains `discarded`, kept for 30
+  days in Throw history before Chief deletes it. Until it is applied a throw
+  still finishes (without the guard) and Discard deletes at once, with
+  Undo. Way back: `jot_runs` is dropped and discarded throws return to
+  `thrown`.
+- `1794607800_chief_wave28.js` (in `pending/`): `bulk_ops`, the operation
+  history of Bulk Edits and Bulk Import (owner, kind edit/import,
+  collection, summary, detail json with each record's old and new values or
+  the records made, undone). Owner-only rules. Until it is applied Chief
+  keeps the history on the device. Way back: the collection is dropped; the
+  records the bulk changes made or changed are not touched.
 
 New waves can wait in `pending/` until they have been tried on a copy of
 the data. To apply one, back up `pb_data`, move the file into

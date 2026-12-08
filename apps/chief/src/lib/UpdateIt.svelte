@@ -19,12 +19,14 @@
 	 * that matches more than one record is never guessed. Finishing makes
 	 * the records and takes the throw out of Update it; its words stay in
 	 * Throw history, where it can be reopened. A thought can also be kept
-	 * as a thought, or discarded (with an undo).
+	 * as a thought, or discarded: it waits 30 days in Throw history, where it
+	 * can be restored.
 	 */
 	import { Select } from '$lib/kit';
 	import { currentBook } from '$lib/assets.js';
 	import { orgChoices } from '$lib/org-options.js';
-	import { finishJot, removeJot, throwJot } from '$lib/live.js';
+	import { claimJot, discardJot, finishJot, releaseJot, reopenJot, throwJot } from '$lib/live.js';
+	import { isOpenJot } from '$lib/rows.js';
 	import { missingFor, readThrow, RELATION_WORDS, typeLabel } from '$lib/key.js';
 	import { runThrow } from '$lib/key-run.js';
 	import { status, work } from '$lib/state.svelte.js';
@@ -35,7 +37,7 @@
 	/** Unfinished throws, oldest first. */
 	const open = $derived(
 		Object.entries(work.jots)
-			.filter(([, j]) => j.stage !== 'tasked')
+			.filter(([, j]) => isOpenJot(j))
 			.reverse()
 	);
 
@@ -116,10 +118,18 @@
 		busy = true;
 		status.error = '';
 		const name = d.kind === 'link' ? '' : d.name.trim();
+		// Claimed first, so two devices can never finish it twice.
+		if (!(await claimJot(id))) {
+			busy = false;
+			say(status.error || 'Could not finish it now.');
+			return;
+		}
 		const made = await runThrow($state.snapshot(d));
 		if (!made) {
+			const why = status.error;
+			await releaseJot(id);
 			busy = false;
-			say(status.error || 'Could not finish it. Your words are still here.');
+			say(why || 'Could not finish it. Your words are still here.');
 			return;
 		}
 		await finishJot(id, made.type === 'category' || made.type === 'group' ? null : /** @type {any} */ (made));
@@ -138,8 +148,14 @@
 	async function discard() {
 		const id = editing;
 		const text = work.jots[id]?.text ?? '';
-		if (!id || !(await removeJot(id))) return;
-		say('Discarded', { undo: () => throwJot(text) });
+		if (!id) return;
+		const how = await discardJot(id);
+		if (!how) {
+			say(status.error || 'Could not discard it.');
+			return;
+		}
+		if (how === 'discarded') say('Discarded. Restore it from Throw history for 30 days.', { undo: () => reopenJot(id) });
+		else say('Discarded', { undo: () => throwJot(text) });
 		next();
 	}
 </script>

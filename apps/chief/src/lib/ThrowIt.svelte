@@ -25,7 +25,7 @@
 	 * later (outbox.js); it says so, so nothing seems lost.
 	 */
 	import Icon from '$lib/kit/Icon.svelte';
-	import { finishJot, reopenJot, throwJot } from '$lib/live.js';
+	import { claimJot, finishJot, releaseJot, reopenJot, throwJot } from '$lib/live.js';
 	import { removeMade, runThrow } from '$lib/key-run.js';
 	import { pb } from '$lib/pb.js';
 	import { status, work } from '$lib/state.svelte.js';
@@ -44,9 +44,17 @@
 	const can = $derived(homeUi.draft.trim().length > 0 && !busy);
 
 	onMount(() => {
-		loadDraft(status.source === 'live' ? String(pb.authStore.record?.id ?? '') : '');
+		const old = loadDraft(status.source === 'live' ? String(pb.authStore.record?.id ?? '') : '');
 		grow();
 		if (autofocus) box?.focus();
+		// A draft left three days is thrown for you, once, so it waits in
+		// Update it instead of in the box.
+		if (old) {
+			throwJot(old.text).then((id) => {
+				if (id) say(`A draft from ${new Date(old.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} was moved to Update it.`, { ms: 5000 });
+				else keepDraft(old.text);
+			});
+		}
 	});
 
 	/** Up to four lines, then it scrolls inside. */
@@ -86,9 +94,11 @@
 		// after the throw is safely saved (spec §6.1). If it cannot be, the
 		// throw waits in Update it with the reason.
 		const r = readThrow(words, {});
-		const made = await runThrow(r.draft);
+		const made = (await claimJot(id)) ? await runThrow(r.draft) : null;
 		if (!made) {
-			say(`Captured. In Update it: ${status.error || 'it could not be made yet'}`, { ms: 5000 });
+			const why = status.error;
+			await releaseJot(id);
+			say(`Captured. In Update it: ${why || 'it could not be made yet'}`, { ms: 5000 });
 			return;
 		}
 		await finishJot(id, /** @type {any} */ (made));
