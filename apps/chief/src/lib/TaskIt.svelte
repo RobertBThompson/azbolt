@@ -75,6 +75,9 @@
 	let more = $state(false);
 	let saving = $state(false);
 	let failed = $state(false);
+	// "Where does it belong?" waits until it is asked for: a try to save, or the
+	// organization being taken off. A fresh form is not an error.
+	let askHome = $state(false);
 
 	const seedKey = $derived(
 		[initialName, jotId, initialOrg, initialPeople.join(','), initialAssets.join(','), initialSphere, initialEndeavor].join('|')
@@ -100,6 +103,7 @@
 			impact = '';
 			more = false;
 			failed = false;
+			askHome = false;
 			repeat = '';
 			missText = '';
 			endeavor = initialEndeavor && work.endeavors[initialEndeavor] ? initialEndeavor : '';
@@ -118,7 +122,7 @@
 	// A miss is typed as a plain number and always taken off.
 	const missNum = $derived(repeat && tiedAsset && missText.trim() ? parseEffect(missText) : null);
 	const canSave = $derived(
-		Boolean(name.trim() && home && !saving && !Number.isNaN(effectNum) && !Number.isNaN(missNum))
+		Boolean(name.trim() && !saving && !Number.isNaN(effectNum) && !Number.isNaN(missNum))
 	);
 
 	/** @param {string} key */
@@ -129,6 +133,7 @@
 		org = '';
 		endeavor = '';
 		more = true;
+		askHome = true;
 	}
 	function dropSphere() {
 		sphere = '';
@@ -143,6 +148,11 @@
 	async function create(e) {
 		e.preventDefault();
 		if (!canSave) return;
+		if (!home) {
+			askHome = true;
+			more = true;
+			return;
+		}
 		saving = true;
 		const person = people[0] ?? null;
 		const who =
@@ -228,7 +238,7 @@
 	{#if more}
 		<Select label="Endeavor" options={endeavorOptions} bind:value={endeavor} placeholder="General (made when needed)" />
 		{#if !endeavor}
-			<Select label="Organization" options={orgOptions} bind:value={org} placeholder="Choose one" />
+			<Select label="Organization" options={orgOptions} bind:value={org} placeholder="Choose one" onchange={() => (askHome = true)} />
 		{/if}
 		<Select label="Done by" options={orgOptions} bind:value={doneBy} placeholder="The organization it is for" />
 		{#if doneBy && doneBy !== home && ORGS[home]}
@@ -273,7 +283,7 @@
 	{/if}
 
 	<Btn t="cool" type="submit" label={saving ? 'Saving…' : 'Create task'} disabled={!canSave} />
-	{#if !home}<Alert title="Where does it belong?" meta="Pick an organization under More details." />{/if}
+	{#if !home && askHome}<Alert title="Where does it belong?" meta="Pick an organization under More details above." />{/if}
 	{#if failed || status.error}<Alert title="Could not save" meta={status.error || 'Try again.'} />{/if}
 </form>
 

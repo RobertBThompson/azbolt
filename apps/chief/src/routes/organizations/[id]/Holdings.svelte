@@ -147,7 +147,7 @@
 </script>
 
 <SectionHead label={words.title} t={words.t} size="large" count={lists.above.length + lists.below.length} />
-<p class="note">{words.lede}</p>
+<p class="lede">{words.lede}</p>
 
 <h3 class="sub">{words.above}</h3>
 {#each lists.above as l (l.key)}
@@ -228,12 +228,19 @@
 		font-size: 14px;
 		opacity: 0.85;
 	}
+	/* Both sit directly on the field, so they take its own type colour.
+	   They were left on the page ink: dark on indigo, about 1.5 to 1. */
+	.lede {
+		margin: 0 0 10px;
+		font-size: 14px;
+		color: var(--on-field-2);
+	}
 	.sub {
 		margin: 14px 0 6px;
 		font-size: 13px;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
-		opacity: 0.75;
+		color: var(--on-field-2);
 	}
 	.add {
 		display: grid;

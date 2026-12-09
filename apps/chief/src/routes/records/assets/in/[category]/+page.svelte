@@ -174,7 +174,7 @@
 	{#if !all && moneyCat}
 		<Note>Money is a fixed category. It cannot be deleted or renamed.</Note>
 	{:else if !all}
-		<Btn primary={false} href="/records/assets/in/{cat}/delete" label="Delete this category" />
+		<Btn primary={false} danger href="/records/assets/in/{cat}/delete" label="Delete this category" />
 	{/if}
 </Screen>
 

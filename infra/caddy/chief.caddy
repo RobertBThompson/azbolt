@@ -5,11 +5,65 @@
 chief.155.138.240.74.nip.io {
 	encode zstd gzip
 
+	# ── Hardening (server hardening, 9 Dec 2026) ──────────────────────────
+	# Sent on every response.
+	#   HSTS         the browser keeps to https for a year. No includeSubDomains
+	#                and no preload: the host is a shared nip.io name.
+	#   Permissions  Chief uses no camera, microphone, location, payment or USB.
+	#   COOP         no other site can hold a handle on a Chief window.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy same-origin
+	}
+
+	# Content-Security-Policy for Chief's own pages. Not for /_/ (PocketBase's
+	# dashboard, which has its own inline script and styles) or /cloud/
+	# (Nextcloud, which sends its own policy).
+	#
+	# script-src is NOT here. SvelteKit writes it into 200.html as a <meta>
+	# policy at build time: 'self' plus the hash of the one inline script that
+	# starts the app (kit.csp in apps/chief/svelte.config.js). A header
+	# script-src could not name that hash, which changes with every build, and
+	# a header and a <meta> policy both apply, so this header leaves scripts
+	# to the page. Everything else is below, and there is no default-src.
+	#
+	#   style        Chief's CSS is all files. 'unsafe-inline' is allowed for
+	#                style="" attributes only (the loading screen, and the
+	#                per-button colour), not for <style> elements.
+	#   connect      same origin: PocketBase, and its realtime stream.
+	#   img / font   same origin, plus data: and blob: for inline images.
+	#   frame        same origin, for the Documents screen (Nextcloud at /cloud).
+	#   frame-ancestors  nobody else can put Chief in a frame (the modern
+	#                form of X-Frame-Options, kept below for old browsers).
+	@csp not path /_/* /cloud/*
+	header @csp Content-Security-Policy "style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+	# PocketBase's dashboard (/_/) and its superuser sign-in are for the
+	# owner, not the public. Only the addresses in CHIEF_ADMIN_IPS get through;
+	# the default is this server itself, so nobody on the internet does.
+	# The owner reaches the dashboard through an SSH tunnel, which comes in on
+	# the server and needs no address here:
+	#     ssh -L 9091:127.0.0.1:8091 root@155.138.240.74
+	#     then open http://localhost:9091/_/
+	# (9091 here, not 8091, because the PocketBase on the owner's own PC
+	# already uses local port 8091.)
+	# To allow a fixed address as well, set it in Caddy's environment
+	# (infra/deploy/bootstrap-vps.md, "Hardening Chief"), for example
+	#     CHIEF_ADMIN_IPS="127.0.0.1 ::1 203.0.113.7"
+	@pbadmin {
+		path /_/* /api/collections/_superusers/*
+		not remote_ip {$CHIEF_ADMIN_IPS:127.0.0.1 ::1}
+	}
+	handle @pbadmin {
+		respond "The admin dashboard is not open from this address. Use the SSH tunnel described in infra/deploy/bootstrap-vps.md." 403
+	}
+
 	# PocketBase, proxied under Chief's own origin rather than given a
 	# subdomain of its own. Same origin means the browser client needs no
 	# base URL, no CORS allowlist naming every app, and no second
-	# certificate. /_/ is the admin UI; it is reachable but protected by
-	# PocketBase's own superuser login.
+	# certificate. /_/ is the admin UI; the block above keeps it to the
+	# owner, and PocketBase's own superuser login still protects it.
 	@pb path /api/* /_/*
 	handle @pb {
 		reverse_proxy 127.0.0.1:8091
@@ -47,3 +101,4 @@ chief.155.138.240.74.nip.io {
 		output file /var/log/caddy/azbolt-chief.log
 	}
 }
+

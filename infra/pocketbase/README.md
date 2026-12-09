@@ -195,6 +195,12 @@ cd C:\dev\pocketbase\chief7171
   the records made, undone). Owner-only rules. Until it is applied Chief
   keeps the history on the device. Way back: the collection is dropped; the
   records the bulk changes made or changed are not touched.
+- `1794607900_chief_wave29.js`: `notes`, one row per account holding its
+  whole Notes outline (owner, `lines` json: a list of `{ id, text, depth }`).
+  Owner-only rules, and a unique index so an account has one row. Chief keeps
+  a copy on each device and joins a device's changes into the server's line
+  by line. Until it is applied Notes stay on the device only (the page says
+  so). Way back: the collection is dropped; devices keep their copies.
 
 New waves can wait in `pending/` until they have been tried on a copy of
 the data. To apply one, back up `pb_data`, move the file into
@@ -246,3 +252,4 @@ and `--hooksDir` (see `infra/deploy/bootstrap-vps.md`).
 `chief-collections.json` and `apply-collections.py` are the older one-off
 setup. They are superseded by the migrations; don't run both on one
 instance.
+

@@ -23,6 +23,8 @@
 	import { removeTask, saveTask } from '$lib/live.js';
 	import { REPEATS, repeatLabel } from '$lib/repeat.js';
 	import { parseEffect } from '$lib/valuelog.js';
+	import { untrack } from 'svelte';
+	import { dirtyKeys, formOf, reconcile, taskPatch } from '$lib/taskform.js';
 	import Effect from './Effect.svelte';
 	import { activeAssets, assetOf, currentBook } from '$lib/assets.js';
 	import {
@@ -90,49 +92,35 @@
 	const assetOptions = $derived(activeAssets().map((a) => ({ value: a.id, label: a.name })));
 
 	let deleting = $state(false);
-	/** @param {Date|string|null|undefined} d */
-	function dueISO(d) {
-		if (!d) return '';
-		if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
-		if (d instanceof Date && !Number.isNaN(d.getTime()))
-			return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-		return '';
-	}
+	/**
+	 * The stored task as the form last showed it. A field that differs from
+	 * this is an edit not saved yet, and a change to the stored task (a save,
+	 * a move, marking done) must not wipe it.
+	 * @type {import('$lib/taskform.js').TaskForm|null}
+	 */
+	let base = $state.raw(null);
+	const form = $derived({ name: taskName, due, effort, impact, asset, repeat, miss: missText });
+	const dirty = $derived(dirtyKeys(form, base));
+	const canSave = $derived(dirty.length > 0 && Boolean(taskName.trim()) && !Number.isNaN(missNum));
 	$effect(() => {
-		taskName = task.name;
-		due = dueISO(task.due);
-		effort = task.effort || '';
-		impact = task.impact || '';
-		asset = task.asset || '';
-		repeat = task.repeat || '';
-		missText = task.miss ? String(Math.abs(task.miss)) : '';
+		const next = formOf(task);
+		untrack(() => {
+			const merged = reconcile(form, base, next);
+			taskName = merged.name;
+			due = merged.due;
+			effort = /** @type {typeof effort} */ (merged.effort);
+			impact = /** @type {typeof impact} */ (merged.impact);
+			asset = merged.asset;
+			repeat = /** @type {typeof repeat} */ (merged.repeat);
+			missText = merged.miss;
+			base = next;
+		});
 	});
-	async function saveRepeat() {
-		if (Number.isNaN(missNum)) return;
-		await saveTask(id, {
-			...task,
-			repeat,
-			repeatSpawned: repeat === task.repeat ? task.repeatSpawned : false,
-			miss: repeat && missNum ? -Math.abs(missNum) : null
-		});
-	}
-	async function saveRating() {
-		await saveTask(id, {
-			...task,
-			effort,
-			impact,
-			asset: asset || null
-		});
-	}
-	async function saveName() {
-		if (!taskName.trim()) return;
-		await saveTask(id, { ...task, name: taskName.trim() });
-	}
-	async function saveDue() {
-		const d = due
-			? new Date(Number(due.slice(0, 4)), Number(due.slice(5, 7)) - 1, Number(due.slice(8, 10)))
-			: null;
-		await saveTask(id, { ...task, due: d, when: due ? `Due ${due}` : 'No date yet' });
+	/** One save for every edited field, so none is lost to another's save. */
+	async function saveChanges() {
+		const next = taskPatch(task, form, dirty, missNum);
+		if (!next) return;
+		await saveTask(id, next);
 	}
 	async function remove(opts = {}) {
 		if (deleting) return;
@@ -184,11 +172,13 @@
 	{/if}
 
 	<SectionHead label="The task" t="cool" size="large" />
+	{#if dirty.length}
+		<Note>You have changes that are not saved yet. Nothing is saved until you press Save changes.</Note>
+		<Btn primary={false} label="Save changes" onclick={saveChanges} disabled={!canSave} />
+	{/if}
 	<Field label="Task" hint="What needs to happen, in a few words." bind:value={taskName} />
-	<Btn primary={false} label="Save task" onclick={saveName} disabled={!taskName.trim()} />
 	<Tabs items={TASK_STATES.map((s) => s.label)} active={at} onpick={(i) => move(TASK_STATES[i].key)} />
 	<Field label="Due date" type="date" hint="Optional. Leave blank if there is no date yet." bind:value={due} />
-	<Btn primary={false} label="Save due date" onclick={saveDue} />
 	<Select label="Asset" options={assetOptions} bind:value={asset} placeholder="Not tied to an asset" />
 	{#if asset && assetOf(asset)}
 		<Row t="warm" href="/records/assets/{asset}" title="Tied to" meta={assetOf(asset)?.name} trailing="›" />
@@ -196,7 +186,6 @@
 	<Select label="Effort" options={EFFORT_LEVELS.map((x) => ({ value: x.key, label: x.label }))} bind:value={effort} />
 	<Select label="Impact" options={EFFORT_LEVELS.map((x) => ({ value: x.key, label: x.label }))} bind:value={impact} />
 	<Note>Effort and impact are optional. They start blank, and they sort quick wins and big wins on the Asset board.</Note>
-	<Btn primary={false} label="Save effort, impact and asset" onclick={saveRating} />
 	{#if stateOf(task) !== 'done'}
 		<Effect {id} {task} live={status.source === 'live'} mode="edit" />
 	{/if}
@@ -216,7 +205,7 @@
 		{#if Number.isNaN(missNum)}<Note>Use a number, like 1.</Note>{/if}
 	{/if}
 	<Note>When a repeating task is marked complete, the next one is made for the next date.</Note>
-	<Btn primary={false} label="Save repeat" onclick={saveRepeat} disabled={Number.isNaN(missNum)} />
+	<Btn t="cool" label="Save changes" onclick={saveChanges} disabled={!canSave} />
 
 	<SectionHead label="Waiting" t="cool" size="large" />
 	{#if waitingLine(task)}

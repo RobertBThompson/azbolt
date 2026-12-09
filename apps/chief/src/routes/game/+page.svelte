@@ -18,7 +18,7 @@
 	 * for every Sphere level.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Alert, Banner, Btn, Field, Note, Select } from '$lib/kit';
+	import { Alert, Banner, Btn, Field, Icon, Note, Select } from '$lib/kit';
 	import { addPlan, savePlan } from '$lib/live.js';
 	import { shell, status, work } from '$lib/state.svelte.js';
 	import { currentBook } from '$lib/assets.js';
@@ -169,9 +169,74 @@
 		if (!s) close([`A quiet season. Nothing arrived that fits where you are.`]);
 		save();
 	}
+	/* What a choice changed, shown on the result as chips. */
+	/** @typedef {{ text: string, good: boolean }} Change */
+	/** @type {Change[]} */
+	let changes = $state([]);
+	/** The numbers a choice can move, read now. @param {string|null|undefined} who */
+	function snap(who) {
+		if (!run) return null;
+		const m = ledger(run);
+		return {
+			cash: m.cash, runway: m.runway, worth: m.worth, owed: m.owed, inMonthly: m.inMonthly, outMonthly: m.outMonthly,
+			proof: run.proof, coverage: run.coverage, standing: run.reputation, allies: run.allies,
+			orgs: run.orgs.length, trust: who ? (run.trust[who] ?? 0) : 0
+		};
+	}
+	/** Runs a choice and keeps what it changed. @param {() => void} act */
+	function tracked(act) {
+		const who = scenario?.counterpart;
+		const a = snap(who);
+		act();
+		const b = result ? snap(who) : null;
+		changes = a && b ? changed(a, b, who) : [];
+	}
+	/**
+	 * @param {NonNullable<ReturnType<typeof snap>>} a @param {NonNullable<ReturnType<typeof snap>>} b
+	 * @param {string|null|undefined} who
+	 * @returns {Change[]}
+	 */
+	function changed(a, b, who) {
+		/** @type {Change[]} */
+		const out = [];
+		const sign = (/** @type {number} */ d) => (d > 0 ? '+' : '−');
+		/** @param {string} k @param {number} d @param {(n: number) => string} f @param {boolean} [less] lower is better */
+		const add = (k, d, f, less = false) => {
+			if (d) out.push({ text: `${k} ${sign(d)}${f(Math.abs(d))}`, good: less ? d < 0 : d > 0 });
+		};
+		const usd = (/** @type {number} */ n) => money(n);
+		add('Cash', b.cash - a.cash, usd);
+		add('Income', b.inMonthly - a.inMonthly, (n) => `${usd(n)}/mo`);
+		add('Costs', b.outMonthly - a.outMonthly, (n) => `${usd(n)}/mo`, true);
+		if (a.runway < 99 && b.runway < 99 && Math.abs(b.runway - a.runway) >= 0.1) add('Runway', Math.round((b.runway - a.runway) * 10) / 10, (n) => `${n.toFixed(1)} mo`);
+		add('Assets', b.worth - a.worth, usd);
+		add('Owed', b.owed - a.owed, usd, true);
+		add('Proof', b.proof - a.proof, (n) => `${n}%`);
+		add('Coverage', b.coverage - a.coverage, String);
+		add('Standing', b.standing - a.standing, String);
+		add('Allies', b.allies - a.allies, String);
+		add('Organizations', b.orgs - a.orgs, String);
+		if (who) add(`Trust with ${who}`, b.trust - a.trust, String);
+		return out;
+	}
+	/** An icon for a choice, from what it does. @param {import('$lib/game/scenarios.js').Choice} c */
+	function choiceIcon(c) {
+		if (c.negotiate) return 'user';
+		if (c.path === 'pressure') return 'action';
+		const fx = c.effects ?? c.then ?? {};
+		if (fx.owed) return 'owed';
+		if (fx.cash || fx.inMonthly || fx.sellAsset) return 'cash';
+		if (fx.org || fx.asset || fx.manager) return 'sphere';
+		if (fx.proof || fx.coverage) return 'doc';
+		if (fx.allies || fx.trust || fx.reputation) return 'user';
+		return 'spark';
+	}
+
 	function decide() {
 		if (!run || picked < 0) return;
-		result = choose(run, picked);
+		tracked(() => {
+			if (run) result = choose(run, picked);
+		});
 		picked = -1;
 		if (run.table && scenario?.table) {
 			picks = scenario.table.issues.map(() => 0);
@@ -195,19 +260,26 @@
 	/** @param {boolean} [press] */
 	function makeOffer(press = false) {
 		if (!run) return;
-		const r = offer(run, picks, { press });
+		/** @type {ReturnType<typeof offer>} */
+		let r = null;
+		tracked(() => {
+			if (!run) return;
+			r = offer(run, picks, { press });
+			if (r && !('declined' in r)) result = r.entry;
+		});
 		if (!r) return;
-		if ('declined' in r) declined = r.why;
-		else {
-			result = r.entry;
-			declined = '';
-		}
+		const done = /** @type {NonNullable<ReturnType<typeof offer>>} */ (r);
+		if ('declined' in done) declined = done.why;
+		else declined = '';
 		save();
 	}
 	function leave() {
 		if (!run) return;
-		const r = walkAway(run);
-		if (r) result = r.entry;
+		tracked(() => {
+			if (!run) return;
+			const r = walkAway(run);
+			if (r) result = r.entry;
+		});
 		declined = '';
 		save();
 	}
@@ -544,9 +616,12 @@
 		<div class="choices" role="radiogroup" aria-label="Choices">
 			{#each scenario.choices as c, i (c.label)}
 				<button type="button" role="radio" aria-checked={picked === i} class="choice" class:pressure={c.path === 'pressure'} onclick={() => (picked = i)}>
-					<strong>{c.label}</strong>
-					<span>{c.cost}</span>
-					{#if c.path === 'pressure'}<em>Pressure: wins once, costs trust</em>{/if}
+					<span class="c-top">
+						<span class="c-ic" aria-hidden="true"><Icon name={choiceIcon(c)} size={18} /></span>
+						<strong><span class="c-n">{i + 1}.</span> {c.label}</strong>
+					</span>
+					<span class="c-cost">{c.cost}</span>
+					{#if c.path === 'pressure'}<em class="c-tag warn">Pressure: wins once, costs trust</em>{/if}
 				</button>
 			{/each}
 		</div>
@@ -570,6 +645,11 @@
 			<div class="surface-body">
 				{#if result.grade !== 'none' && !resultPic}
 					<p class="stamp s-{result.grade}" aria-hidden="true">{GRADE[/** @type {keyof typeof GRADE} */ (result.grade)]}</p>
+				{/if}
+				{#if changes.length}
+					<ul class="deltas" aria-label="What changed">
+						{#each changes as ch (ch.text)}<li class:good={ch.good} class:bad={!ch.good}>{ch.text}</li>{/each}
+					</ul>
 				{/if}
 				<p class="setup"><strong>You chose:</strong> {result.choice}</p>
 				{#each result.notes as n (n)}<p class="setup">{n}</p>{/each}
@@ -1134,26 +1214,131 @@
 		color: var(--on-field);
 		text-shadow: var(--on-field-shade);
 	}
+	/* The choices as cards: what it does at a glance, what it costs, numbered. */
 	.choices {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
+		display: grid;
+		grid-template-columns: 1fr;
+		gap: 10px;
+	}
+	@media (min-width: 40rem) {
+		.choices {
+			grid-template-columns: 1fr 1fr;
+		}
 	}
 	.choice {
-		border-radius: 16px;
-		background: #ffffff;
-		border: 2px solid transparent;
-		box-shadow: 0 6px 16px -8px rgba(10, 6, 40, 0.6);
+		gap: 6px;
+		padding: 14px 16px 16px;
+		border-radius: 18px;
+		background: linear-gradient(160deg, rgba(58, 40, 120, 0.82), rgba(30, 20, 66, 0.9));
+		border: 2px solid rgba(255, 255, 255, 0.16);
+		box-shadow: 0 10px 24px -14px rgba(6, 3, 30, 0.9);
+		color: #ffffff;
+		backdrop-filter: blur(10px);
+		transition:
+			border-color 0.15s,
+			transform 0.15s,
+			box-shadow 0.15s;
+	}
+	.choice:hover {
+		border-color: rgba(255, 255, 255, 0.34);
+	}
+	.choice:active {
+		transform: scale(0.99);
 	}
 	.choice[aria-checked='true'] {
-		border-color: var(--pop);
-		box-shadow: var(--glow-pop);
+		border-color: #f2b632;
+		background: linear-gradient(160deg, rgba(96, 62, 40, 0.88), rgba(46, 28, 70, 0.92));
+		box-shadow:
+			0 0 0 3px rgba(242, 182, 50, 0.25),
+			0 14px 28px -14px rgba(242, 182, 50, 0.55);
 	}
-	.choice em {
+	.choice .c-top {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		width: 100%;
+	}
+	.choice .c-ic {
+		display: grid;
+		place-items: center;
+		width: 34px;
+		height: 34px;
+		border-radius: 11px;
+		background: rgba(255, 255, 255, 0.1);
+		color: #ffe39a;
+	}
+	.choice[aria-checked='true'] .c-ic {
+		background: #f2b632;
+		color: #2a1a00;
+	}
+	.choice .c-cost {
+		padding-left: 46px;
+		font-size: 14px;
+		color: rgba(255, 255, 255, 0.78);
+	}
+	.choice strong {
+		align-self: center;
+		color: #ffffff;
+		font-size: 16px;
+		line-height: 1.3;
+	}
+	.choice .c-ic {
+		flex: none;
+	}
+	.choice .c-n {
+		color: #ffd36b;
+	}
+	.choice .c-tag {
+		padding-left: 46px;
 		font-size: 12.5px;
 		font-style: normal;
 		font-weight: 700;
-		color: var(--tone-alert);
+		color: #9fd8ff;
+	}
+	.choice .c-tag.warn {
+		color: #ff9a85;
+	}
+	.choice.pressure {
+		border-style: dashed;
+	}
+	/* What the choice changed. */
+	.deltas {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 12px 16px 4px;
+		list-style: none;
+	}
+	.deltas li {
+		padding: 4px 10px;
+		border-radius: 99px;
+		font-size: 13px;
+		font-weight: 700;
+		animation: chip-in 0.35s both;
+	}
+	.deltas li:nth-child(2) {
+		animation-delay: 0.06s;
+	}
+	.deltas li:nth-child(3) {
+		animation-delay: 0.12s;
+	}
+	.deltas li:nth-child(n + 4) {
+		animation-delay: 0.18s;
+	}
+	.deltas .good {
+		background: #e3f4e9;
+		color: #1f6b43;
+	}
+	.deltas .bad {
+		background: #fbe6e1;
+		color: #9a3420;
+	}
+	@keyframes chip-in {
+		from {
+			opacity: 0;
+			transform: translateY(4px);
+		}
 	}
 	.tasks {
 		margin: 0;
@@ -1623,7 +1808,8 @@
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.chip.reveal,
-		.stamp {
+		.stamp,
+		.deltas li {
 			animation: none;
 		}
 	}

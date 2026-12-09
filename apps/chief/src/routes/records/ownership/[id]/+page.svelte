@@ -92,7 +92,7 @@ import { status } from '$lib/state.svelte.js';
 		</Note>
 	{/if}
 
-	<Btn primary={false} href="/records/ownership/{l.id}/edit" label="End this link" />
+	<Btn primary={false} danger href="/records/ownership/{l.id}/edit" label="End this link" />
 	{#if live && rowId}
 		<ConfirmDelete
 			label="Delete this link"

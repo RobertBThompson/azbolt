@@ -66,7 +66,9 @@
 
 	const live = status.source === 'live';
 	let type = $state(types[0]);
-	let kind = $state(inward ? 'income' : kindOpts[0]?.value ?? 'bill');
+	// Incoming money has the one kind. Paying out is chosen, never assumed:
+	// a pre-filled "Loan payment" saved as a loan whenever it was left alone.
+	let kind = $state(inward ? 'income' : '');
 	let org = $state(Object.hasOwn(ORGS, 'tn') ? 'tn' : book.chief || Object.keys(ORGS)[0] || '');
 	let account = $state(presetAccount);
 	let asset = $state(presetAsset);
@@ -74,7 +76,8 @@
 	let liability = $state(presetLiability);
 	let payee = $state('');
 	let label = $state('');
-	let frequency = $state('Monthly');
+	// Chosen, not assumed: a one-off payment must not quietly repeat monthly.
+	let frequency = $state('');
 	let date = $state(todayISO());
 	let problem = $state('');
 	let saving = $state(false);
@@ -104,6 +107,8 @@
 		if (!live) return void (problem = 'Sign in to save a payment.');
 		const day = dayOf(date);
 		if (!day) return void (problem = 'Date: pick a day on the calendar.');
+		if (!kind) return void (problem = 'Choose what kind of payment this is.');
+		if (!frequency) return void (problem = 'Choose how often it is paid. Pick Once for a single payment.');
 		if (!org) return void (problem = 'Pick the organization whose budget this is on.');
 		if (!account) {
 			return void (problem = kind === 'income' ? 'Pick the money account it lands in.' : 'Pick the money account it is paid from.');
@@ -152,8 +157,8 @@
 		/>
 		<Btn t="warm" href={amountHref} label="Enter the amount" />
 	{:else}
-		<Banner t="warm" title={sentence} meta="{frequency} · {date.toLowerCase()}. Change any part below." />
-		<Select label="Kind" options={kindOpts} bind:value={kind} />
+		<Banner t="warm" title={sentence} meta="{frequency || 'How often: not chosen'} · {date.toLowerCase()}. Change any part below." />
+		<Select label="Kind" options={kindOpts} bind:value={kind} placeholder="Choose the kind of payment" required />
 		<Select label={accountLabel} options={accounts} bind:value={account} />
 		<Select label="Whose budget" options={orgs} bind:value={org} />
 		{#if kind === 'loan'}
@@ -173,7 +178,7 @@
 			<OutsideQuickAdd what="payee" onadded={(id) => (payee = id)} />
 		{/if}
 		<Select label="Cash type" options={types} bind:value={type} />
-		<Select label="Frequency" options={frequencies} bind:value={frequency} />
+		<Select label="Frequency" options={frequencies} bind:value={frequency} placeholder="Choose how often" required />
 		<Field label="Date" type="date" hint="The day this payment falls on." bind:value={date} />
 		<Field label="Label" placeholder={kind === 'income' ? 'For example: Paycheck' : 'For example: Car payment'} bind:value={label} />
 		{#if problem}<Alert title="Check the payment" meta={problem} />{/if}

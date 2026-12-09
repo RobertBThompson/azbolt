@@ -9,16 +9,33 @@
 	 *
 	 * Keyboard shortcuts are there for a desktop, but the controls are
 	 * buttons because this is a phone app first and Tab is not reachable
-	 * on a phone keyboard. The controls appear on the focused line only,
-	 * so the page stays a list of thoughts rather than a toolbar per row.
+	 * on a phone keyboard. The controls appear on the line you tapped, and
+	 * go away when you add or delete a line, press Escape, or tap outside
+	 * the outline, so the page stays a list of thoughts rather than a
+	 * toolbar per row.
 	 *
-	 * Notes live in this browser for now. There is no notes collection
-	 * yet, and the screen says so rather than implying a backend.
+	 * A signed-in account's notes are kept on the server (wave 29) and on
+	 * this device, and joined line by line when both changed (notes.js).
+	 * The sample stays on this device.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { Icon, Note, SectionHead } from '$lib/kit';
 	import { status } from '$lib/state.svelte.js';
+	import { notesApi, pb } from '$lib/pb.js';
+	import {
+		SAMPLE,
+		clearLegacy,
+		isBlank,
+		isSample,
+		mergeNotes,
+		readDevice,
+		readLegacy,
+		sameLines,
+		syncNotes,
+		writeDevice,
+		writeLegacy
+	} from '$lib/notes.js';
 	import {
 		addAfter,
 		indent,
@@ -36,53 +53,138 @@
 		...(status.source === 'live' ? [] : [{ label: 'Documents', href: '/documents', icon: 'doc' }])
 	];
 
-	const STORE = 'azbolt.chief.notes';
-
-	// The sample outline is for the sample only: a signed-in account starts
-	// from one empty line, never from made-up notes.
-	const SEED = [
-		node('Storage build-out', 0),
-		node('Walk the site before Friday', 1),
-		node('Ask who has the access code', 2),
-		node('Decide on shelving depth', 1),
-		node('Questions for the next meeting', 0),
-		node('Who goes on the visit', 1)
-	];
 	const live = status.source === 'live';
+	/** Whose notes these are; '' for the sample. */
+	const account = live ? (pb.authStore.record?.id ?? '') : '';
+	// Set when the first list came from notes this browser kept before they
+	// had a database: they go up to the account, and only then is that copy let go.
+	let fromLegacy = false;
 
 	/** @type {{ id: string, text: string, depth: number }[]} */
 	let list = $state(load());
+	/** The line being edited: drawn highlighted. */
 	let focusId = $state('');
-	/** @type {Record<string, HTMLInputElement>} */
+	/** The line whose tool bar is open. Only one, and none after a line is added. */
+	let toolsId = $state('');
+	let saving = $state(
+		/** @type {'idle'|'saving'|'saved'|'offline'|'unavailable'|'refused'} */ ('idle')
+	);
+	let problem = $state('');
+	/** @type {Record<string, HTMLTextAreaElement>} */
 	let els = {};
+	/** True while the code, not a tap, is putting the cursor on a line. */
+	let quiet = false;
 
 	function load() {
-		try {
-			const raw = localStorage.getItem(STORE);
-			if (raw) {
-				const parsed = JSON.parse(raw);
-				if (Array.isArray(parsed) && parsed.length) return parsed;
+		if (account) {
+			const device = readDevice(account);
+			if (device?.lines.length) return device.lines;
+			// First time this account is open on this device: take along the
+			// notes it kept here before they had a database, never the sample.
+			const old = readLegacy();
+			if (old.length && !isSample(old) && !isBlank(old)) {
+				fromLegacy = true;
+				return old;
 			}
-		} catch {
-			// Private windows and blocked site data both throw here. An
-			// outline that starts from the seed is a working outline.
+			return [node('', 0)];
 		}
-		return live ? [node('', 0)] : SEED;
+		const kept = readLegacy();
+		return kept.length ? kept : SAMPLE.map(([text, depth]) => node(text, depth));
+	}
+
+	const ensureLine = (/** @type {typeof list} */ l) => (l.length ? l : [node('', 0)]);
+
+	/* ── Keeping them ──────────────────────────────────────────────── */
+
+	let flying = false;
+	let again = false;
+	/** @type {ReturnType<typeof setTimeout>|undefined} */
+	let timer;
+
+	function plan(ms = 700) {
+		if (!account) return;
+		clearTimeout(timer);
+		timer = setTimeout(push, ms);
+	}
+
+	/** Sends what changed and takes in what changed elsewhere. One at a time. */
+	async function push() {
+		if (!account) return;
+		clearTimeout(timer);
+		if (flying) {
+			again = true;
+			return;
+		}
+		flying = true;
+		saving = 'saving';
+		try {
+			do {
+				again = false;
+				const sent = $state.snapshot(list);
+				const res = await syncNotes({ account, lines: sent, api: notesApi });
+				saving = res.state;
+				problem = res.state === 'refused' ? res.error : '';
+				if (res.state !== 'saved') break;
+				if (fromLegacy) {
+					clearLegacy();
+					fromLegacy = false;
+				}
+				// Whatever was typed while it was away is laid over what the server has now.
+				const now = $state.snapshot(list);
+				const merged = ensureLine(mergeNotes(sent, now, res.lines));
+				if (!sameLines(merged, now)) list = merged;
+			} while (again);
+		} finally {
+			flying = false;
+		}
 	}
 
 	$effect(() => {
-		try {
-			localStorage.setItem(STORE, JSON.stringify(list));
-		} catch {
-			// Nothing to do about it, and nothing worth interrupting for.
+		const lines = $state.snapshot(list);
+		if (account) {
+			writeDevice(account, { lines });
+			plan();
+		} else {
+			writeLegacy(lines);
 		}
 	});
 
-	/** @param {string} id */
+	$effect(() => {
+		if (!account) return;
+		// Hidden: send what was typed. Shown again: take in what changed elsewhere.
+		const leave = () => push();
+		document.addEventListener('visibilitychange', leave);
+		window.addEventListener('online', leave);
+		window.addEventListener('pagehide', leave);
+		return () => {
+			document.removeEventListener('visibilitychange', leave);
+			window.removeEventListener('online', leave);
+			window.removeEventListener('pagehide', leave);
+			// Leaving the page: what was typed in the last moment still goes up.
+			push();
+		};
+	});
+
+	/* ── Editing ───────────────────────────────────────────────────── */
+
+	/**
+	 * Puts the cursor on a line without opening its tool bar: this is
+	 * how a line is reached after it is made, not a tap on it.
+	 * @param {string} id
+	 */
 	async function focus(id) {
 		focusId = id;
+		toolsId = '';
 		await Promise.resolve();
+		quiet = true;
 		els[id]?.focus();
+		quiet = false;
+	}
+
+	/** Edit is over: no line highlighted, no tool bar. */
+	function done() {
+		toolsId = '';
+		focusId = '';
 	}
 
 	/** @param {string} id */
@@ -101,6 +203,12 @@
 		focus(next || list[0].id);
 	}
 
+	/** @param {string} id */
+	function reached(id) {
+		focusId = id;
+		if (!quiet) toolsId = id;
+	}
+
 	/** @param {KeyboardEvent} e @param {string} id */
 	function keys(e, id) {
 		if (e.key === 'Enter') {
@@ -109,40 +217,122 @@
 		} else if (e.key === 'Tab') {
 			e.preventDefault();
 			list = e.shiftKey ? outdent(list, id) : indent(list, id);
+		} else if (e.key === 'Escape') {
+			e.preventDefault();
+			done();
+			els[id]?.blur();
 		} else if (e.key === 'Backspace' && !list.find((n) => n.id === id)?.text) {
 			e.preventDefault();
 			del(id);
 		}
 	}
+
+	/** @param {Event & { currentTarget: HTMLTextAreaElement }} e */
+	function typed(e) {
+		const el = e.currentTarget;
+		const v = oneLine(el.value);
+		if (v !== el.value) el.value = v;
+		list = setText(list, el.dataset.id ?? '', v);
+	}
+
+	/** @param {KeyboardEvent & { currentTarget: HTMLTextAreaElement }} e */
+	function press(e) {
+		keys(e, e.currentTarget.dataset.id ?? '');
+	}
+
+	/** A tap anywhere that is not a line or its tools ends the edit. @param {PointerEvent} e */
+	function outside(e) {
+		if (!toolsId && !focusId) return;
+		if (e.target instanceof Element && e.target.closest('.outline')) return;
+		done();
+	}
+
+	/**
+	 * A line is one line of text however long: Enter makes a new one, and
+	 * a paste with line breaks joins them.
+	 * @param {string} s
+	 */
+	const oneLine = (s) => s.replace(/\s*[\r\n]+\s*/g, ' ');
+
+	/**
+	 * On a wide screen a long line wraps and the box grows to show all of
+	 * it; on a phone it stays one swipeable line (the CSS decides, this
+	 * only sizes the box when it wraps).
+	 * @param {HTMLTextAreaElement} el
+	 * @param {string} _text
+	 */
+	function fit(el, _text) {
+		const size = () => {
+			el.style.height = 'auto';
+			if (matchMedia('(min-width: 768px)').matches) el.style.height = el.scrollHeight + 'px';
+			else el.style.height = '';
+		};
+		size();
+		addEventListener('resize', size);
+		return {
+			update: size,
+			destroy: () => removeEventListener('resize', size)
+		};
+	}
+
+	const say = $derived(
+		!account
+			? 'Sample notes stay on this device. Sign in to keep your notes in your account.'
+			: saving === 'saved'
+				? 'Saved to your account, so they follow you to your other devices.'
+				: saving === 'offline'
+					? 'Saved on this device. They go up when you are back online.'
+					: saving === 'unavailable'
+						? 'Kept on this device only: the database needs its latest update before notes can sync.'
+						: saving === 'refused'
+							? 'Kept on this device. Saving to your account failed' +
+								(problem ? ': ' + problem : '.')
+							: 'Saving…'
+	);
 </script>
 
 <svelte:head><title>Notes · Chief</title></svelte:head>
+
+<svelte:window onpointerdown={outside} />
 
 <Screen>
 	<LensSwitch label="Sphere view" items={LENSES} at="/notes" />
 
 	<SectionHead label="Notes" t="cool" count={list.length} />
-	<p class="local">Saved on this device only, until notes sync.</p>
+	<p class="local" aria-live="polite">{say}</p>
 
 	<ol class="outline">
 		{#each list as n (n.id)}
-			<li style="--d:{n.depth}" class:on={focusId === n.id}>
+			<li
+				style="--d:{n.depth}"
+				class:on={focusId === n.id}
+				class:top={n.depth === 0}
+				class:second={n.depth === 1}
+			>
 				<span class="bullet" aria-hidden="true"></span>
-				<input
+				<textarea
+					rows="1"
 					bind:this={els[n.id]}
+					use:fit={n.text}
 					value={n.text}
 					placeholder="Empty line"
-					oninput={(e) => (list = setText(list, n.id, e.currentTarget.value))}
-					onfocus={() => (focusId = n.id)}
-					onkeydown={(e) => keys(e, n.id)}
+					spellcheck="true"
+					data-id={n.id}
+					oninput={typed}
+					onfocus={() => reached(n.id)}
+					onkeydown={press}
 					aria-label="Note, level {n.depth + 1}"
-				/>
+				></textarea>
 			</li>
-			{#if focusId === n.id}
+			{#if toolsId === n.id}
 				<li class="tools" style="--d:{n.depth}">
 					<!-- Named, not just arrows: a phone has no Tab key (audit M12). -->
-					<button type="button" class="word" onclick={() => (list = outdent(list, n.id))}>⇤ Out</button>
-					<button type="button" class="word" onclick={() => (list = indent(list, n.id))}>In ⇥</button>
+					<button type="button" class="word" onclick={() => (list = outdent(list, n.id))}
+						>⇤ Out</button
+					>
+					<button type="button" class="word" onclick={() => (list = indent(list, n.id))}
+						>In ⇥</button
+					>
 					<button type="button" onclick={() => (list = moveUp(list, n.id))} aria-label="Move up">
 						↑
 					</button>
@@ -167,8 +357,9 @@
 	</button>
 
 	<Note>
-		Tap a line for its tools. On a keyboard, Enter adds a line, Tab indents and Shift-Tab outdents.
-		Deleting a line keeps whatever was filed under it, one level up.
+		Tap a line for its tools; they close when you add a line or tap away. On a keyboard, Enter adds
+		a line, Tab indents, Shift-Tab outdents and Escape closes the tools. Deleting a line keeps
+		whatever was filed under it, one level up.
 	</Note>
 </Screen>
 
@@ -208,25 +399,63 @@
 	li.on .bullet {
 		background: var(--tone-cool);
 	}
-	input {
+	/* The outline reads by weight: the first level bold, the second
+	   semibold, the rest regular. */
+	textarea {
 		flex: 1;
 		min-width: 0;
+		box-sizing: border-box;
 		min-height: 48px;
 		border: 0;
 		background: transparent;
-		padding: 0 13px 0 0;
+		margin: 0;
+		padding: 13px 13px 13px 0;
 		font-family: inherit;
 		font-size: 16.5px;
+		line-height: 22px;
+		font-weight: 400;
 		color: var(--ink);
+		resize: none;
+		/* A phone keeps one line that swipes sideways, as an input did. */
+		white-space: pre;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scrollbar-width: none;
 	}
-	input:focus {
+	textarea::-webkit-scrollbar {
+		display: none;
+	}
+	.top textarea {
+		font-weight: 700;
+	}
+	.second textarea {
+		font-weight: 600;
+	}
+	/* A wide screen has room to show the whole line: it wraps and the box
+	   grows with it (fit() sets the height). */
+	@media (min-width: 768px) {
+		textarea {
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+			overflow-x: hidden;
+		}
+		li {
+			align-items: flex-start;
+		}
+		.bullet {
+			margin-top: 20px;
+		}
+	}
+	textarea:focus {
 		outline: none;
 	}
-	input::placeholder {
+	textarea::placeholder {
 		color: var(--ink-4);
+		font-weight: 400;
 	}
 	.tools {
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 7px;
 		padding: 6px 11px 9px calc(16px + var(--d) * 20px);
 		background: var(--tone-cool-tint);
