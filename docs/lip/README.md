@@ -3,41 +3,36 @@
 Source material for `apps/lip`. The implementation should track these, and
 these should be updated in place rather than forked into new versions.
 
+## Current plan (2026-12-09) — these win over everything below
+
+| File | What it is |
+| --- | --- |
+| `00-LIP-Updated-App-Plan-README.md` | Index to the updated plan: what each document is, what the mockup is and is not. |
+| `01-LIP-App-Concept-Updated.md` | The product in plain language: the three questions, the map as the primary interface, what LIP measures, the core loop, profiles as report cards, the object model. |
+| `02-LIP-Path-Forward-Updated.md` | How to build it, in phases. **Phase 2 (convert the mockup to a SvelteKit PWA) is the current build spec.** Also: component library, mode treatments, tokens, ERD, live-site fixes as requirements. |
+| `03-LIP-Platform-Analysis-Updated.md` | Strengths, risks, and what to do first — updated with the 2026-12-09 live-site review. |
+| `LIP-redesign-mockup.html` | The interactive redesign mockup (single-file HTML/CSS/JS). The design and behaviour reference for Phase 2 — not production code. Open it directly in a browser. |
+
+Stack (doc 02, final): Svelte / SvelteKit PWA only, Supabase / PostgreSQL backend.
+
+## History — superseded, kept as the record
+
 | File | What it is |
 | --- | --- |
 | `LIP_App_Concept.pdf` | Original concept: the two-axis spectrum, what LIP measures, the apply-up attribution model, boycott triggers, object model. |
 | `LIP_Wireframes_v1.pdf` | 28-screen wireframe spec with per-screen states, components, and edge cases. |
 
-## Still in the Claude project, not yet committed here
-
-Three documents live in the AZBOLT Claude project and should be copied into
-this folder when LIP development starts:
-
-- `LIP Wireframes.html` — the **v4 unified design pass**, and the current
-  authority on tokens, type, and mode treatments. Supersedes the design
-  system sections of the other two.
-- `LIP_Path_Forward.md` — component library, screen specs, global style
-  guide, phased roadmap, ERD and data-flow map.
-- `LIP_Platform_Analysis.md` — executive review of strengths and friction
-  points.
-
-## Where the v4 tokens already live in code
-
-`packages/config/tokens.css` carries the shared subset of the v4 system:
-ink, paper, line, muted, the type scale, and the 44px tap minimum. LIP's
-own additions — the instrument surface `#1c2b2e`, the reserved burnt-orange
-`#c1541c` for the JOIN button, the verify tint `#f5f4ee` — belong in
-`apps/lip/src/app.css`, not in the shared package. They are LIP-specific by
-design: the reserved action color means nothing in Tithe or Peace.
+When a detail in these conflicts with the current plan above, the current plan wins.
 
 ## Carry-forward rules the code must not quietly break
 
 - Three outputs per object (Expressed Position, Support Footprint, Boycott
-  Pressure) are never collapsed into one score. Only Expressed Position is
-  plotted on the quadrant.
+  Pressure) are never collapsed into one score or one dot. Only Expressed
+  Position is plotted on the compass.
 - Opposing support weights are never averaged into Center.
-- The 5x5 matrix is the Explore "density" view only, never Home.
-- Measure / Verify / Act are differentiated structurally (plain card /
-  left-rule + tint / full inversion), not by hue.
+- Measure / Verify / Act are differentiated structurally, not by hue alone.
 - Coverage below 40% renders Provisional; contested measurements render as
   a range, never a point.
+- No assumed lean: nobody gets a "You" dot or a lean label before the quiz.
+- The Act gate has no bypass of any kind: joining opens only when every
+  gate condition is met.

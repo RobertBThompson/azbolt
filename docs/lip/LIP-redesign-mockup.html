@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>LIP — Redesign Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2rem}
+  :root{
+    --bg:#F6F3EC;
+    --surface:#FFFFFF; --surface-2:#F1EDE3; --surface-3:#E9E3D6;
+    --ink:#13211E; --ink-2:#43534F; --muted:#6B7A76;
+    --line:#E3DCCB; --line-2:#D8D0BE;
+    --teal:#0E3B36; --teal-2:#14534B; --teal-bright:#178A77; --teal-pale:#DDEEE9;
+    --gold:#C98A1B; --gold-2:#E8A93D; --gold-pale:#FDF0D3;
+    --orange:#D95D26; --orange-pale:#FDE8DC;
+    --red:#B94A3A; --red-pale:#F9E3DE;
+    --blue:#2F5D8A; --blue-pale:#E1EAF3;
+    --radius:18px; --radius-sm:12px;
+    --shadow:0 8px 28px rgba(14,59,54,.10), 0 1px 4px rgba(14,59,54,.08);
+    --shadow-lg:0 18px 50px rgba(14,59,54,.18);
+    --bottom-padding:0px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0B2320; --surface:#122E2A; --surface-2:#173A35; --surface-3:#1D453F;
+      --ink:#EFF5F1; --ink-2:#C4D4CF; --muted:#93A8A2;
+      --line:#24443E; --line-2:#2E554D;
+      --teal:#0A2E2A; --teal-2:#14534B; --teal-pale:#173A35;
+      --gold-pale:#3A2E12; --orange-pale:#3D2416; --red-pale:#3A201C; --blue-pale:#1B2F42;
+      --shadow:0 8px 28px rgba(0,0,0,.35); --shadow-lg:0 18px 50px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:"Public Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));-webkit-font-smoothing:antialiased}
+  h1,h2,h3,.serif{font-family:"Lora",Georgia,serif}
+  a{color:var(--teal-bright)}
+  button{font-family:inherit;cursor:pointer}
+  :focus-visible{outline:3px solid var(--gold-2);outline-offset:2px;border-radius:6px}
+
+  /* ---------- Top bar ---------- */
+  .topbar{position:sticky;top:0;z-index:40;background:var(--teal);color:#fff}
+  .topbar-in{max-width:1160px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+  .wordmark{font-family:"Lora",serif;font-weight:700;font-size:28px;letter-spacing:.14em;line-height:1}
+  .wordmark small{display:block;font-family:"Public Sans",sans-serif;font-size:10px;letter-spacing:.18em;font-weight:700;color:#9ED8CB;margin-top:4px}
+  .top-links{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .top-links button,.top-links a{background:transparent;border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;text-decoration:none;min-height:38px;display:inline-flex;align-items:center}
+  .top-links button:hover,.top-links a:hover{background:rgba(255,255,255,.12)}
+  .top-links .tn-link{border-color:transparent;color:#CDE9E2}
+
+  /* redesign notes bar */
+  .notes-bar{background:var(--gold-pale);border-bottom:1px solid var(--line)}
+  .notes-in{max-width:1160px;margin:0 auto;padding:10px 20px;display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.5;color:var(--ink-2)}
+  .notes-in strong{color:var(--ink);white-space:nowrap}
+  .notes-in button{margin-left:auto;flex:none;background:var(--surface);border:1px solid var(--line-2);border-radius:999px;padding:6px 12px;font-weight:700;font-size:12px;min-height:36px}
+  @media(max-width:640px){.notes-in{flex-wrap:wrap}.notes-in span{flex:1 1 100%;order:3}.notes-in button{order:2}.notes-in strong{order:1}}
+
+  .wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+  .view{display:none;padding:26px 0 10px}
+  .view.active{display:block}
+
+  /* ---------- Hero / position ---------- */
+  .hero{background:linear-gradient(135deg,var(--teal) 0%,var(--teal-2) 62%,#1B6B5E 100%);color:#fff;border-radius:0 0 26px 26px;margin:0 -20px;padding:28px 20px 30px}
+  @media(min-width:760px){.hero{border-radius:22px;margin:22px 0 0;padding:34px 34px 36px}}
+  .eyebrow{font-size:11px;letter-spacing:.18em;font-weight:800;text-transform:uppercase;color:#9ED8CB;margin:0 0 8px}
+  .hero h1{font-size:clamp(28px,4.5vw,42px);line-height:1.08;margin:0 0 10px;font-weight:600;max-width:640px}
+  .hero p.lede{color:#D7EBE6;font-size:15.5px;line-height:1.6;max-width:600px;margin:0 0 18px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;border:0;font-weight:700;font-size:14.5px;padding:13px 22px;min-height:48px;text-decoration:none}
+  .btn-gold{background:var(--gold-2);color:#231A05;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+  .btn-gold:hover{background:#F0B44E}
+  .btn-teal{background:var(--teal);color:#fff}
+  .btn-ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line-2)}
+  .btn-ghost:disabled,.btn-teal:disabled{opacity:.45;cursor:not-allowed}
+  .btn-sm{padding:9px 16px;min-height:40px;font-size:13.5px}
+  .hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .hero-meta span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600}
+
+  .steps{display:grid;gap:12px;margin:22px 0 4px}
+  @media(min-width:760px){.steps{grid-template-columns:1fr 1fr 1fr}}
+  .step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .step b.num{font-family:"Lora",serif;font-size:30px;color:var(--teal-bright);display:block;line-height:1}
+  .step h3{margin:8px 0 6px;font-size:19px}
+  .step p{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.55}
+  .step button{margin-top:12px}
+
+  /* chips / filters */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+  .chip{border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:10px 16px;font-weight:700;font-size:13.5px;min-height:42px}
+  .chip[aria-pressed="true"]{background:var(--gold-2);border-color:var(--gold-2);color:#231A05}
+  .chip-teal[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+
+  .section-head{display:flex;align-items:baseline;gap:12px;margin:30px 0 14px}
+  .section-head h2{font-size:24px;margin:0}
+  .section-head .live{margin-left:auto;font-size:11px;letter-spacing:.16em;font-weight:800;color:var(--teal-bright)}
+  .section-head a{margin-left:auto;font-size:13.5px;font-weight:700}
+
+  /* ---------- Compass (the fix: square, readable) ---------- */
+  .compass-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:18px}
+  .compass-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .compass-head h3{margin:0;font-size:19px}
+  .compass-head p{margin:0;width:100%;color:var(--muted);font-size:13px;line-height:1.5}
+  .compass{position:relative;width:100%;max-width:680px;margin:6px auto 0;aspect-ratio:1/0.92;background:linear-gradient(180deg,#103F39,#0A2B27);border-radius:18px;overflow:hidden}
+  @media(min-width:760px){.compass{aspect-ratio:1/0.78}}
+  .compass .axis-h,.compass .axis-v{position:absolute;background:rgba(255,255,255,.22)}
+  .compass .axis-h{left:0;right:0;top:50%;height:1px}
+  .compass .axis-v{top:0;bottom:0;left:50%;width:1px}
+  .compass .ring{position:absolute;border:1px solid rgba(255,255,255,.13);border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+  .corner{position:absolute;font-family:"Lora",serif;font-style:italic;font-size:11.5px;line-height:1.35;color:#BFE0D8;padding:10px 12px;max-width:130px}
+  .corner.tl{top:0;left:0}.corner.tr{top:0;right:0;text-align:right}.corner.bl{bottom:0;left:0}.corner.br{bottom:0;right:0;text-align:right}
+  .axis-label{position:absolute;font-size:10px;letter-spacing:.14em;font-weight:800;color:#8FC6BA;text-transform:uppercase}
+  .dot{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:pointer;padding:0;min-height:20px;z-index:3}
+  .dot.you{width:26px;height:26px;background:var(--gold-2)!important;border-color:#fff;box-shadow:0 0 0 6px rgba(232,169,61,.35),0 2px 10px rgba(0,0,0,.4)}
+  .dot-label{position:absolute;transform:translate(-50%,0);background:#fff;color:#10201C;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;border:0;min-height:26px;z-index:4}
+  .dot-label.below{transform:translate(-50%,14px)}
+  .dot-label.above{transform:translate(-50%,-30px)}
+  .compass-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .compass-legend span{display:inline-flex;gap:7px;align-items:center;font-size:12px;font-weight:600;color:var(--ink-2);background:var(--surface-2);border-radius:999px;padding:6px 11px}
+  .swatch{width:11px;height:11px;border-radius:50%;flex:none}
+
+  /* pressure / cards */
+  .pressure{background:var(--teal);color:#fff;border-radius:var(--radius);padding:18px 20px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);border:0;width:100%;text-align:left}
+  .pressure h3{margin:0 0 4px;font-size:17px;color:#fff}
+  .pressure p{margin:0;color:#BFE0D8;font-size:13px}
+  .pressure .open{margin-left:auto;color:var(--gold-2);font-weight:800;font-size:12px;letter-spacing:.12em;flex:none}
+  .grid{display:grid;gap:14px}
+  @media(min-width:700px){.grid.cols2{grid-template-columns:1fr 1fr}.grid.cols3{grid-template-columns:1fr 1fr 1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .card.clickable{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+  .card.clickable:hover{border-color:var(--teal-bright)}
+  .card-top{display:flex;gap:12px;align-items:flex-start}
+  .avatar{width:48px;height:48px;border-radius:14px;flex:none;display:grid;place-items:center;font-family:"Lora",serif;font-weight:700;font-size:17px;color:#fff}
+  .card h3{margin:0;font-size:17.5px;line-height:1.25}
+  .card .sub{color:var(--muted);font-size:12.5px;font-weight:600;margin-top:3px}
+  .tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:4px 9px}
+  .tag-company{background:var(--teal-pale);color:var(--teal-2)}
+  .tag-candidate{background:var(--blue-pale);color:var(--blue)}
+  .tag-bill{background:var(--orange-pale);color:#9A3E14}
+  .tag-idea{background:var(--gold-pale);color:#7A5410}
+  .scores{margin-top:14px;display:grid;gap:10px}
+  .score-row{display:grid;grid-template-columns:86px 1fr 52px;gap:10px;align-items:center;font-size:12px;font-weight:700;color:var(--ink-2)}
+  .track{position:relative;height:8px;background:var(--surface-3);border-radius:99px}
+  .track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1.5px;background:var(--line-2)}
+  .track .fill{position:absolute;top:0;height:8px;border-radius:99px}
+  .track .knob{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--teal);transform:translate(-50%,-50%);box-shadow:0 1px 5px rgba(0,0,0,.25);z-index:2}
+  .score-val{font-family:"Lora",serif;font-size:15px;color:var(--ink);text-align:right}
+  .card-foot{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+  .evidence-btn{background:var(--surface-2);border:1.5px solid var(--line-2);border-radius:999px;padding:9px 14px;font-weight:700;font-size:13px;min-height:40px;color:var(--ink)}
+  .evidence-btn:hover{border-color:var(--teal-bright)}
+  .conf{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
+  .conf b{color:var(--teal-bright)}
+  .save-btn{margin-left:auto;background:none;border:0;font-size:20px;line-height:1;padding:8px;min-height:40px;min-width:40px;color:var(--muted)}
+  .save-btn[aria-pressed="true"]{color:var(--gold)}
+
+  .search-row{display:flex;gap:10px;margin-top:6px}
+  .search-row input{flex:1;border:1.5px solid var(--line-2);background:var(--surface);border-radius:999px;padding:12px 18px;font-size:15px;font-family:inherit;color:var(--ink);min-height:48px;min-width:0}
+  .empty{background:var(--surface);border:1.5px dashed var(--line-2);border-radius:var(--radius);padding:28px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+
+  /* detail */
+  .back-btn{background:none;border:0;font-weight:700;font-size:14px;color:var(--teal-bright);padding:10px 4px;min-height:44px}
+  .detail-hero{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:22px}
+  .detail-hero h1{font-size:clamp(26px,4vw,36px);margin:6px 0 4px}
+  .breakdown{margin-top:6px}
+  .issue-row{border:1px solid var(--line);background:var(--surface);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .issue-row>button{width:100%;display:flex;gap:12px;align-items:center;background:none;border:0;padding:15px 16px;font:inherit;text-align:left;min-height:52px}
+  .issue-row>button strong{font-size:14.5px}
+  .issue-row .lean{margin-left:auto;font-family:"Lora",serif;font-weight:700;white-space:nowrap}
+  .issue-body{display:none;padding:0 16px 16px;color:var(--ink-2);font-size:13.5px;line-height:1.6}
+  .issue-row.open .issue-body{display:block}
+  .issue-row .chev{color:var(--muted);transition:transform .2s}
+  .issue-row.open .chev{transform:rotate(180deg)}
+
+  /* quiz */
+  .quiz-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:24px;max-width:720px}
+  .progress{height:8px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin:14px 0 20px}
+  .progress i{display:block;height:100%;background:var(--gold-2);border-radius:99px;transition:width .3s}
+  .quiz-q{font-family:"Lora",serif;font-size:clamp(20px,3vw,26px);line-height:1.35;margin:0 0 16px}
+  .opt{display:block;width:100%;text-align:left;background:var(--surface-2);border:2px solid transparent;border-radius:14px;padding:15px 16px;font-size:14.5px;font-weight:600;margin-bottom:10px;min-height:52px;color:var(--ink)}
+  .opt[aria-checked="true"]{border-color:var(--teal-bright);background:var(--teal-pale)}
+  .quiz-nav{display:flex;gap:10px;margin-top:18px}
+  .quiz-nav .spacer{flex:1}
+
+  /* method accordion */
+  .module{border:1px solid var(--line);background:var(--surface);border-radius:16px;margin-bottom:10px;overflow:hidden}
+  .module>button{width:100%;display:flex;gap:14px;align-items:center;background:none;border:0;padding:17px 18px;font:inherit;text-align:left;min-height:56px}
+  .module .m-num{font-family:"Lora",serif;font-size:22px;color:var(--teal-bright);width:30px;flex:none}
+  .module strong{font-size:15.5px}
+  .module .m-body{display:none;padding:0 18px 18px 62px;color:var(--ink-2);font-size:14px;line-height:1.65}
+  .module.open .m-body{display:block}
+  .module .chev{margin-left:auto;color:var(--muted)}
+  .module.open .chev{transform:rotate(180deg)}
+
+  /* QC + debate + act */
+  .qc-card .verdicts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .verdict{border:1.5px solid var(--line-2);background:var(--surface);border-radius:999px;padding:10px 15px;font-weight:700;font-size:13px;min-height:42px}
+  .verdict[aria-pressed="true"]{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .meter{height:10px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin-top:8px}
+  .meter i{display:block;height:100%;background:var(--teal-bright)}
+  .meter.gold i{background:var(--gold-2)}
+  .gate-note{font-size:13px;line-height:1.55;border-radius:12px;padding:12px 14px;margin-top:12px}
+  .gate-ok{background:var(--teal-pale);color:var(--ink-2)}
+  .gate-block{background:var(--red-pale);color:var(--ink-2)}
+  .thread{padding:16px 0;border-bottom:1px solid var(--line)}
+  .thread:last-child{border-bottom:0}
+  .comment{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .comment:last-of-type{border-bottom:0}
+  .comment .avatar{width:38px;height:38px;border-radius:11px;font-size:14px}
+  .comment p{margin:3px 0 0;font-size:14px;line-height:1.55;color:var(--ink-2)}
+  .composer{display:flex;gap:10px;margin-top:14px}
+  .composer input{flex:1;border:1.5px solid var(--line-2);border-radius:999px;padding:11px 16px;font-size:14.5px;font-family:inherit;background:var(--surface);color:var(--ink);min-height:46px;min-width:0}
+
+  /* me */
+  .me-head{display:flex;gap:16px;align-items:center}
+  .me-head .avatar{width:64px;height:64px;border-radius:18px;font-size:24px}
+  .list-row{display:flex;gap:12px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
+  .list-row:last-child{border-bottom:0}
+  .list-row .r{margin-left:auto;color:var(--muted);font-size:13px;font-weight:600;text-align:right}
+
+  /* evidence sheet */
+  .sheet-backdrop{position:fixed;inset:0;background:rgba(8,30,27,.55);z-index:60;display:none}
+  .sheet-backdrop.open{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--bg);border-radius:24px 24px 0 0;max-height:86vh;overflow:auto;padding:22px 20px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;box-shadow:var(--shadow-lg)}
+  .sheet.open{display:block}
+  @media(min-width:760px){.sheet{left:50%;right:auto;transform:translateX(-50%);width:680px;border-radius:24px;bottom:24px;max-height:80vh}}
+  .sheet h2{margin:0 40px 4px 0;font-size:22px}
+  .sheet .eyebrow{padding-right:52px}
+  .sheet .close{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);font-size:18px}
+  .ev-item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin-top:10px}
+  .ev-item h4{margin:0 0 4px;font-size:14.5px}
+  .ev-item p{margin:0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+  .ev-item .src{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-bright);margin-bottom:5px}
+  .ev-item .points{margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
+
+  /* toast */
+  .toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--teal);color:#fff;border-radius:999px;padding:12px 20px;font-size:13.5px;font-weight:700;z-index:80;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100vw - 32px);text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* bottom nav */
+  .bottomnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--surface);border-top:1px solid var(--line);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .bottomnav-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+  .bottomnav button{background:none;border:0;padding:10px 2px 8px;font-size:11px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}
+  .bottomnav button .ic{font-size:19px;line-height:1}
+  .bottomnav button[aria-current="page"]{color:var(--teal-bright)}
+  .bottomnav button[aria-current="page"] .ic{color:var(--gold)}
+  footer{max-width:1160px;margin:36px auto 0;padding:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+  footer a{font-weight:700}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="wordmark">LIP<small>LEAN · IN · PUBLIC</small></div>
+    <nav class="top-links" aria-label="About LIP">
+      <button type="button" data-goto="method">Method</button>
+      <button type="button" data-goto="explore">Components</button>
+      <a class="tn-link" href="https://tn12.org" target="_blank" rel="noopener">← Thompson Naef · tn12.org</a>
+    </nav>
+  </div>
+</header>
+
+<div class="notes-bar" id="notesBar">
+  <div class="notes-in">
+    <strong>Redesign mockup</strong>
+    <span>Fixes from the live-site review: the compass is square with readable labels, every Evidence button opens its sources in place (no 404s), you only appear on the map after taking the quiz, Jane Mercer's role is the same everywhere, Method modules and issue rows expand, the Act gate can't be bypassed, and Debate &amp; Me are fully built. All data below is the site's sample data, kept consistent.</span>
+    <button type="button" id="notesClose">Got it</button>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- ============ HOME ============ -->
+  <section class="view active" id="view-home" aria-label="Home">
+    <div class="hero">
+      <p class="eyebrow">Your position</p>
+      <h1 id="heroTitle">You're not on the map yet.</h1>
+      <p class="lede" id="heroLede">LIP won't guess where you stand. Answer six short questions and your dot appears on the compass — until then, the map shows only the companies, candidates, bills, and ideas we've measured.</p>
+      <button class="btn btn-gold" type="button" id="heroCta" data-goto="quiz">Find your position — 6 questions</button>
+      <div class="hero-meta">
+        <span>2 axes · Fiscal &amp; Social</span><span>Every score backed by evidence</span><span>Checked by people who disagree</span>
+      </div>
+    </div>
+
+    <div class="steps" aria-label="How LIP works">
+      <div class="step"><b class="num">1</b><h3>Measure</h3><p>We place companies, candidates, bills, and ideas on two axes using public evidence — votes, filings, statements, and records.</p><button class="btn btn-ghost btn-sm" type="button" data-goto="explore">Browse the map</button></div>
+      <div class="step"><b class="num">2</b><h3>Verify</h3><p>Reviewers who lean the other way check every placement. A score only stands when both sides can follow the evidence.</p><button class="btn btn-ghost btn-sm" type="button" data-goto="qc">Open the QC queue</button></div>
+      <div class="step"><b class="num">3</b><h3>Act</h3><p>When evidence clears the bar and enough people join, a boycott opens. No shortcuts, no demo bypass — the gate is the point.</p><button class="btn btn-ghost btn-sm" type="button" data-goto="act">See open actions</button></div>
+    </div>
+
+    <div class="chips" role="group" aria-label="Home feed filter" id="homeChips">
+      <button class="chip chip-teal" type="button" aria-pressed="true" data-hfilter="all">My LIP</button>
+      <button class="chip chip-teal" type="button" aria-pressed="false" data-hfilter="trending">Trending</button>
+      <button class="chip chip-teal" type="button" aria-pressed="false" data-hfilter="Company">Companies</button>
+      <button class="chip chip-teal" type="button" aria-pressed="false" data-hfilter="pressure">Boycott Pressure</button>
+    </div>
+
+    <div class="section-head"><h2>Where they lean</h2><span class="live" id="compassNote">YOU APPEAR AFTER THE QUIZ</span></div>
+    <div class="compass-card">
+      <div class="compass-head">
+        <h3>The compass</h3>
+        <p>Left–right is fiscal (taxes, spending, regulation). Top–bottom is social (top = Social Left, bottom = Social Right). Tap any dot or label to open that profile. Labels sit on white pills so they stay readable on the dark map.</p>
+      </div>
+      <div class="compass" id="compass" role="img" aria-label="Compass plotting measured entities on fiscal and social axes"></div>
+      <div class="compass-legend" id="compassLegend"></div>
+    </div>
+
+    <div class="section-head"><h2>What's speaking now</h2><span class="live">● LIVE</span></div>
+    <button class="pressure" type="button" data-open-entity="northbay">
+      <span><h3>Northbay Foods — two active pressures</h3><p>Pressure from Left 61 · Pressure from Right 68 · Evidence · 38 sources, all open below</p></span>
+      <span class="open">OPEN →</span>
+    </button>
+
+    <div class="section-head"><h2>Measured this week</h2><a href="#" data-goto="explore">See all →</a></div>
+    <div class="grid cols2" id="homeGrid"></div>
+  </section>
+
+  <!-- ============ EXPLORE ============ -->
+  <section class="view" id="view-explore" aria-label="Explore">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">Explore the map</h1>
+    <p style="color:var(--ink-2);margin:0 0 6px;font-size:15px;line-height:1.6;max-width:640px">Every company, candidate, bill, and idea LIP has measured — with the evidence behind each placement one tap away.</p>
+    <div class="search-row">
+      <input type="search" id="searchInput" placeholder="Search a company, candidate, bill, or idea…" aria-label="Search entities">
+    </div>
+    <div class="chips" role="group" aria-label="Filter by type" id="typeChips">
+      <button class="chip" type="button" aria-pressed="true" data-tfilter="all">All</button>
+      <button class="chip" type="button" aria-pressed="false" data-tfilter="Company">Companies</button>
+      <button class="chip" type="button" aria-pressed="false" data-tfilter="Candidate">Candidates</button>
+      <button class="chip" type="button" aria-pressed="false" data-tfilter="Bill">Bills</button>
+      <button class="chip" type="button" aria-pressed="false" data-tfilter="Idea">Ideas</button>
+    </div>
+    <div class="grid cols2" id="exploreGrid" style="margin-top:16px"></div>
+    <div class="empty" id="exploreEmpty" style="display:none">Nothing matches that search yet.<br>Try a shorter name, or clear the filters above.</div>
+  </section>
+
+  <!-- ============ ENTITY DETAIL ============ -->
+  <section class="view" id="view-entity" aria-label="Profile">
+    <button class="back-btn" type="button" data-goto="explore">← Back to Explore</button>
+    <div id="entityDetail"></div>
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section class="view" id="view-quiz" aria-label="Find your position">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">Find your position</h1>
+    <p style="color:var(--ink-2);margin:0 0 18px;font-size:15px;line-height:1.6;max-width:640px">Six questions, two axes. There are no right answers — pick what you actually think, and LIP places you from your answers alone.</p>
+    <div class="quiz-card" id="quizCard"></div>
+  </section>
+
+  <!-- ============ METHOD ============ -->
+  <section class="view" id="view-method" aria-label="Method">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">How LIP works</h1>
+    <p style="color:var(--ink-2);margin:0 0 20px;font-size:15px;line-height:1.6;max-width:660px">Measure, Verify, Act. Every module below opens — nothing on this page is decorative.</p>
+    <div id="modules"></div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">The two axes, plainly</h3>
+      <p style="color:var(--ink-2);font-size:14px;line-height:1.65;margin:0"><strong>Fiscal</strong> covers taxes, spending, debt, and regulation — left means more public provision and oversight, right means lower taxes and freer markets. <strong>Social</strong> covers personal liberty, family, faith, and community norms — left means more individual choice, right means more traditional order. A score of 0 is the measured center, not “no opinion”: it means the evidence points both ways in roughly equal measure.</p>
+    </div>
+  </section>
+
+  <!-- ============ DEBATE ============ -->
+  <section class="view" id="view-debate" aria-label="Debate">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">Debate</h1>
+    <p style="color:var(--ink-2);margin:0 0 8px;font-size:15px;line-height:1.6;max-width:660px">Disagreement is the quality control. Each thread is tied to one placement, and the strongest counter-argument gets pinned by reviewers — not by votes alone.</p>
+    <div id="debateList"></div>
+  </section>
+
+  <!-- ============ QC ============ -->
+  <section class="view" id="view-qc" aria-label="Quality control">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">QC — Verify</h1>
+    <p style="color:var(--ink-2);margin:0 0 6px;font-size:15px;line-height:1.6;max-width:660px" id="qcIntro">Placements waiting on a second pair of eyes. Reviewers are deliberately assigned work that leans against them. Your verdicts are recorded against the evidence, not against the crowd.</p>
+    <div class="gate-note gate-ok" id="qcYouNote">You haven't taken the quiz yet, so QC shows you the full queue with no assumed lean. <button type="button" data-goto="quiz" style="background:none;border:0;font-weight:800;color:var(--teal-bright);padding:4px;min-height:36px">Take the quiz →</button></div>
+    <div class="grid" id="qcGrid" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ============ ACT ============ -->
+  <section class="view" id="view-act" aria-label="Act">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 6px">Act — together, when it's earned</h1>
+    <p style="color:var(--ink-2);margin:0 0 18px;font-size:15px;line-height:1.6;max-width:660px">A boycott opens only when two gates clear: the evidence bar (30+ checked sources) and the people bar (500 joined). There is no override — if a gate hasn't cleared, joining stays closed and the card says exactly what's missing.</p>
+    <div class="grid" id="actGrid"></div>
+  </section>
+
+  <!-- ============ ME ============ -->
+  <section class="view" id="view-me" aria-label="Me">
+    <h1 class="serif" style="font-size:32px;margin:4px 0 18px">Me</h1>
+    <div class="card me-head">
+      <div class="avatar" style="background:var(--teal-2)">R</div>
+      <div>
+        <h3 style="font-size:20px">Robert</h3>
+        <div class="sub" id="mePosition">Position: not measured yet — take the 6-question quiz to place yourself.</div>
+      </div>
+      <button class="btn btn-teal btn-sm" type="button" data-goto="quiz" id="meQuizBtn" style="margin-left:auto">Take the quiz</button>
+    </div>
+    <div class="section-head"><h2 style="font-size:21px">Saved</h2></div>
+    <div class="card" id="meSaved"></div>
+    <div class="section-head"><h2 style="font-size:21px">Your verification work</h2></div>
+    <div class="card" id="meActivity"><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">No verdicts yet. Open the QC queue and check a placement — your verdicts will be listed here.</p></div>
+    <div class="section-head"><h2 style="font-size:21px">Preferences</h2></div>
+    <div class="card">
+      <div class="list-row"><span>Weekly digest of new placements</span><span class="r">On</span></div>
+      <div class="list-row"><span>Notify me when a saved company moves</span><span class="r">On · moves of 10+ points</span></div>
+      <div class="list-row"><span>Show my dot to other LIP users</span><span class="r">Off — only you see it</span></div>
+      <div class="list-row"><span>Part of</span><span class="r"><a href="https://tn12.org" target="_blank" rel="noopener">Thompson Naef · tn12.org ↗</a></span></div>
+    </div>
+  </section>
+
+  <footer>
+    <span><strong>LIP</strong> — Lean In Public · A Thompson Naef project</span>
+    <a href="https://tn12.org" target="_blank" rel="noopener">tn12.org ↗</a>
+    <button type="button" data-goto="method" style="background:none;border:0;font-weight:700;color:var(--teal-bright);padding:4px;min-height:36px">Method</button>
+    <span style="margin-left:auto">Redesign mockup · Sample data shown consistently across all screens</span>
+  </footer>
+</main>
+
+<!-- Evidence sheet -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<div class="sheet" id="evidenceSheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <button class="close" type="button" id="sheetClose" aria-label="Close evidence">✕</button>
+  <p class="eyebrow" style="color:var(--teal-bright)">Evidence — opens here, never a dead link</p>
+  <h2 id="sheetTitle">Evidence</h2>
+  <p id="sheetSub" style="color:var(--muted);font-size:13.5px;margin:0"></p>
+  <div id="sheetBody"></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<nav class="bottomnav" aria-label="Main">
+  <div class="bottomnav-in">
+    <button type="button" data-goto="home" aria-current="page"><span class="ic">⌂</span>Home</button>
+    <button type="button" data-goto="explore"><span class="ic">◎</span>Explore</button>
+    <button type="button" data-goto="debate"><span class="ic">◐</span>Debate</button>
+    <button type="button" data-goto="qc"><span class="ic">✓</span>QC</button>
+    <button type="button" data-goto="act"><span class="ic">✦</span>Act</button>
+    <button type="button" data-goto="me"><span class="ic">○</span>Me</button>
+  </div>
+</nav>
+
+<script>
+/* ================= DATA — one source of truth, used on every screen ================= */
+var ENTITIES = [
+  { id:"northbay", name:"Northbay Foods", type:"Company", sub:"Groceries & food retail · 214 stores", color:"#178A77",
+    fiscal:22, social:-8, confidence:87, evidence:38, updated:"Dec 6, 2026",
+    summary:"A regional grocery chain whose record pulls both ways: it funds local food banks and keeps prices low in rural counties, while lobbying against labeling rules and minimum-wage measures.",
+    issues:[
+      {name:"Labor & wages", lean:-18, note:"Opposed two state minimum-wage bills (lobbying disclosures, 2024–25) but pays above the regional grocery average and publishes its pay bands."},
+      {name:"Regulation & labeling", lean:34, note:"Funded the campaign against GMO and added-sugar labeling rules; trade-association filings are the main source."},
+      {name:"Community & giving", lean:-26, note:"Runs a food-rescue program in 9 counties and donated 4.1M meals in 2025, verified in its audited community report."},
+      {name:"Environment", lean:12, note:"Cut refrigerated-truck emissions 18% since 2022; still no public target date for full fleet conversion."}
+    ],
+    evidenceItems:[
+      {src:"State lobbying disclosure · 2025", title:"Northbay's spend against the wage bills", text:"Quarterly filings show $182k spent lobbying against SB-214 and HB-88, both minimum-wage measures.", pts:"Fiscal +6 · Social 0"},
+      {src:"Audited community report · 2025", title:"Food-rescue program, verified totals", text:"Independent audit confirms 4.1M meals redirected through 9 county food banks.", pts:"Fiscal −4 · Social −5"},
+      {src:"Trade association filing · 2024", title:"Labeling-rule opposition campaign", text:"Northbay is listed as a top-three funder of the coalition opposing added-sugar labeling.", pts:"Fiscal +7 · Social +2"},
+      {src:"Company sustainability update · 2026", title:"Fleet emissions down 18%", text:"Company-reported, spot-checked against state inspection records by two QC reviewers.", pts:"Fiscal +1 · Social −3"}
+    ],
+    pressure:{left:61, right:68} },
+  { id:"whole-story", name:"The Whole Story", type:"Company", sub:"News & media · national outlet", color:"#2F5D8A",
+    fiscal:-14, social:-31, confidence:82, evidence:44, updated:"Dec 5, 2026",
+    summary:"A national news outlet. Its reporting budget and corrections record are strong; its opinion pages lean clearly left on social questions, which is what moves its social score.",
+    issues:[
+      {name:"Editorial line (opinion)", lean:-44, note:"A coded sample of 120 editorials over 12 months: 71% took the socially progressive position on the question at hand."},
+      {name:"Newsroom standards", lean:-8, note:"Public corrections log, named sources in 86% of sampled stories, and a published standards editor."},
+      {name:"Ownership & funding", lean:6, note:"Subscriber-funded with no single owner above 9%; advertising is 22% of revenue."}
+    ],
+    evidenceItems:[
+      {src:"LIP coded sample · 2026", title:"120 editorials, coded by reviewers from both leans", text:"Coding sheet is public; inter-reviewer agreement was 89% before reconciliation.", pts:"Social −11"},
+      {src:"Outlet corrections log · 2026", title:"41 corrections published this year", text:"Average time-to-correction 1.8 days, each linked from the original story.", pts:"Fiscal −1 · Social −2"},
+      {src:"Annual report · 2025", title:"Revenue mix and ownership caps", text:"Filing confirms no shareholder above 9% and subscriptions at 71% of revenue.", pts:"Fiscal +2"}
+    ],
+    pressure:{left:22, right:57} },
+  { id:"geico-style", name:"Harborline Insurance", type:"Company", sub:"Insurance · national carrier", color:"#7A5410",
+    fiscal:38, social:4, confidence:79, evidence:29, updated:"Nov 28, 2026",
+    summary:"A large insurer with a consistently market-first record: campaigns for tort limits and against rate regulation, and a socially neutral public posture.",
+    issues:[
+      {name:"Regulation", lean:47, note:"Top funder of the 2025 ballot measure capping insurance-rate review; supports interstate rate competition."},
+      {name:"Consumer record", lean:18, note:"Complaint ratio slightly above the national median (NAIC data), improving for three straight years."},
+      {name:"Social posture", lean:2, note:"No public positions found on contested social questions in the review window — scored as neutral, not unknown."}
+    ],
+    evidenceItems:[
+      {src:"Ballot committee filing · 2025", title:"Largest funder of Measure 4 (rate-review cap)", text:"Campaign finance records show $2.3M contributed, 41% of the measure's total funding.", pts:"Fiscal +9"},
+      {src:"NAIC complaint index · 2026", title:"Complaint ratio 1.12 vs. median 1.00", text:"Public regulator data, three-year trend improving from 1.31.", pts:"Fiscal +3"}
+    ],
+    pressure:{left:44, right:12} },
+  { id:"jane-mercer", name:"Jane Mercer", type:"Candidate", sub:"Candidate · U.S. Senate", color:"#2F5D8A",
+    fiscal:-32, social:-28, confidence:84, evidence:36, updated:"Dec 4, 2026",
+    summary:"Candidate for U.S. Senate. A former city councilor whose voting record and platform both lean left: public-option healthcare, higher top-rate taxes, and expansive civil-liberties positions.",
+    issues:[
+      {name:"Taxes & spending", lean:-38, note:"Council votes raised the top local rate twice; platform proposes a federal surtax above $400k to fund childcare."},
+      {name:"Healthcare", lean:-35, note:"Co-sponsored the state public-option bill; platform repeats the commitment at federal level."},
+      {name:"Civil liberties", lean:-30, note:"Voted against expanded surveillance funding three times; supports federal voting-access legislation."},
+      {name:"Trade & industry", lean:-12, note:"Backs targeted tariffs on steel while opposing broad tariff schedules — the most centrist plank in her record."}
+    ],
+    evidenceItems:[
+      {src:"City council voting record · 2022–2026", title:"214 recorded votes, coded in full", text:"The complete coding sheet is published; taxes and healthcare votes drive most of the fiscal score.", pts:"Fiscal −9 · Social −4"},
+      {src:"Campaign platform · 2026", title:"Published platform, 14 planks", text:"Each plank was matched to at least one prior vote or statement before it counted toward the score.", pts:"Fiscal −6 · Social −6"},
+      {src:"Senate debate transcript · Oct 2026", title:"Steel tariffs: targeted yes, broad no", text:"Direct answer under questioning, consistent with her 2024 council statement.", pts:"Fiscal +2"}
+    ],
+    pressure:null },
+  { id:"tom-hale", name:"Tom Hale", type:"Candidate", sub:"Candidate · U.S. House", color:"#B94A3A",
+    fiscal:41, social:33, confidence:81, evidence:31, updated:"Dec 2, 2026",
+    summary:"Candidate for U.S. House running on tax cuts, deregulation, and traditional social policy. His record in the state house matches his platform closely.",
+    issues:[
+      {name:"Taxes & spending", lean:48, note:"Authored the state flat-tax bill; votes against every spending increase in the sample window."},
+      {name:"Family & education", lean:36, note:"Supports school-choice funding and parental curriculum review; opposed the state library-funding formula."},
+      {name:"Regulation", lean:29, note:"Voted to pre-empt local zoning and short-term-rental rules in favor of state-level standards."}
+    ],
+    evidenceItems:[
+      {src:"State house voting record · 2021–2026", title:"Flat-tax bill authorship and votes", text:"Legislative record confirms authorship and 96% party-line voting on fiscal bills.", pts:"Fiscal +10"},
+      {src:"Campaign platform · 2026", title:"Education plank, stated plainly", text:"Platform text supports school-choice funding; matched to two prior floor speeches.", pts:"Social +7"}
+    ],
+    pressure:null },
+  { id:"rent-bill", name:"SB-214 · Rent Stability Act", type:"Bill", sub:"Bill · State Senate", color:"#D95D26",
+    fiscal:-46, social:-18, confidence:76, evidence:22, updated:"Nov 30, 2026",
+    summary:"A bill capping annual rent increases at inflation + 2% for buildings over 15 years old, with a new-construction exemption. Scores are for the bill's text, not its supporters.",
+    issues:[
+      {name:"Housing market", lean:-52, note:"Direct price control on a large share of rentals; CBO-style state analysis projects slower new supply after year 6."},
+      {name:"Tenant protection", lean:-24, note:"Adds just-cause eviction rules and a right-to-counsel pilot in eviction court."}
+    ],
+    evidenceItems:[
+      {src:"Bill text · as introduced", title:"Cap formula and exemptions", text:"Section 3 sets the cap; Section 7 exempts buildings under 15 years old and owner-occupied duplexes.", pts:"Fiscal −12"},
+      {src:"State fiscal analysis · 2026", title:"Projected supply effect after year 6", text:"Nonpartisan analysis projects a 3–5% reduction in new multifamily starts by year 8.", pts:"Fiscal −4"}
+    ],
+    pressure:null },
+  { id:"school-choice", name:"School choice funding", type:"Idea", sub:"Idea · Education policy", color:"#C98A1B",
+    fiscal:28, social:19, confidence:71, evidence:27, updated:"Nov 25, 2026",
+    summary:"The idea that public education money should follow the student to any accredited school. LIP scores the idea itself from the research literature and the programs already running.",
+    issues:[
+      {name:"Market mechanism", lean:34, note:"Introduces competition for enrollment funding; effects on total public spending vary by program design."},
+      {name:"Access & equity", lean:8, note:"Studies split: urban programs show gains for low-income participants, rural programs show transport barriers."}
+    ],
+    evidenceItems:[
+      {src:"Peer-reviewed meta-analysis · 2024", title:"41 program evaluations, pooled effects", text:"Small positive test-score effects for participants; no consistent effect on non-participants.", pts:"Fiscal +4 · Social +2"},
+      {src:"State program audit · 2025", title:"Rural transport gap documented", text:"Audit found 31% of eligible rural families had no participating school within 15 miles.", pts:"Social −3"}
+    ],
+    pressure:null }
+];
+
+var MODULES = [
+  {n:"01", t:"Evidence first", b:"Nothing is scored from vibes. Every placement starts from public material — voting records, regulatory filings, audited reports, published platforms, and transcripts. If a claim can't be tied to a source a stranger could check, it doesn't count."},
+  {n:"02", t:"Two axes, not one team", b:"Fiscal and social are scored separately because real records split that way: a company can be market-first and socially quiet, a candidate can be a tax-cutter and a civil libertarian. One left–right line would hide exactly what LIP exists to show."},
+  {n:"03", t:"Coded by opponents", b:"Each item is coded by at least two reviewers, and the pair is deliberately built from people who lean against each other on that axis. Where they disagree, a third reviewer reconciles — and the disagreement stays on the record in Debate."},
+  {n:"04", t:"Confidence is shown, not hidden", b:"Every score carries a confidence number based on how much evidence exists and how well reviewers agreed. A score of 71% confidence on an idea is honest; pretending it's 100% would not be."},
+  {n:"05", t:"Scores move when records do", b:"Placements are re-checked on a schedule and whenever major new evidence lands. When a score moves 10 points or more, everyone who saved that entity is notified and the old score stays visible in the history."},
+  {n:"06", t:"The Act gate", b:"Boycotts are the sharp tool, so they're gated twice: at least 30 checked evidence sources, and at least 500 people joined. Both numbers are public on the campaign card, and there is no staff override."}
+];
+
+var QUESTIONS = [
+  {q:"The government should guarantee healthcare coverage for everyone, even if it means higher taxes.", opts:[["Strongly agree",-2,-1],["Somewhat agree",-1,0],["Somewhat disagree",1,0],["Strongly disagree",2,1]]},
+  {q:"Businesses generally work better with less regulation, even if some people end up worse off.", opts:[["Strongly agree",2,0],["Somewhat agree",1,0],["Somewhat disagree",-1,0],["Strongly disagree",-2,0]]},
+  {q:"Marriage and family law should reflect traditional definitions, even when individuals want something different.", opts:[["Strongly agree",0,2],["Somewhat agree",0,1],["Somewhat disagree",0,-1],["Strongly disagree",0,-2]]},
+  {q:"Higher earners should pay a much larger share of their income in tax than they do now.", opts:[["Strongly agree",-2,0],["Somewhat agree",-1,0],["Somewhat disagree",1,0],["Strongly disagree",2,0]]},
+  {q:"People should be free to live as they choose, even when their choices break with community traditions.", opts:[["Strongly agree",0,-2],["Somewhat agree",0,-1],["Somewhat disagree",0,1],["Strongly disagree",0,2]]},
+  {q:"When jobs and environmental rules conflict, protecting jobs should usually come first.", opts:[["Strongly agree",2,1],["Somewhat agree",1,0],["Somewhat disagree",-1,0],["Strongly disagree",-2,-1]]}
+];
+
+var QC_ITEMS = [
+  {entity:"northbay", claim:"Northbay's labeling opposition is scored Fiscal +7", detail:"Source: trade-association filing, 2024. Two reviewers coded it +6 and +8; this check confirms the reconciliation.", votes:"3 of 5 checks done"},
+  {entity:"jane-mercer", claim:"Jane Mercer's healthcare plank is scored Fiscal −35 on her issue breakdown", detail:"Source: co-sponsored public-option bill + 2026 platform. Needs one reviewer who leans right on fiscal to complete the pair.", votes:"2 of 5 checks done"},
+  {entity:"whole-story", claim:"The Whole Story's editorial sample is 120 pieces, not 100", detail:"Source: published coding sheet. A counter in Debate says the sample double-counts syndicated editorials — check the sheet.", votes:"4 of 5 checks done"}
+];
+
+var THREADS = [
+  {entity:"whole-story", title:"Is the editorial sample double-counting syndicated pieces?", meta:"The Whole Story · Social score · 14 replies", pinned:"Strongest counter: 6 of the 120 pieces are syndicated duplicates. Removing them moves the social score from −31 to −29 — inside the stated confidence range, so the placement stands and the sheet now notes the duplicates.",
+   comments:[["Marta K.","Reviewer · leans right","If we count duplicates, we're weighting the wire service, not the outlet. The coding sheet should list them separately."],["Devon A.","Reviewer · leans left","Agreed on listing them — but run the numbers: it's a 2-point move. That's why we publish confidence instead of pretending to be exact."],["Priya S.","QC lead","Sheet updated today: duplicates flagged, score unchanged, note added. This is the system working."]]},
+  {entity:"northbay", title:"Should community giving move a fiscal score at all?", meta:"Northbay Foods · Fiscal score · 9 replies", pinned:"Strongest counter: giving is a social good, not a fiscal position. Response: it counts only where it changes the company's public-money footprint — food-rescue replaces public spending, so it stays, weighted small.",
+   comments:[["Jordan L.","Member","Donations are marketing. Score the lobbying, ignore the soup kitchen."],["Ana R.","Reviewer · leans right","The lobbying is scored — it's the biggest single item. The rescue program is 4 points of 38 sources. Proportion matters."]]}
+];
+
+var CAMPAIGNS = [
+  {entity:"northbay", title:"Northbay Foods — labeling transparency", ask:"Boycott until Northbay withdraws funding from the anti-labeling coalition and publishes its lobbying spend quarterly.", evidence:38, evidenceBar:30, joined:612, joinBar:500, open:true},
+  {entity:"geico-style", title:"Harborline Insurance — rate-review cap", ask:"Boycott new policies until Harborline stops funding efforts to cap insurance-rate review.", evidence:29, evidenceBar:30, joined:341, joinBar:500, open:false}
+];
+
+/* ================= STATE ================= */
+var state = { user:null, saved:{}, verdicts:{}, joined:{}, quizStep:0, quizAnswers:[], homeFilter:"all", typeFilter:"all", search:"" };
+
+function byId(id){ return document.getElementById(id); }
+function entity(id){ for(var i=0;i<ENTITIES.length;i++) if(ENTITIES[i].id===id) return ENTITIES[i]; return null; }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function toast(msg){ var t=byId("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(function(){t.classList.remove("show")},2600); }
+function leanWord(v){ if(v<=-34) return "Left"; if(v<=-12) return " leans Left".trim(); if(v<12) return "Center"; if(v<34) return "leans Right"; return "Right"; }
+function signed(v){ return (v>0?"+":"")+v; }
+
+/* ================= NAV ================= */
+function showView(name){
+  var views=document.querySelectorAll(".view");
+  for(var i=0;i<views.length;i++) views[i].classList.remove("active");
+  var v=byId("view-"+name); if(v) v.classList.add("active");
+  var btns=document.querySelectorAll(".bottomnav button");
+  for(var j=0;j<btns.length;j++){ if(btns[j].getAttribute("data-goto")===name) btns[j].setAttribute("aria-current","page"); else btns[j].removeAttribute("aria-current"); }
+  window.scrollTo({top:0});
+  if(name==="quiz") renderQuiz();
+  if(name==="me") renderMe();
+}
+document.addEventListener("click",function(e){
+  var g=e.target.closest("[data-goto]");
+  if(g){ e.preventDefault(); showView(g.getAttribute("data-goto")); }
+  var oe=e.target.closest("[data-open-entity]");
+  if(oe){ openEntity(oe.getAttribute("data-open-entity")); }
+});
+
+/* ================= COMPASS ================= */
+function renderCompass(){
+  var c=byId("compass");
+  var html='<div class="axis-h"></div><div class="axis-v"></div>'
+    +'<div class="ring" style="width:38%;padding-top:38%"></div>'
+    +'<div class="ring" style="width:72%;padding-top:72%"></div>'
+    +'<div class="corner tl">Fiscal Left<br>Social Left</div><div class="corner tr">Fiscal Right<br>Social Left</div>'
+    +'<div class="corner bl">Fiscal Left<br>Social Right</div><div class="corner br">Fiscal Right<br>Social Right</div>'
+    +'<span class="axis-label" style="top:8px;left:50%;transform:translateX(-50%)">Social Left ↑</span>'
+    +'<span class="axis-label" style="bottom:8px;left:50%;transform:translateX(-50%)">Social Right ↓</span>';
+  /* Hand-set label offsets (px from the dot) so the centre-clustered labels
+     fan out instead of piling up — the original site's overlap bug. */
+  var labelOff={ "northbay":[10,-36], "whole-story":[76,-42], "geico-style":[22,32], "jane-mercer":[-54,-38], "tom-hale":[28,40], "rent-bill":[-48,28], "school-choice":[-66,38] };
+  ENTITIES.forEach(function(en){
+    var x=(en.fiscal+100)/2, y=(en.social+100)/2;
+    var off=labelOff[en.id]||[0,-32];
+    html+='<button type="button" class="dot" data-open-entity="'+en.id+'" style="left:'+x+'%;top:'+y+'%;background:'+en.color+'" aria-label="Open '+esc(en.name)+'"></button>';
+    html+='<button type="button" class="dot-label" data-open-entity="'+en.id+'" style="left:'+x+'%;top:'+y+'%;transform:translate(-50%,-50%) translate('+off[0]+'px,'+off[1]+'px);border-left:8px solid '+en.color+'">'+esc(en.name.split(" · ")[0])+'</button>';
+  });
+  if(state.user){
+    var ux=(state.user.fiscal+100)/2, uy=(state.user.social+100)/2;
+    html+='<span class="dot you" style="left:'+ux+'%;top:'+uy+'%"></span>';
+    html+='<span class="dot-label below" style="left:'+ux+'%;top:'+uy+'%;background:var(--gold-2)">You</span>';
+  }
+  c.innerHTML=html;
+  var legend={Companies:"#178A77",Candidates:"#2F5D8A",Bills:"#D95D26",Ideas:"#C98A1B"};
+  var lh=""; Object.keys(legend).forEach(function(k){ lh+='<span><span class="swatch" style="background:'+legend[k]+'"></span>'+k+'</span>'; });
+  if(state.user) lh+='<span><span class="swatch" style="background:var(--gold-2)"></span>You</span>';
+  byId("compassLegend").innerHTML=lh;
+}
+
+/* ================= CARDS ================= */
+function scoreRow(label,val){
+  var pct=(val+100)/2; var left = val<0 ? pct : 50; var width = Math.abs(val)/2;
+  var color = val<0 ? "var(--teal-bright)" : (val>0 ? "var(--orange)" : "var(--muted)");
+  return '<div class="score-row"><span>'+label+'</span><span class="track"><span class="fill" style="left:'+left+'%;width:'+width+'%;background:'+color+'"></span><span class="knob" style="left:'+pct+'%"></span></span><span class="score-val">'+signed(val)+' · '+leanWord(val)+'</span></div>';
+}
+function entityCard(en){
+  var saved=state.saved[en.id];
+  return '<article class="card">'
+    +'<div class="card-top"><div class="avatar" style="background:'+en.color+'">'+esc(en.name.replace(/^(The |SB-\d+ · )/,"").split(" ").map(function(w){return w[0]}).slice(0,2).join(""))+'</div>'
+    +'<div style="min-width:0"><span class="tag tag-'+en.type.toLowerCase()+'">'+en.type+'</span><h3 style="margin-top:5px">'+esc(en.name)+'</h3><div class="sub">'+esc(en.sub)+'</div></div>'
+    +'<button type="button" class="save-btn" data-save="'+en.id+'" aria-pressed="'+(!!saved)+'" aria-label="Save '+esc(en.name)+'">'+(saved?"★":"☆")+'</button></div>'
+    +'<div class="scores">'+scoreRow("Fiscal",en.fiscal)+scoreRow("Social",en.social)+'</div>'
+    +'<div class="card-foot"><button type="button" class="evidence-btn" data-evidence="'+en.id+'">Evidence · '+en.evidence+' sources</button>'
+    +'<button type="button" class="evidence-btn" data-open-entity="'+en.id+'">Full profile →</button>'
+    +'<span class="conf">Confidence <b>'+en.confidence+'%</b></span></div></article>';
+}
+function renderHomeGrid(){
+  var list=ENTITIES.slice();
+  if(state.homeFilter==="Company") list=list.filter(function(e){return e.type==="Company"});
+  if(state.homeFilter==="trending") list=list.slice().sort(function(a,b){return b.evidence-a.evidence});
+  if(state.homeFilter==="pressure") list=list.filter(function(e){return e.pressure});
+  byId("homeGrid").innerHTML=list.slice(0,4).map(entityCard).join("") || '<div class="empty">Nothing in this feed yet.</div>';
+}
+function renderExplore(){
+  var list=ENTITIES.filter(function(e){
+    if(state.typeFilter!=="all" && e.type!==state.typeFilter) return false;
+    if(state.search && (e.name+" "+e.sub).toLowerCase().indexOf(state.search)<0) return false;
+    return true;
+  });
+  byId("exploreGrid").innerHTML=list.map(entityCard).join("");
+  byId("exploreEmpty").style.display=list.length?"none":"block";
+}
+
+/* ================= ENTITY DETAIL ================= */
+function openEntity(id){
+  var en=entity(id); if(!en) return;
+  var issues=en.issues.map(function(it,i){
+    return '<div class="issue-row'+(i===0?" open":"")+'"><button type="button" data-issue aria-expanded="'+(i===0)+'"><strong>'+esc(it.name)+'</strong><span class="lean" style="color:'+(it.lean<0?"var(--teal-bright)":"var(--orange)")+'">'+signed(it.lean)+' · '+leanWord(it.lean)+'</span><span class="chev">▾</span></button><div class="issue-body">'+esc(it.note)+'</div></div>';
+  }).join("");
+  var pressure = en.pressure ? '<div class="card" style="margin-top:14px"><h3 style="margin:0 0 6px">Boycott pressure right now</h3><p style="margin:0 0 4px;font-size:13.5px;color:var(--ink-2)">From the Left</p><div class="meter"><i style="width:'+en.pressure.left+'%"></i></div><p style="margin:10px 0 4px;font-size:13.5px;color:var(--ink-2)">From the Right</p><div class="meter gold"><i style="width:'+en.pressure.right+'%"></i></div><button type="button" class="btn btn-teal btn-sm" data-goto="act" style="margin-top:14px">See the Act gate for this campaign</button></div>' : "";
+  byId("entityDetail").innerHTML=
+    '<div class="detail-hero"><span class="tag tag-'+en.type.toLowerCase()+'">'+en.type+'</span>'
+    +'<h1>'+esc(en.name)+'</h1><div class="sub" style="color:var(--muted);font-weight:600">'+esc(en.sub)+' · Updated '+en.updated+'</div>'
+    +'<p style="color:var(--ink-2);line-height:1.65;font-size:15px;max-width:680px">'+esc(en.summary)+'</p>'
+    +'<div class="scores" style="max-width:560px">'+scoreRow("Fiscal",en.fiscal)+scoreRow("Social",en.social)+'</div>'
+    +'<div class="card-foot"><button type="button" class="evidence-btn" data-evidence="'+en.id+'">Evidence · '+en.evidence+' sources — read them here</button><span class="conf">Confidence <b>'+en.confidence+'%</b> · checked by reviewers from both leans</span></div></div>'
+    +'<div class="section-head"><h2 style="font-size:21px">Issue-by-issue breakdown</h2></div><p style="color:var(--muted);font-size:13.5px;margin:-6px 0 12px">Every row opens. This is where the headline score comes from.</p>'
+    +'<div class="breakdown">'+issues+'</div>'+pressure
+    +'<div class="card" style="margin-top:14px"><h3 style="margin:0 0 6px">Challenge this placement</h3><p style="margin:0;color:var(--ink-2);font-size:14px;line-height:1.6">Think a score is wrong? The argument belongs in Debate, tied to evidence — start there and QC reviewers will pick it up.</p><button type="button" class="btn btn-ghost btn-sm" data-goto="debate" style="margin-top:12px">Go to Debate</button></div>';
+  showView("entity");
+}
+document.addEventListener("click",function(e){
+  var ib=e.target.closest("[data-issue]");
+  if(ib){ var row=ib.parentElement; var open=row.classList.toggle("open"); ib.setAttribute("aria-expanded",open); }
+  var sv=e.target.closest("[data-save]");
+  if(sv){ var id=sv.getAttribute("data-save"); state.saved[id]=!state.saved[id]; if(!state.saved[id]) delete state.saved[id];
+    document.querySelectorAll('[data-save="'+id+'"]').forEach(function(b){ var on=!!state.saved[id]; b.setAttribute("aria-pressed",on); b.textContent=on?"★":"☆"; });
+    toast(state.saved[id] ? "Saved to your Me page" : "Removed from saved"); }
+  var ev=e.target.closest("[data-evidence]");
+  if(ev){ openEvidence(ev.getAttribute("data-evidence")); }
+});
+
+/* ================= EVIDENCE SHEET (the 404 fix) ================= */
+function openEvidence(id){
+  var en=entity(id); if(!en) return;
+  byId("sheetTitle").textContent=en.name+" — evidence";
+  byId("sheetSub").textContent=en.evidence+" checked sources in total · showing the "+en.evidenceItems.length+" that move the score most · Updated "+en.updated;
+  byId("sheetBody").innerHTML=en.evidenceItems.map(function(it){
+    return '<div class="ev-item"><div class="src">'+esc(it.src)+'</div><h4>'+esc(it.title)+'</h4><p>'+esc(it.text)+'</p><div class="points">Moves the score: '+esc(it.pts)+' · Checked by 2 reviewers from opposing leans ✓</div></div>';
+  }).join("") + '<p style="color:var(--muted);font-size:13px;line-height:1.6;margin-top:14px">In the live product each source links to the original document. In this mockup the full text lives here, in place — no dead ends.</p>';
+  byId("evidenceSheet").classList.add("open"); byId("sheetBackdrop").classList.add("open");
+  byId("sheetClose").focus();
+}
+function closeEvidence(){ byId("evidenceSheet").classList.remove("open"); byId("sheetBackdrop").classList.remove("open"); }
+byId("sheetClose").addEventListener("click",closeEvidence);
+byId("sheetBackdrop").addEventListener("click",closeEvidence);
+document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeEvidence(); });
+
+/* ================= QUIZ ================= */
+function renderQuiz(){
+  var card=byId("quizCard");
+  if(state.user){
+    card.innerHTML='<p class="eyebrow" style="color:var(--teal-bright)">Your result</p><h2 class="serif" style="margin:0 0 8px;font-size:28px">You lean '+leanWord(state.user.fiscal)+' on fiscal, '+leanWord(state.user.social)+' on social.</h2>'
+      +'<p style="color:var(--ink-2);line-height:1.65;font-size:15px">Fiscal '+signed(state.user.fiscal)+' · Social '+signed(state.user.social)+' — plotted from your six answers and nothing else. Your dot is now on the compass, and QC will assign you checks that lean against you.</p>'
+      +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" class="btn btn-teal" data-goto="home">See yourself on the map</button><button type="button" class="btn btn-ghost" id="retakeBtn">Retake the quiz</button></div>';
+    var r=byId("retakeBtn"); if(r) r.addEventListener("click",function(){ state.user=null; state.quizStep=0; state.quizAnswers=[]; syncUserUI(); renderQuiz(); });
+    return;
+  }
+  var step=state.quizStep, q=QUESTIONS[step], picked=state.quizAnswers[step];
+  var opts=q.opts.map(function(o,i){ return '<button type="button" class="opt" role="radio" aria-checked="'+(picked===i)+'" data-opt="'+i+'">'+esc(o[0])+'</button>'; }).join("");
+  card.innerHTML='<div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--muted)"><span>QUESTION '+(step+1)+' OF '+QUESTIONS.length+'</span><span>'+(step<3?"FISCAL + SOCIAL":"FISCAL + SOCIAL")+'</span></div>'
+    +'<div class="progress"><i style="width:'+((step)/QUESTIONS.length*100)+'%"></i></div>'
+    +'<p class="quiz-q">'+esc(q.q)+'</p><div role="radiogroup" aria-label="Answer options">'+opts+'</div>'
+    +'<div class="quiz-nav">'+(step>0?'<button type="button" class="btn btn-ghost" id="qBack">← Back</button>':"")+'<span class="spacer"></span>'
+    +'<button type="button" class="btn btn-teal" id="qNext" '+(picked==null?"disabled":"")+'>'+(step===QUESTIONS.length-1?"See my position":"Continue")+'</button></div>'
+    +'<p style="color:var(--muted);font-size:12.5px;margin:14px 0 0">Continue stays disabled until you pick an answer — same rule as the live quiz.</p>';
+  card.querySelectorAll("[data-opt]").forEach(function(b){ b.addEventListener("click",function(){ state.quizAnswers[step]=parseInt(b.getAttribute("data-opt"),10); renderQuiz(); }); });
+  var back=byId("qBack"); if(back) back.addEventListener("click",function(){ state.quizStep--; renderQuiz(); });
+  var next=byId("qNext"); if(next) next.addEventListener("click",function(){
+    if(state.quizAnswers[step]==null) return;
+    if(step<QUESTIONS.length-1){ state.quizStep++; renderQuiz(); return; }
+    var f=0,s=0; QUESTIONS.forEach(function(qq,i){ var o=qq.opts[state.quizAnswers[i]]; f+=o[1]; s+=o[2]; });
+    state.user={ fiscal:Math.round(f/QUESTIONS.length*22), social:Math.round(s/QUESTIONS.length*22) };
+    syncUserUI(); renderQuiz(); toast("You're on the map — check the compass on Home");
+  });
+}
+function syncUserUI(){
+  var has=!!state.user;
+  byId("heroTitle").textContent = has ? ("You lean "+leanWord(state.user.fiscal)+" fiscal · "+leanWord(state.user.social)+" social.") : "You're not on the map yet.";
+  byId("heroLede").textContent = has ? ("Fiscal "+signed(state.user.fiscal)+" · Social "+signed(state.user.social)+", from your six answers. Your gold dot is on the compass below — only you see it.") : "LIP won't guess where you stand. Answer six short questions and your dot appears on the compass — until then, the map shows only the companies, candidates, bills, and ideas we've measured.";
+  byId("heroCta").textContent = has ? "Retake the quiz" : "Find your position — 6 questions";
+  byId("compassNote").textContent = has ? "YOUR GOLD DOT IS SHOWN" : "YOU APPEAR AFTER THE QUIZ";
+  byId("qcYouNote").innerHTML = has ? ("Your position: Fiscal "+signed(state.user.fiscal)+" · Social "+signed(state.user.social)+". QC will lean your assignments against that — that's the design, not a bug.") : 'You haven\'t taken the quiz yet, so QC shows you the full queue with no assumed lean. <button type="button" data-goto="quiz" style="background:none;border:0;font-weight:800;color:var(--teal-bright);padding:4px;min-height:36px">Take the quiz →</button>';
+  renderCompass();
+}
+
+/* ================= METHOD ================= */
+byId("modules").innerHTML = MODULES.map(function(m,i){
+  return '<div class="module'+(i===0?" open":"")+'"><button type="button" data-module aria-expanded="'+(i===0)+'"><span class="m-num">'+m.n+'</span><strong>'+esc(m.t)+'</strong><span class="chev">▾</span></button><div class="m-body">'+esc(m.b)+'</div></div>';
+}).join("");
+document.addEventListener("click",function(e){
+  var mb=e.target.closest("[data-module]");
+  if(mb){ var mod=mb.parentElement; var open=mod.classList.toggle("open"); mb.setAttribute("aria-expanded",open); }
+});
+
+/* ================= QC ================= */
+byId("qcGrid").innerHTML = QC_ITEMS.map(function(it,i){
+  var en=entity(it.entity);
+  return '<article class="card qc-card"><span class="tag tag-'+en.type.toLowerCase()+'">'+en.type+'</span><h3 style="margin:8px 0 4px">'+esc(it.claim)+'</h3><p style="margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.6">'+esc(it.detail)+'</p>'
+    +'<div class="card-foot" style="margin-top:10px"><button type="button" class="evidence-btn" data-evidence="'+en.id+'">Read the evidence first</button><span class="conf">'+it.votes+'</span></div>'
+    +'<div class="verdicts" role="group" aria-label="Your verdict">'
+    +'<button type="button" class="verdict" data-verdict="'+i+':Holds up" aria-pressed="false">✓ Holds up</button>'
+    +'<button type="button" class="verdict" data-verdict="'+i+':Too far" aria-pressed="false">Too far</button>'
+    +'<button type="button" class="verdict" data-verdict="'+i+':Not far enough" aria-pressed="false">Not far enough</button>'
+    +'<button type="button" class="verdict" data-verdict="'+i+':Needs a better source" aria-pressed="false">Needs a better source</button></div></article>';
+}).join("");
+document.addEventListener("click",function(e){
+  var vb=e.target.closest("[data-verdict]");
+  if(vb){ var parts=vb.getAttribute("data-verdict").split(":"); var idx=parts[0], val=parts.slice(1).join(":");
+    state.verdicts[idx]=val;
+    vb.parentElement.querySelectorAll(".verdict").forEach(function(b){ b.setAttribute("aria-pressed", b===vb ? "true":"false"); });
+    toast("Verdict recorded: “"+val+"” — it's on your Me page"); }
+});
+
+/* ================= DEBATE ================= */
+function renderDebate(){
+  byId("debateList").innerHTML = THREADS.map(function(t,ti){
+    var en=entity(t.entity);
+    var comments=t.comments.map(function(cm){
+      return '<div class="comment"><div class="avatar" style="background:'+en.color+'">'+esc(cm[0][0])+'</div><div><strong style="font-size:14px">'+esc(cm[0])+'</strong> <span style="color:var(--muted);font-size:12px;font-weight:600">'+esc(cm[1])+'</span><p>'+esc(cm[2])+'</p></div></div>';
+    }).join("");
+    return '<article class="card" style="margin-top:14px"><span class="tag tag-'+en.type.toLowerCase()+'">'+esc(en.name)+'</span><h3 style="margin:8px 0 4px;font-size:19px">'+esc(t.title)+'</h3><div class="sub" style="color:var(--muted);font-size:12.5px;font-weight:600">'+esc(t.meta)+'</div>'
+      +'<div class="gate-note gate-ok"><strong>Pinned by reviewers:</strong> '+esc(t.pinned)+'</div>'
+      +'<div>'+comments+'</div>'
+      +'<div id="extra-'+ti+'"></div>'
+      +'<form class="composer" data-thread="'+ti+'"><input type="text" placeholder="Add an evidence-based reply…" aria-label="Add a reply"><button class="btn btn-teal btn-sm" type="submit">Post</button></form></article>';
+  }).join("");
+}
+document.addEventListener("submit",function(e){
+  var f=e.target.closest("[data-thread]"); if(!f) return; e.preventDefault();
+  var input=f.querySelector("input"); var text=input.value.trim(); if(!text) return;
+  var ti=f.getAttribute("data-thread");
+  var box=byId("extra-"+ti);
+  var div=document.createElement("div"); div.className="comment";
+  div.innerHTML='<div class="avatar" style="background:var(--gold)">R</div><div><strong style="font-size:14px">You</strong> <span style="color:var(--muted);font-size:12px;font-weight:600">Just now</span><p></p></div>';
+  div.querySelector("p").textContent=text; box.appendChild(div); input.value="";
+  toast("Reply posted to this thread");
+});
+
+/* ================= ACT ================= */
+function renderAct(){
+  byId("actGrid").innerHTML = CAMPAIGNS.map(function(cp,i){
+    var en=entity(cp.entity);
+    var joinedCount = cp.joined + (state.joined[i]?1:0);
+    var evPct=Math.min(100, Math.round(cp.evidence/cp.evidenceBar*100));
+    var pplPct=Math.min(100, Math.round(joinedCount/cp.joinBar*100));
+    var gate = cp.open
+      ? '<div class="gate-note gate-ok"><strong>Gate cleared.</strong> Evidence '+cp.evidence+' of '+cp.evidenceBar+' needed · '+joinedCount+' of '+cp.joinBar+' people. This boycott is open.</div>'
+      : '<div class="gate-note gate-block"><strong>Gate not cleared — joining is closed.</strong> Still missing: '+(cp.evidenceBar-cp.evidence)+' checked evidence source'+(cp.evidenceBar-cp.evidence===1?"":"s")+' and '+(cp.joinBar-joinedCount)+' more people. When both bars fill, joining opens automatically. There is no override.</div>';
+    var btn = cp.open
+      ? '<button type="button" class="btn '+(state.joined[i]?"btn-ghost":"btn-gold")+'" data-join="'+i+'">'+(state.joined[i]?"✓ You're in — tap to leave":"Join this boycott")+'</button>'
+      : '<button type="button" class="btn btn-ghost" disabled>Joining opens when the gate clears</button>';
+    return '<article class="card"><span class="tag tag-company">'+esc(en.name)+'</span><h3 style="margin:8px 0 6px;font-size:20px">'+esc(cp.title)+'</h3><p style="margin:0;color:var(--ink-2);font-size:14px;line-height:1.6">'+esc(cp.ask)+'</p>'
+      +'<p style="margin:16px 0 0;font-size:13px;font-weight:700">Evidence bar — '+cp.evidence+' / '+cp.evidenceBar+' sources</p><div class="meter"><i style="width:'+evPct+'%"></i></div>'
+      +'<p style="margin:12px 0 0;font-size:13px;font-weight:700">People bar — '+joinedCount+' / '+cp.joinBar+' joined</p><div class="meter gold"><i style="width:'+pplPct+'%"></i></div>'
+      + gate + '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">'+btn+'<button type="button" class="evidence-btn" data-evidence="'+en.id+'">Evidence · '+cp.evidence+'</button></div></article>';
+  }).join("");
+}
+document.addEventListener("click",function(e){
+  var j=e.target.closest("[data-join]");
+  if(j){ var i=j.getAttribute("data-join"); state.joined[i]=!state.joined[i]; renderAct(); toast(state.joined[i]?"Joined — you're counted on the people bar":"You've left this boycott"); }
+});
+
+/* ================= ME ================= */
+function renderMe(){
+  byId("mePosition").textContent = state.user ? ("Your position: Fiscal "+signed(state.user.fiscal)+" · Social "+signed(state.user.social)+" — "+leanWord(state.user.fiscal)+" / "+leanWord(state.user.social)+".") : "Position: not measured yet — take the 6-question quiz to place yourself.";
+  byId("meQuizBtn").textContent = state.user ? "Retake quiz" : "Take the quiz";
+  var savedIds=Object.keys(state.saved);
+  byId("meSaved").innerHTML = savedIds.length ? savedIds.map(function(id){ var en=entity(id); return '<div class="list-row"><span><strong>'+esc(en.name)+'</strong><br><span style="color:var(--muted);font-size:12.5px">'+esc(en.sub)+'</span></span><span class="r">Fiscal '+signed(en.fiscal)+' · Social '+signed(en.social)+'<br><button type="button" class="evidence-btn" data-open-entity="'+id+'" style="margin-top:6px">Open →</button></span></div>'; }).join("") : '<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">Nothing saved yet. Tap the ☆ on any company, candidate, bill, or idea and it will be waiting for you here.</p>';
+  var vKeys=Object.keys(state.verdicts);
+  if(vKeys.length){
+    byId("meActivity").innerHTML = vKeys.map(function(k){ return '<div class="list-row"><span>'+esc(QC_ITEMS[k].claim)+'</span><span class="r">Your verdict: '+esc(state.verdicts[k])+'</span></div>'; }).join("");
+  }
+  var jKeys=Object.keys(state.joined).filter(function(k){return state.joined[k]});
+  if(jKeys.length){
+    byId("meActivity").innerHTML += jKeys.map(function(k){ return '<div class="list-row"><span>Joined: '+esc(CAMPAIGNS[k].title)+'</span><span class="r">Act · open</span></div>'; }).join("");
+  }
+}
+
+/* ================= FILTERS ================= */
+byId("homeChips").addEventListener("click",function(e){
+  var b=e.target.closest("[data-hfilter]"); if(!b) return;
+  this.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed","false")});
+  b.setAttribute("aria-pressed","true"); state.homeFilter=b.getAttribute("data-hfilter"); renderHomeGrid();
+});
+byId("typeChips").addEventListener("click",function(e){
+  var b=e.target.closest("[data-tfilter]"); if(!b) return;
+  this.querySelectorAll(".chip").forEach(function(c){c.setAttribute("aria-pressed","false")});
+  b.setAttribute("aria-pressed","true"); state.typeFilter=b.getAttribute("data-tfilter"); renderExplore();
+});
+byId("searchInput").addEventListener("input",function(){ state.search=this.value.trim().toLowerCase(); renderExplore(); });
+byId("notesClose").addEventListener("click",function(){ byId("notesBar").style.display="none"; });
+
+/* ================= INIT ================= */
+renderCompass(); renderHomeGrid(); renderExplore(); renderDebate(); renderAct();
+</script>
+</body>
+</html>
