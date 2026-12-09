@@ -115,6 +115,12 @@ importers:
       '@azbolt/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@fontsource-variable/lora':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/public-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
     devDependencies:
       '@azbolt/config':
         specifier: workspace:*
@@ -905,8 +911,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@fontsource-variable/lora@5.3.1':
+    resolution: {integrity: sha512-kXjw7bJFMe0PThUQpjXZM7L5kX032oawElrlALrzLUSae7nVD3h0UDxDPjJXU/Cq5ZllGt04lrlIuSLdwk+KfQ==}
+
   '@fontsource-variable/outfit@5.3.0':
     resolution: {integrity: sha512-fPb5XnYK0k7SbR++HEmm4+ZqDszmLKQ+sPRUr8oQ/KNC0vy6r6hazJFe8iYozv4cqlHbvJ/JECkJWrfDodUMVQ==}
+
+  '@fontsource-variable/public-sans@5.3.1':
+    resolution: {integrity: sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ==}
 
   '@isaacs/cliui@9.0.0':
     resolution: {integrity: sha512-AokJm4tuBHillT+FpMtxQ60n8ObyXBatq7jD2/JA9dxbDDokKQm8KMht5ibGzLVU9IJDIKK4TPKgMHEYMn3lMg==}
@@ -3202,7 +3214,11 @@ snapshots:
   '@esbuild/win32-x64@0.21.5':
     optional: true
 
+  '@fontsource-variable/lora@5.3.1': {}
+
   '@fontsource-variable/outfit@5.3.0': {}
+
+  '@fontsource-variable/public-sans@5.3.1': {}
 
   '@isaacs/cliui@9.0.0': {}
 

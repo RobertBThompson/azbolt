@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 7173 --strictPort",
-    "build": "node ../../packages/pwa/bin/gen-icons.js static/icons '#17181a' '#b68235' && vite build",
+    "build": "node ../../packages/pwa/bin/gen-icons.js static/icons '#0E3B36' '#E8A93D' && vite build",
     "preview": "vite preview --port 4173",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "clean": "rm -rf .svelte-kit build",
@@ -27,6 +27,8 @@
   },
   "dependencies": {
     "@azbolt/lib": "workspace:*",
-    "@azbolt/ui": "workspace:*"
+    "@azbolt/ui": "workspace:*",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource-variable/public-sans": "^5.3.1"
   }
 }
