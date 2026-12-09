@@ -1,91 +1,23 @@
-<svelte:head><title>Methodology · LIP</title></svelte:head>
+<script>
+	import { MODULES } from '$lib/data/seed.js';
+	import Accordion from '$lib/components/Accordion.svelte';
+</script>
 
-<div class="wrap">
-	<h1>Methodology</h1>
-	<p class="note">
-		Every score on this app reaches this page in one tap. Modules are versioned, and a score records
-		which instrument version produced it — a current score may depend on an older version, and that
-		provenance is shown rather than hidden.
-	</p>
+<svelte:head><title>LIP — Method</title></svelte:head>
 
-	<ul class="modules">
-		<li><span>Scoring engine</span><b>v1.4</b></li>
-		<li><span>Axis loadings</span><b>v1.4</b></li>
-		<li><span>Decay function</span><b>v1.2</b></li>
-		<li><span>QC rules</span><b>v1.4</b></li>
-		<li><span>Attribution weights</span><b>v1.3</b></li>
-		<li><span>Boycott formula</span><b>v1.1</b></li>
-	</ul>
-
-	<div class="card">
-		<h2 class="k">Rules the interface will not bend</h2>
-		<ul class="rules">
-			<li>Three outputs per object. They are never collapsed into one score.</li>
-			<li>Opposing support weights are never averaged into Center.</li>
-			<li>Only Expressed Position is plotted on the map.</li>
-			<li>Coverage below 40% renders Provisional.</li>
-			<li>Contested measurements render as a range, never a point.</li>
-			<li>Agreeing with a measurement never enrols you in an action.</li>
-		</ul>
+<section class="view active" id="view-method" aria-label="Method">
+	<h1 class="serif" style="font-size:32px;margin:4px 0 6px">How LIP works</h1>
+	<p style="color:var(--ink-2);margin:0 0 20px;font-size:15px;line-height:1.6;max-width:660px">Measure, Verify, Act. Every module below opens — nothing on this page is decorative.</p>
+	<div>
+		{#each MODULES as m, i (m.n)}
+			<Accordion cls="module" open={i === 0}>
+				{#snippet head()}<span class="m-num">{m.n}</span><strong>{m.t}</strong>{/snippet}
+				{m.b}
+			</Accordion>
+		{/each}
 	</div>
-</div>
-
-<style>
-	.wrap {
-		padding: 16px;
-	}
-	h1 {
-		font-size: 26px;
-	}
-	.note {
-		font-size: var(--size-small);
-		line-height: 1.6;
-		color: var(--muted);
-		margin: 10px 0 18px;
-	}
-	.modules {
-		list-style: none;
-		padding: 0;
-		margin: 0 0 18px;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	.modules li {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		min-height: 56px;
-		padding: 0 18px;
-		border-radius: var(--radius-sm);
-		background: var(--white);
-		box-shadow: var(--shadow-sm);
-		font-size: var(--size-body);
-		font-weight: 600;
-	}
-	.modules b {
-		font-size: var(--size-small);
-		font-weight: 700;
-		color: var(--teal-700);
-	}
-	.card {
-		border-radius: var(--radius);
-		background: var(--white);
-		padding: 20px;
-		box-shadow: var(--shadow-sm);
-	}
-	.k {
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.11em;
-		text-transform: uppercase;
-		color: var(--muted);
-		margin-bottom: 12px;
-	}
-	.rules {
-		margin: 0;
-		padding-left: 20px;
-		font-size: var(--size-small);
-		line-height: 1.9;
-		color: var(--ink-2);
-	}
-</style>
+	<div class="card" style="margin-top:16px">
+		<h3 style="margin-top:0">The two axes, plainly</h3>
+		<p style="color:var(--ink-2);font-size:14px;line-height:1.65;margin:0"><strong>Fiscal</strong> covers taxes, spending, debt, and regulation — left means more public provision and oversight, right means lower taxes and freer markets. <strong>Social</strong> covers personal liberty, family, faith, and community norms — left means more individual choice, right means more traditional order. A score of 0 is the measured center, not “no opinion”: it means the evidence points both ways in roughly equal measure.</p>
+	</div>
+</section>
