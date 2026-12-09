@@ -1,195 +1,76 @@
 <script>
-	import Quadrant from '$lib/components/Quadrant.svelte';
-	import Sheet from '$lib/components/Sheet.svelte';
-	import { me, binLabel, binOf } from '$lib/data/fixtures.js';
-	import { loadPosition, clearPosition } from '$lib/storage/position.js';
-	import { INSTRUMENT_VERSION } from '$lib/data/instrument.js';
+	import { QC_ITEMS, CAMPAIGNS, entityById } from '$lib/data/seed.js';
+	import { signed, leanWord } from '$lib/logic/lean.js';
+	import { app } from '$lib/state/app.svelte.js';
 
-	let mine = $state(/** @type {any} */ (null));
-	let ready = $state(false);
-	let repOpen = $state(false);
-
-	$effect(() => {
-		mine = loadPosition();
-		ready = true;
-	});
-
-	let meObject = $derived(
-		mine ? { ...me, position: { fiscal: mine.fiscal, social: mine.social }, coverage: 100 } : me
-	);
-
-	function reset() {
-		clearPosition();
-		mine = null;
-	}
-
-	const reputation = [
-		{ label: 'QC accuracy', value: '91%' },
-		{ label: 'Evidence contributions', value: '428' },
-		{ label: 'Debater rating', value: '1842' },
-		{ label: 'Referee rating', value: '1720' },
-		{ label: 'Issue expertise · Tax', value: '86' }
-	];
+	let saved = $derived(Object.keys(app.saved).map(entityById).filter((e) => e != null));
+	let verdicts = $derived(Object.entries(app.verdicts).filter(([k]) => QC_ITEMS[Number(k)]));
+	let joined = $derived(Object.keys(app.joined).filter((k) => app.joined[k] && CAMPAIGNS[Number(k)]));
+	// A pledge you have since acted on by joining is listed as the join.
+	let pledged = $derived(Object.keys(app.pledged).filter((k) => app.pledged[k] && CAMPAIGNS[Number(k)] && !app.joined[k]));
 </script>
 
-<svelte:head><title>Me · LIP</title></svelte:head>
+<svelte:head><title>LIP — Me</title></svelte:head>
 
-<div class="wrap">
-	<div class="top">
-		<h1>Your position</h1>
-		<span class="badge">Private</span>
+<section class="view active" id="view-me" aria-label="Me">
+	<h1 class="serif" style="font-size:32px;margin:4px 0 18px">Me</h1>
+	<div class="card me-head">
+		<div class="avatar" style="background:var(--teal-2)" aria-hidden="true">R</div>
+		<div>
+			<h3 style="font-size:20px">Robert</h3>
+			<div class="sub">
+				{#if app.user}Your position: Fiscal {signed(app.user.fiscal)} · Social {signed(app.user.social)} — {leanWord(app.user.fiscal)} / {leanWord(app.user.social)}.{:else}Position: not measured yet — take the 6-question quiz to place yourself.{/if}
+			</div>
+		</div>
+		<a class="btn btn-teal btn-sm" href="/quiz" style="margin-left:auto">{app.user ? 'Retake quiz' : 'Take the quiz'}</a>
 	</div>
 
-	{#if ready && !mine}
-		<div class="card">
-			<h2 class="k">No position yet</h2>
-			<p class="note">
-				You haven't taken the instrument. Six plain-language questions, and nothing leaves this
-				device.
-			</p>
-			<a class="primary" href="/welcome">Find your position</a>
-		</div>
-	{:else}
-		<Quadrant objects={[meObject]} height={300} />
-
-		{#if mine}
-			<div class="card">
-				<p class="score num">
-					{mine.fiscal > 0 ? '+' : ''}{mine.fiscal.toFixed(1)}
-					<span class="slash">/</span>
-					{mine.social > 0 ? '+' : ''}{mine.social.toFixed(1)}
-				</p>
-				<p class="bins">
-					Fiscal {binLabel(mine.fiscal)} · Social {binLabel(mine.social)} · Instrument
-					{mine.instrumentVersion ?? INSTRUMENT_VERSION}
-				</p>
+	<div class="section-head"><h2 style="font-size:21px">Saved</h2></div>
+	<div class="card">
+		{#each saved as en (en.id)}
+			<div class="list-row">
+				<span><strong>{en.name}</strong><br /><span style="color:var(--muted);font-size:12.5px">{en.sub}</span></span>
+				<span class="r">Fiscal {signed(en.fiscal)} · Social {signed(en.social)}<br /><a class="evidence-btn" href="/entity/{en.id}" style="margin-top:6px">Open →</a></span>
 			</div>
-		{/if}
-
-		<div class="card">
-			<h2 class="k">Private by default</h2>
-			<p class="note">
-				Your placement is never public and never leaves this device. Only your anonymous bin —
-				{mine ? binOf(mine.fiscal) : me.bin} — contributes to balancing a QC quorum, so items that
-				need your perspective can find you without exposing who you are.
-			</p>
-		</div>
-
-		<button class="ghostwide" onclick={() => (repOpen = true)}>Reputation · 5 separate scores</button>
-
-		{#if mine}
-			<button class="ghostwide" onclick={reset}>Retake the instrument</button>
-		{/if}
-	{/if}
-</div>
-
-<Sheet open={repOpen} title="Reputation" onclose={() => (repOpen = false)}>
-	<ul class="rep">
-		{#each reputation as r (r.label)}
-			<li><span>{r.label}</span><b class="num">{r.value}</b></li>
+		{:else}
+			<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">Nothing saved yet. Tap the ☆ on any company, candidate, bill, or idea and it will be waiting for you here.</p>
 		{/each}
-	</ul>
-	<p class="note">
-		Each dimension stands alone. There is deliberately no follower count and no single influence
-		score to climb.
-	</p>
-</Sheet>
+	</div>
+
+	<div class="section-head"><h2 style="font-size:21px">Your verification work</h2></div>
+	<div class="card">
+		{#if verdicts.length}
+			{#each verdicts as [k, v] (k)}
+				<div class="list-row"><span>{QC_ITEMS[Number(k)].claim}</span><span class="r">Your verdict: {v}</span></div>
+			{/each}
+		{:else}
+			<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">No verdicts yet. Open the QC queue and check a placement — your verdicts will be listed here.</p>
+		{/if}
+	</div>
+
+	<div class="section-head"><h2 style="font-size:21px">Your pledges and actions</h2></div>
+	<div class="card">
+		{#if pledged.length || joined.length}
+			{#each pledged as k (k)}
+				<div class="list-row stack"><span><strong>Pledged:</strong> {CAMPAIGNS[Number(k)].title}<br /><span class="sub-note">Pledge — non-binding, not joined</span></span></div>
+			{/each}
+			{#each joined as k (k)}
+				<div class="list-row stack"><span><strong>Joined:</strong> {CAMPAIGNS[Number(k)].title}<br /><span class="sub-note">Act · joined the boycott</span></span></div>
+			{/each}
+		{:else}
+			<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.6">No pledges or boycotts yet. On the <a href="/act">Act page</a> you can pledge support before a gate opens; a pledge is non-binding and is not joining.</p>
+		{/if}
+	</div>
+
+	<div class="section-head"><h2 style="font-size:21px">Preferences</h2></div>
+	<div class="card">
+		<div class="list-row"><span>Weekly digest of new placements</span><span class="r">On</span></div>
+		<div class="list-row"><span>Notify me when a saved company moves</span><span class="r">On · moves of 10+ points</span></div>
+		<div class="list-row"><span>Show my dot to other LIP users</span><span class="r">Off — only you see it</span></div>
+		<div class="list-row"><span>Part of</span><span class="r"><a href="https://tn12.org" target="_blank" rel="noopener">Thompson Naef · tn12.org ↗</a></span></div>
+	</div>
+</section>
 
 <style>
-	.wrap {
-		padding: 16px;
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-	}
-	.top {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	h1 {
-		font-size: 26px;
-	}
-	.badge {
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		border: 2px solid var(--ink);
-		border-radius: 20px;
-		padding: 6px 12px;
-	}
-	.card {
-		border-radius: var(--radius);
-		background: var(--white);
-		padding: 20px;
-		box-shadow: var(--shadow-sm);
-	}
-	.k {
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.11em;
-		text-transform: uppercase;
-		color: var(--muted);
-		margin-bottom: 10px;
-	}
-	.note {
-		font-size: var(--size-small);
-		line-height: 1.6;
-		color: var(--muted);
-		margin: 0;
-	}
-	.score {
-		font-family: var(--font-serif);
-		font-size: var(--size-display);
-		font-weight: 600;
-		line-height: 1;
-		margin: 0;
-	}
-	.slash {
-		color: var(--line-strong);
-	}
-	.bins {
-		font-size: var(--size-small);
-		color: var(--muted);
-		margin: 10px 0 0;
-	}
-	.primary,
-	.ghostwide {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		min-height: 52px;
-		border-radius: var(--radius-sm);
-		font: 700 var(--size-small) var(--font-sans);
-		text-decoration: none;
-	}
-	.primary {
-		border: 0;
-		margin-top: 16px;
-		background: linear-gradient(160deg, var(--app-accent), var(--app-accent-strong));
-		color: #fff;
-		box-shadow: 0 6px 16px rgba(192, 125, 31, 0.34);
-	}
-	.ghostwide {
-		border: 1.5px solid var(--line);
-		background: var(--white);
-		color: var(--ink);
-	}
-	.rep {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.rep li {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		min-height: var(--tap-min);
-		border-bottom: 1px solid var(--line);
-		font-size: var(--size-body);
-	}
-	.rep li b {
-		font-family: var(--font-serif);
-		font-size: var(--size-title);
-	}
+	.list-row.stack span .sub-note{color:var(--muted);font-size:12.5px;font-weight:600}
 </style>

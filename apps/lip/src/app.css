@@ -1,139 +1,282 @@
-@import '@azbolt/config/tokens.css';
-
 /*
- * LIP visual system — direction B.
+ * LIP visual system — the 2026-12-09 redesign mockup
+ * (docs/lip/LIP-redesign-mockup.html), carried over unchanged: same tokens,
+ * breakpoints (640 / 700 / 760 px), clamp() headings, 1160 px container,
+ * safe-area bottom padding, compass max-width 680 px with aspect-ratio.
  *
- * Two principles drive the numbers below.
- *
- * 1. Saturated, but not partisan. The header and instrument field run on
- *    deep teal; the identity accent is brass. No red and no blue anywhere,
- *    because on a political map either one makes a claim before the user
- *    has read a single number.
- *
- * 2. Nothing shrinks to fit. When a screen runs out of room the extra
- *    detail moves behind a tap — a sheet, an expander, a second screen —
- *    rather than down a type size. The old 8-9px labels are gone.
+ * Changes from the mockup's stylesheet, all mechanical:
+ * - fonts are self-hosted (@fontsource-variable, imported in +layout.svelte),
+ *   so the family names gain their "Variable" spelling first;
+ * - the "redesign notes" banner styles are gone with the banner;
+ * - controls that navigate are links, not buttons, so a few rules at the
+ *   end give those links the mockup's button look.
  */
-:root {
-	/* Ground */
-	--paper: #f3f1ea;
-	--white: #ffffff;
-	--ink: #15201f;
-	--ink-2: #243432;
-	--line: #ddd8cc;
-	--line-strong: #9a9a92;
-	--muted: #5d6b69;
-	--muted-2: #6c7a78;
-
-	/* Brand — deep teal. Carries no party. */
-	--teal-900: #0f4a4d;
-	--teal-700: #136e6b;
-	--teal-500: #15837a;
-	--header: linear-gradient(145deg, #0f4a4d 0%, #136e6b 55%, #15837a 100%);
-	--on-teal: #b9ded7;
-	--on-teal-dim: #8fc9bf;
-
-	/* Identity accent — brass. "This is yours" or "this is live", never a side. */
-	--app-accent: #d8973a;
-	--app-accent-strong: #c07d1f;
-	--app-accent-text: #96661a; /* text-safe on light grounds */
-	--app-accent-tint: rgba(216, 151, 58, 0.16);
-	--gold-light: #ffe0a3;
-
-	/* The instrument field */
-	--instrument: radial-gradient(125% 95% at 50% 0%, #11494a 0%, #0c3134 50%, #06191c 100%);
-	--instrument-line: rgba(255, 255, 255, 0.18);
-
-	/* Verify's single signal beyond Measure: a left rule and a warm tint. */
-	--verify-tint: #faf8f2;
-
-	/*
-	 * The one reserved colour. JOIN and the live-boycott card only.
-	 * Deliberately redder than the brass accent so the two never read as
-	 * the same signal at a glance.
-	 */
-	--act-accent: #c1541c;
-	--act-accent-2: #ff8a4c;
-
-	/*
-	 * Type. Every size moved up; the old caption sizes (8-9px) are gone.
-	 * Scores get the display size because the number is the product.
-	 */
-	--size-display: 44px;
-	--size-score: 30px;
-	--size-title: 20px;
-	--size-body: 15px;
-	--size-small: 13px;
-	--size-label: 12px;
-
-	--font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
-	--font-sans: 'Public Sans', -apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif;
-
-	/* Shape and depth. Flat 1px borders everywhere were most of why the
-	   old build read as dead. */
-	--radius-sm: 12px;
-	--radius: 20px;
-	--radius-lg: 26px;
-	--tap-min: 48px;
-	--shadow-sm: 0 2px 8px rgba(21, 32, 31, 0.1);
-	--shadow: 0 6px 18px rgba(21, 32, 31, 0.12);
-	--shadow-lg: 0 18px 40px rgba(6, 25, 28, 0.34);
+button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2rem}
+:root{
+  --bg:#F6F3EC;
+  --surface:#FFFFFF; --surface-2:#F1EDE3; --surface-3:#E9E3D6;
+  --ink:#13211E; --ink-2:#43534F; --muted:#6B7A76;
+  --line:#E3DCCB; --line-2:#D8D0BE;
+  --teal:#0E3B36; --teal-2:#14534B; --teal-bright:#178A77; --teal-pale:#DDEEE9;
+  --gold:#C98A1B; --gold-2:#E8A93D; --gold-pale:#FDF0D3;
+  --orange:#D95D26; --orange-pale:#FDE8DC;
+  --red:#B94A3A; --red-pale:#F9E3DE;
+  --blue:#2F5D8A; --blue-pale:#E1EAF3;
+  --radius:18px; --radius-sm:12px;
+  --shadow:0 8px 28px rgba(14,59,54,.10), 0 1px 4px rgba(14,59,54,.08);
+  --shadow-lg:0 18px 50px rgba(14,59,54,.18);
+  --bottom-padding:0px;
 }
-
-body {
-	margin: 0;
-	background: var(--paper);
-	color: var(--ink);
-	font: var(--size-body) / 1.5 var(--font-sans);
-	-webkit-font-smoothing: antialiased;
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0B2320; --surface:#122E2A; --surface-2:#173A35; --surface-3:#1D453F;
+    --ink:#EFF5F1; --ink-2:#C4D4CF; --muted:#93A8A2;
+    --line:#24443E; --line-2:#2E554D;
+    --teal:#0A2E2A; --teal-2:#14534B; --teal-pale:#173A35;
+    --gold-pale:#3A2E12; --orange-pale:#3D2416; --red-pale:#3A201C; --blue-pale:#1B2F42;
+    --shadow:0 8px 28px rgba(0,0,0,.35); --shadow-lg:0 18px 50px rgba(0,0,0,.5);
+  }
 }
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Public Sans Variable","Public Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));-webkit-font-smoothing:antialiased}
+h1,h2,h3,.serif{font-family:"Lora Variable","Lora",Georgia,serif}
+a{color:var(--teal-bright)}
+button{font-family:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold-2);outline-offset:2px;border-radius:6px}
 
-h1,
-h2,
-h3,
-h4 {
-	margin: 0;
-	font-family: var(--font-serif);
-	font-weight: 600;
-}
+/* ---------- Top bar ---------- */
+.topbar{position:sticky;top:0;z-index:40;background:var(--teal);color:#fff}
+.topbar-in{max-width:1160px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:16px}
+.wordmark{font-family:"Lora Variable","Lora",Georgia,serif;font-weight:700;font-size:28px;letter-spacing:.14em;line-height:1}
+.wordmark small{display:block;font-family:"Public Sans Variable","Public Sans",sans-serif;font-size:10px;letter-spacing:.18em;font-weight:700;color:#9ED8CB;margin-top:4px}
+.top-links{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.top-links button,.top-links a{background:transparent;border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;text-decoration:none;min-height:38px;display:inline-flex;align-items:center}
+.top-links button:hover,.top-links a:hover{background:rgba(255,255,255,.12)}
+.top-links .tn-link{border-color:transparent;color:#CDE9E2}
 
-a {
-	color: inherit;
-}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.view{display:none;padding:26px 0 10px}
+.view.active{display:block}
 
-.num {
-	font-variant-numeric: tabular-nums lining-nums;
-}
+/* ---------- Hero / position ---------- */
+.hero{background:linear-gradient(135deg,var(--teal) 0%,var(--teal-2) 62%,#1B6B5E 100%);color:#fff;border-radius:0 0 26px 26px;margin:0 -20px;padding:28px 20px 30px}
+@media(min-width:760px){.hero{border-radius:22px;margin:22px 0 0;padding:34px 34px 36px}}
+.eyebrow{font-size:11px;letter-spacing:.18em;font-weight:800;text-transform:uppercase;color:#9ED8CB;margin:0 0 8px}
+.hero h1{font-size:clamp(28px,4.5vw,42px);line-height:1.08;margin:0 0 10px;font-weight:600;max-width:640px}
+.hero p.lede{color:#D7EBE6;font-size:15.5px;line-height:1.6;max-width:600px;margin:0 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;border:0;font-weight:700;font-size:14.5px;padding:13px 22px;min-height:48px;text-decoration:none}
+.btn-gold{background:var(--gold-2);color:#231A05;box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.btn-gold:hover{background:#F0B44E}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-ghost{background:var(--surface);color:var(--ink);border:1.5px solid var(--line-2)}
+.btn-ghost:disabled,.btn-teal:disabled{opacity:.45;cursor:not-allowed}
+.btn-sm{padding:9px 16px;min-height:40px;font-size:13.5px}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.hero-meta span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600}
 
-/* Section label. 12px is the floor — below that it stops being readable
-   on a phone in daylight, which is where this app is used. */
-.eyebrow {
-	font: 700 var(--size-label) / 1 var(--font-sans);
-	letter-spacing: 0.14em;
-	text-transform: uppercase;
-	color: var(--app-accent-text);
-}
+.steps{display:grid;gap:12px;margin:22px 0 4px}
+@media(min-width:760px){.steps{grid-template-columns:1fr 1fr 1fr}}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.step b.num{font-family:"Lora Variable","Lora",Georgia,serif;font-size:30px;color:var(--teal-bright);display:block;line-height:1}
+.step h3{margin:8px 0 6px;font-size:19px}
+.step p{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.55}
+.step button{margin-top:12px}
 
-.note {
-	font-size: var(--size-small);
-	line-height: 1.6;
-	color: var(--muted);
-}
+/* chips / filters */
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+.chip{border:1.5px solid var(--line-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:10px 16px;font-weight:700;font-size:13.5px;min-height:42px}
+.chip[aria-pressed="true"]{background:var(--gold-2);border-color:var(--gold-2);color:#231A05}
+.chip-teal[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
 
-/* Every tappable thing clears the target minimum, without exception. */
-button,
-.tap {
-	min-height: var(--tap-min);
-	font-family: var(--font-sans);
-	cursor: pointer;
-}
+.section-head{display:flex;align-items:baseline;gap:12px;margin:30px 0 14px}
+.section-head h2{font-size:24px;margin:0}
+.section-head .live{margin-left:auto;font-size:11px;letter-spacing:.16em;font-weight:800;color:var(--teal-bright)}
+.section-head a{margin-left:auto;font-size:13.5px;font-weight:700}
 
-@media (prefers-reduced-motion: reduce) {
-	*,
-	*::before,
-	*::after {
-		animation-duration: 0.01ms !important;
-		animation-iteration-count: 1 !important;
-		transition-duration: 0.01ms !important;
-	}
-}
+/* ---------- Compass (the fix: square, readable) ---------- */
+.compass-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:18px}
+.compass-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.compass-head h3{margin:0;font-size:19px}
+.compass-head p{margin:0;width:100%;color:var(--muted);font-size:13px;line-height:1.5}
+.compass{position:relative;width:100%;max-width:680px;margin:6px auto 0;aspect-ratio:1/0.92;background:linear-gradient(180deg,#103F39,#0A2B27);border-radius:18px;overflow:hidden}
+@media(min-width:760px){.compass{aspect-ratio:1/0.78}}
+.compass .axis-h,.compass .axis-v{position:absolute;background:rgba(255,255,255,.22)}
+.compass .axis-h{left:0;right:0;top:50%;height:1px}
+.compass .axis-v{top:0;bottom:0;left:50%;width:1px}
+.compass .ring{position:absolute;border:1px solid rgba(255,255,255,.13);border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%)}
+.corner{position:absolute;font-family:"Lora Variable","Lora",Georgia,serif;font-style:italic;font-size:11.5px;line-height:1.35;color:#BFE0D8;padding:10px 12px;max-width:130px}
+.corner.tl{top:0;left:0}.corner.tr{top:0;right:0;text-align:right}.corner.bl{bottom:0;left:0}.corner.br{bottom:0;right:0;text-align:right}
+.axis-label{position:absolute;font-size:10px;letter-spacing:.14em;font-weight:800;color:#8FC6BA;text-transform:uppercase}
+.dot{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);cursor:pointer;padding:0;min-height:20px;z-index:3}
+.dot.you{width:26px;height:26px;background:var(--gold-2)!important;border-color:#fff;box-shadow:0 0 0 6px rgba(232,169,61,.35),0 2px 10px rgba(0,0,0,.4)}
+.dot-label{position:absolute;transform:translate(-50%,0);background:#fff;color:#10201C;font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.3);cursor:pointer;border:0;min-height:26px;z-index:4}
+.dot-label.below{transform:translate(-50%,14px)}
+.dot-label.above{transform:translate(-50%,-30px)}
+.compass-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.compass-legend span{display:inline-flex;gap:7px;align-items:center;font-size:12px;font-weight:600;color:var(--ink-2);background:var(--surface-2);border-radius:999px;padding:6px 11px}
+.swatch{width:11px;height:11px;border-radius:50%;flex:none}
+
+/* pressure / cards */
+.pressure{background:var(--teal);color:#fff;border-radius:var(--radius);padding:18px 20px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);border:0;width:100%;text-align:left}
+.pressure h3{margin:0 0 4px;font-size:17px;color:#fff}
+.pressure p{margin:0;color:#BFE0D8;font-size:13px}
+.pressure .open{margin-left:auto;color:var(--gold-2);font-weight:800;font-size:12px;letter-spacing:.12em;flex:none}
+.grid{display:grid;gap:14px}
+@media(min-width:700px){.grid.cols2{grid-template-columns:1fr 1fr}.grid.cols3{grid-template-columns:1fr 1fr 1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.card.clickable{cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.card.clickable:hover{border-color:var(--teal-bright)}
+.card-top{display:flex;gap:12px;align-items:flex-start}
+.avatar{width:48px;height:48px;border-radius:14px;flex:none;display:grid;place-items:center;font-family:"Lora Variable","Lora",Georgia,serif;font-weight:700;font-size:17px;color:#fff}
+.card h3{margin:0;font-size:17.5px;line-height:1.25}
+.card .sub{color:var(--muted);font-size:12.5px;font-weight:600;margin-top:3px}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:4px 9px}
+.tag-company{background:var(--teal-pale);color:var(--teal-2)}
+.tag-candidate{background:var(--blue-pale);color:var(--blue)}
+.tag-bill{background:var(--orange-pale);color:#9A3E14}
+.tag-idea{background:var(--gold-pale);color:#7A5410}
+.scores{margin-top:14px;display:grid;gap:10px}
+.score-row{display:grid;grid-template-columns:86px 1fr 52px;gap:10px;align-items:center;font-size:12px;font-weight:700;color:var(--ink-2)}
+.track{position:relative;height:8px;background:var(--surface-3);border-radius:99px}
+.track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1.5px;background:var(--line-2)}
+.track .fill{position:absolute;top:0;height:8px;border-radius:99px}
+.track .knob{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--teal);transform:translate(-50%,-50%);box-shadow:0 1px 5px rgba(0,0,0,.25);z-index:2}
+.score-val{font-family:"Lora Variable","Lora",Georgia,serif;font-size:15px;color:var(--ink);text-align:right}
+.card-foot{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.evidence-btn{background:var(--surface-2);border:1.5px solid var(--line-2);border-radius:999px;padding:9px 14px;font-weight:700;font-size:13px;min-height:40px;color:var(--ink)}
+.evidence-btn:hover{border-color:var(--teal-bright)}
+.conf{margin-left:auto;font-size:12px;color:var(--muted);font-weight:600}
+.conf b{color:var(--teal-bright)}
+.save-btn{margin-left:auto;background:none;border:0;font-size:20px;line-height:1;padding:8px;min-height:40px;min-width:40px;color:var(--muted)}
+.save-btn[aria-pressed="true"]{color:var(--gold)}
+
+.search-row{display:flex;gap:10px;margin-top:6px}
+.search-row input{flex:1;border:1.5px solid var(--line-2);background:var(--surface);border-radius:999px;padding:12px 18px;font-size:15px;font-family:inherit;color:var(--ink);min-height:48px;min-width:0}
+.empty{background:var(--surface);border:1.5px dashed var(--line-2);border-radius:var(--radius);padding:28px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+
+/* detail */
+.back-btn{background:none;border:0;font-weight:700;font-size:14px;color:var(--teal-bright);padding:10px 4px;min-height:44px}
+.detail-hero{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:22px}
+.detail-hero h1{font-size:clamp(26px,4vw,36px);margin:6px 0 4px}
+.breakdown{margin-top:6px}
+.issue-row{border:1px solid var(--line);background:var(--surface);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.issue-row>button{width:100%;display:flex;gap:12px;align-items:center;background:none;border:0;padding:15px 16px;font:inherit;text-align:left;min-height:52px}
+.issue-row>button strong{font-size:14.5px}
+.issue-row .lean{margin-left:auto;font-family:"Lora Variable","Lora",Georgia,serif;font-weight:700;white-space:nowrap}
+.issue-body{display:none;padding:0 16px 16px;color:var(--ink-2);font-size:13.5px;line-height:1.6}
+.issue-row.open .issue-body{display:block}
+.issue-row .chev{color:var(--muted);transition:transform .2s}
+.issue-row.open .chev{transform:rotate(180deg)}
+
+/* quiz */
+.quiz-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:24px;max-width:720px}
+.progress{height:8px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin:14px 0 20px}
+.progress i{display:block;height:100%;background:var(--gold-2);border-radius:99px;transition:width .3s}
+.quiz-q{font-family:"Lora Variable","Lora",Georgia,serif;font-size:clamp(20px,3vw,26px);line-height:1.35;margin:0 0 16px}
+.opt{display:block;width:100%;text-align:left;background:var(--surface-2);border:2px solid transparent;border-radius:14px;padding:15px 16px;font-size:14.5px;font-weight:600;margin-bottom:10px;min-height:52px;color:var(--ink)}
+.opt[aria-checked="true"]{border-color:var(--teal-bright);background:var(--teal-pale)}
+.quiz-nav{display:flex;gap:10px;margin-top:18px}
+.quiz-nav .spacer{flex:1}
+
+/* method accordion */
+.module{border:1px solid var(--line);background:var(--surface);border-radius:16px;margin-bottom:10px;overflow:hidden}
+.module>button{width:100%;display:flex;gap:14px;align-items:center;background:none;border:0;padding:17px 18px;font:inherit;text-align:left;min-height:56px}
+.module .m-num{font-family:"Lora Variable","Lora",Georgia,serif;font-size:22px;color:var(--teal-bright);width:30px;flex:none}
+.module strong{font-size:15.5px}
+.module .m-body{display:none;padding:0 18px 18px 62px;color:var(--ink-2);font-size:14px;line-height:1.65}
+.module.open .m-body{display:block}
+.module .chev{margin-left:auto;color:var(--muted)}
+.module.open .chev{transform:rotate(180deg)}
+
+/* QC + debate + act */
+.qc-card .verdicts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.verdict{border:1.5px solid var(--line-2);background:var(--surface);border-radius:999px;padding:10px 15px;font-weight:700;font-size:13px;min-height:42px}
+.verdict[aria-pressed="true"]{background:var(--teal);color:#fff;border-color:var(--teal)}
+.meter{height:10px;background:var(--surface-3);border-radius:99px;overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;background:var(--teal-bright)}
+.meter.gold i{background:var(--gold-2)}
+.gate-note{font-size:13px;line-height:1.55;border-radius:12px;padding:12px 14px;margin-top:12px}
+.gate-ok{background:var(--teal-pale);color:var(--ink-2)}
+.gate-block{background:var(--red-pale);color:var(--ink-2)}
+.thread{padding:16px 0;border-bottom:1px solid var(--line)}
+.thread:last-child{border-bottom:0}
+.comment{display:flex;gap:11px;padding:13px 0;border-bottom:1px solid var(--line)}
+.comment:last-of-type{border-bottom:0}
+.comment .avatar{width:38px;height:38px;border-radius:11px;font-size:14px}
+.comment p{margin:3px 0 0;font-size:14px;line-height:1.55;color:var(--ink-2)}
+.composer{display:flex;gap:10px;margin-top:14px}
+.composer input{flex:1;border:1.5px solid var(--line-2);border-radius:999px;padding:11px 16px;font-size:14.5px;font-family:inherit;background:var(--surface);color:var(--ink);min-height:46px;min-width:0}
+
+/* me */
+.me-head{display:flex;gap:16px;align-items:center}
+.me-head .avatar{width:64px;height:64px;border-radius:18px;font-size:24px}
+.list-row{display:flex;gap:12px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
+.list-row:last-child{border-bottom:0}
+.list-row .r{margin-left:auto;color:var(--muted);font-size:13px;font-weight:600;text-align:right}
+
+/* evidence sheet */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(8,30,27,.55);z-index:60;display:none}
+.sheet-backdrop.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--bg);border-radius:24px 24px 0 0;max-height:86vh;overflow:auto;padding:22px 20px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;box-shadow:var(--shadow-lg)}
+.sheet.open{display:block}
+@media(min-width:760px){.sheet{left:50%;right:auto;transform:translateX(-50%);width:680px;border-radius:24px;bottom:24px;max-height:80vh}}
+.sheet h2{margin:0 40px 4px 0;font-size:22px}
+.sheet .eyebrow{padding-right:52px}
+.sheet .close{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);background:var(--surface);font-size:18px}
+.ev-item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px 16px;margin-top:10px}
+.ev-item h4{margin:0 0 4px;font-size:14.5px}
+.ev-item p{margin:0;font-size:13px;line-height:1.55;color:var(--ink-2)}
+.ev-item .src{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--teal-bright);margin-bottom:5px}
+.ev-item .points{margin-top:8px;font-size:12px;font-weight:700;color:var(--muted)}
+
+/* toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--teal);color:#fff;border-radius:999px;padding:12px 20px;font-size:13.5px;font-weight:700;z-index:80;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ---------- App shell: top bar, scrolling content, bottom nav ----------
+   The mockup pads <body> by 84px so the end of the page clears the fixed
+   bottom nav. That only helps at the very end: anywhere above it, content
+   still slides under the fixed nav (on Me at 390x844 the last line of
+   "Your pledges and actions" sat under it on first view). Here the shell is
+   exactly the viewport high, <main> is the only thing that scrolls, and the
+   bottom nav is a row of its own below it, so no content is ever under the
+   nav, on any page or scroll position. The nav keeps its safe-area padding. */
+html,body{height:100%}
+body{overflow:hidden;padding-bottom:0}
+.app-shell{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.app-shell>.topbar{position:relative;flex:none}
+.app-shell>main.wrap{flex:1 1 auto;min-height:0;width:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+.app-shell>main.wrap{padding-bottom:16px}
+
+/* bottom nav */
+.bottomnav{position:relative;flex:none;z-index:50;background:var(--surface);border-top:1px solid var(--line);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.bottomnav-in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.bottomnav a{background:none;border:0;padding:10px 2px 8px;font-size:11px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px}
+.bottomnav a .ic{font-size:19px;line-height:1}
+.bottomnav a[aria-current="page"]{color:var(--teal-bright)}
+.bottomnav a[aria-current="page"] .ic{color:var(--gold)}
+footer{max-width:1160px;margin:36px auto 0;padding:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+footer a{font-weight:700}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- SvelteKit port additions ---------- */
+/* Links that stand in for the mockup's data-goto buttons. */
+a.btn,a.dot,a.dot-label,a.evidence-btn,a.pressure,a.back-btn,a.link-btn,a.wordmark,.bottomnav a{text-decoration:none}
+a.wordmark{color:#fff;flex:none}
+a.dot{display:block}
+a.dot-label{display:inline-flex;align-items:center}
+a.evidence-btn{display:inline-flex;align-items:center}
+a.back-btn{display:inline-flex;align-items:center}
+.link-btn{background:none;border:0;font-weight:700;color:var(--teal-bright);padding:4px;min-height:36px;display:inline-flex;align-items:center}
+.link-btn.strong{font-weight:800}
+.pressure .txt{min-width:0}
+/* Provisional (< 40% coverage) and contested (a range, never a point). */
+.tag-provisional{background:var(--surface-3);color:var(--ink-2);margin-left:6px;background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(0,0,0,.06) 4px 8px)}
+.track .fill.contested{height:8px;background:repeating-linear-gradient(45deg,#84596B 0 4px,transparent 4px 8px);border-left:2px solid #84596B;border-right:2px solid #84596B;border-radius:0}
+/* Shared InstallPrompt (@azbolt/ui) reads the AZBOLT token names. */
+:root{--white:var(--surface);--size-body:13px}
+.installbar{margin-top:14px}
+.installbar:empty{display:none}
+

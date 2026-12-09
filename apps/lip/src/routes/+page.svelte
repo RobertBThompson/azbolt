@@ -1,477 +1,76 @@
 <script>
-	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
-	import Quadrant from '$lib/components/Quadrant.svelte';
-	import Sheet from '$lib/components/Sheet.svelte';
-	import { views, objects, me, activity, binLabel } from '$lib/data/fixtures.js';
-	import { loadPosition } from '$lib/storage/position.js';
+	import { ENTITIES, entityById } from '$lib/data/seed.js';
+	import { homeFeed } from '$lib/logic/feed.js';
+	import { leanWord, signed } from '$lib/logic/lean.js';
+	import { app } from '$lib/state/app.svelte.js';
+	import Compass from '$lib/components/Compass.svelte';
+	import EntityCard from '$lib/components/EntityCard.svelte';
 
-	let activeView = $state('my');
-
-	/** Position lives in localStorage, so it is read in the browser only. */
-	let mine = $state(/** @type {any} */ (null));
-	let ready = $state(false);
-
-	$effect(() => {
-		mine = loadPosition();
-		ready = true;
-	});
-
-	let coachmark = $state(true);
-	let legendOpen = $state(false);
-	let activityOpen = $state(false);
-
-	let justOnboarded = $derived($page.url.searchParams.get('welcome') === '1');
-	let view = $derived(views.find((v) => v.id === activeView) ?? views[0]);
-	let lead = $derived(activity[0]);
-
-	let meObject = $derived(
-		mine ? { ...me, position: { fiscal: mine.fiscal, social: mine.social }, coverage: 100 } : me
-	);
-
-	let plotted = $derived(
-		view.ids.map((id) => (id === 'me' ? meObject : objects.find((o) => o.id === id))).filter(Boolean)
-	);
-
-	/** Clusters hand back an array; a single marker hands back the object. */
-	function select(/** @type {any} */ hit) {
-		if (Array.isArray(hit)) return;
-		if (hit.id === 'me') return goto('/me');
-		goto(`/object/${hit.id}`);
-	}
-
-	const shapes = [
-		{ cls: 'lp', label: 'Person or candidate', note: 'Circle' },
-		{ cls: 'lc', label: 'Company', note: 'Rounded square' },
-		{ cls: 'lm', label: 'Media', note: 'Triangle' },
-		{ cls: 'lb', label: 'Bill', note: 'Teardrop' },
-		{ cls: 'ly', label: 'You', note: 'Larger, brass' }
+	const filters = [
+		{ id: 'all', label: 'My LIP' },
+		{ id: 'trending', label: 'Trending' },
+		{ id: 'Company', label: 'Companies' },
+		{ id: 'pressure', label: 'Boycott Pressure' }
 	];
+
+	let feed = $derived(homeFeed(ENTITIES, app.homeFilter));
+	const nb = entityById('northbay');
 </script>
 
-<svelte:head><title>LIP</title></svelte:head>
+<svelte:head><title>LIP — Lean In Public</title></svelte:head>
 
-<!-- Home paints its own header so the score can sit inside the gradient. -->
-<header class="hero">
-	<div class="top">
-		<span class="appmark">LIP</span>
-		<div class="utils">
-			<a class="method" href="/method">Method</a>
-			<a class="method" href="/components">Components</a>
+<section class="view active" id="view-home" aria-label="Home">
+	<div class="hero">
+		<p class="eyebrow">Your position</p>
+		{#if app.user}
+			<h1>You lean {leanWord(app.user.fiscal)} fiscal · {leanWord(app.user.social)} social.</h1>
+			<p class="lede">Fiscal {signed(app.user.fiscal)} · Social {signed(app.user.social)}, from your six answers. Your gold dot is on the compass below — only you see it.</p>
+			<a class="btn btn-gold" href="/quiz">Retake the quiz</a>
+		{:else}
+			<h1>You're not on the map yet.</h1>
+			<p class="lede">LIP won't guess where you stand. Answer six short questions and your dot appears on the compass — until then, the map shows only the companies, candidates, bills, and ideas we've measured.</p>
+			<a class="btn btn-gold" href="/quiz">Find your position — 6 questions</a>
+		{/if}
+		<div class="hero-meta">
+			<span>2 axes · Fiscal &amp; Social</span><span>Every score backed by evidence</span><span>Checked by people who disagree</span>
 		</div>
 	</div>
 
-	{#if ready && mine}
-		<div class="scoreblock">
-			<span class="kicker">Your position</span>
-			<p class="score num">
-				{mine.fiscal > 0 ? '+' : ''}{mine.fiscal.toFixed(1)}
-				<span class="slash">/</span>
-				{mine.social > 0 ? '+' : ''}{mine.social.toFixed(1)}
-			</p>
-			<p class="bins">Fiscal {binLabel(mine.fiscal)} · Social {binLabel(mine.social)}</p>
-		</div>
-	{:else if ready}
-		<div class="scoreblock">
-			<span class="kicker">Your position</span>
-			<p class="empty">You're not on the map yet.</p>
-			<a class="cta" href="/welcome">Find your position</a>
-		</div>
-	{/if}
-</header>
+	<div class="steps" aria-label="How LIP works">
+		<div class="step"><b class="num">1</b><h3>Measure</h3><p>We place companies, candidates, bills, and ideas on two axes using public evidence — votes, filings, statements, and records.</p><a class="btn btn-ghost btn-sm" href="/explore" style="margin-top:12px">Browse the map</a></div>
+		<div class="step"><b class="num">2</b><h3>Verify</h3><p>Reviewers who lean the other way check every placement. A score only stands when both sides can follow the evidence.</p><a class="btn btn-ghost btn-sm" href="/qc" style="margin-top:12px">Open the QC queue</a></div>
+		<div class="step"><b class="num">3</b><h3>Act</h3><p>When evidence clears the bar and enough people join, a boycott opens. No shortcuts, no bypass — the gate is the point.</p><a class="btn btn-ghost btn-sm" href="/act" style="margin-top:12px">See open actions</a></div>
+	</div>
 
-<div class="pad">
-	{#if justOnboarded && coachmark && mine}
-		<div class="coach">
-			<span>That brass dot is you. Everything else is measured against evidence, not against you.</span>
-			<button onclick={() => (coachmark = false)}>Got it</button>
-		</div>
-	{/if}
-
-	<div class="viewrail">
-		{#each views as v (v.id)}
-			<button class:active={v.id === activeView} onclick={() => (activeView = v.id)}>
-				{v.label}
-			</button>
+	<div class="chips" role="group" aria-label="Home feed filter">
+		{#each filters as f (f.id)}
+			<button class="chip chip-teal" type="button" aria-pressed={app.homeFilter === f.id} onclick={() => (app.homeFilter = f.id)}>{f.label}</button>
 		{/each}
 	</div>
 
-	<div class="maphead">
-		<h2>{view.title}</h2>
-		<button class="keybtn" onclick={() => (legendOpen = true)}>Key</button>
+	<div class="section-head"><h2>Where they lean</h2><span class="live">{app.user ? 'YOUR GOLD DOT IS SHOWN' : 'YOU APPEAR AFTER THE QUIZ'}</span></div>
+	<div class="compass-card">
+		<div class="compass-head">
+			<h3>The compass</h3>
+			<p>Left–right is fiscal (taxes, spending, regulation). Top–bottom is social (top = Social Left, bottom = Social Right). Tap any dot or label to open that profile. Labels sit on white pills so they stay readable on the dark map.</p>
+		</div>
+		<Compass />
 	</div>
 
-	{#key activeView}
-		<Quadrant
-			objects={plotted}
-			height={320}
-			sizeBy={activeView === 'pressure' ? 'pressure' : 'none'}
-			land={justOnboarded && activeView === 'my'}
-			onselect={select}
-		/>
-	{/key}
-
-	{#if activeView === 'pressure'}
-		<p class="lens">
-			Marker size is pressure magnitude, not political position. A bigger dot means more people are
-			acting, not that the object sits further out.
-		</p>
-	{/if}
-
-	<section class="feed">
-		<div class="feedhead">
-			<h2>What's speaking now</h2>
-			<span class="live">Live</span>
-		</div>
-
-		<!-- One item at full size, the rest behind a tap. -->
-		<a class="arow {lead.mode}" href={lead.href}>
-			<span class="txt">
-				<b>{lead.title}</b>
-				<span class="detail">{lead.detail}</span>
-			</span>
-			{#if lead.badge}<span class="mv">{lead.badge}</span>{/if}
+	{#if nb?.pressure}
+		<div class="section-head"><h2>What's speaking now</h2><span class="live">● LIVE</span></div>
+		<a class="pressure" href="/entity/{nb.id}">
+			<div class="txt"><h3>{nb.name} — two active pressures</h3><p>Pressure from Left {nb.pressure.left} · Pressure from Right {nb.pressure.right} · Evidence · {nb.evidence} sources, all open on the profile</p></div>
+			<span class="open">OPEN →</span>
 		</a>
+	{/if}
 
-		<button class="more" onclick={() => (activityOpen = true)}>
-			See all {activity.length} items
-		</button>
-	</section>
-</div>
-
-<Sheet open={legendOpen} title="Map key" onclose={() => (legendOpen = false)}>
-	<ul class="keylist">
-		{#each shapes as s (s.cls)}
-			<li><i class={s.cls}></i><b>{s.label}</b><span>{s.note}</span></li>
-		{/each}
-	</ul>
-	<p class="note">
-		Shape carries the type of object, never colour on its own. Only Expressed Position is plotted
-		here — support and pressure are not positions, so they get no coordinate.
-	</p>
-</Sheet>
-
-<Sheet open={activityOpen} title="What's speaking now" onclose={() => (activityOpen = false)}>
-	<div class="sheetfeed">
-		{#each activity as row (row.title)}
-			<a class="arow {row.mode}" href={row.href}>
-				<span class="txt">
-					<b>{row.title}</b>
-					<span class="detail">{row.detail}</span>
-				</span>
-				{#if row.badge}<span class="mv">{row.badge}</span>{/if}
-			</a>
+	<div class="section-head"><h2>Measured this week</h2><a href="/explore">See all →</a></div>
+	<div class="grid cols2">
+		{#each feed as en (en.id)}
+			<EntityCard {en} />
+		{:else}
+			<div class="empty">Nothing in this feed yet.</div>
 		{/each}
 	</div>
-</Sheet>
-
-<style>
-	.hero {
-		padding: 16px 18px 20px;
-		background: var(--header);
-		box-shadow: 0 6px 24px rgba(15, 74, 77, 0.3);
-	}
-	.top {
-		display: flex;
-		align-items: center;
-	}
-	.appmark {
-		font-family: var(--font-serif);
-		font-size: 27px;
-		font-weight: 600;
-		letter-spacing: 0.14em;
-		color: #fff;
-	}
-	.utils {
-		margin-left: auto;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-	}
-	.method {
-		min-height: 34px;
-		display: inline-flex;
-		align-items: center;
-		font-size: var(--size-label);
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--on-teal);
-		text-decoration: none;
-	}
-	.scoreblock {
-		margin-top: 12px;
-	}
-	.kicker {
-		font: 700 var(--size-label) / 1 var(--font-sans);
-		letter-spacing: 0.18em;
-		text-transform: uppercase;
-		color: var(--on-teal-dim);
-	}
-	/* The number is the product, so it gets the display size. */
-	.score {
-		font-family: var(--font-serif);
-		font-size: var(--size-display);
-		font-weight: 600;
-		line-height: 1;
-		color: #fff;
-		margin: 8px 0 0;
-	}
-	.slash {
-		color: rgba(255, 255, 255, 0.45);
-	}
-	.bins {
-		font-size: var(--size-small);
-		color: var(--on-teal);
-		margin: 8px 0 0;
-	}
-	.empty {
-		font-family: var(--font-serif);
-		font-size: 26px;
-		color: #fff;
-		margin: 8px 0 14px;
-	}
-	.cta {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-height: var(--tap-min);
-		padding: 0 22px;
-		border-radius: 24px;
-		background: linear-gradient(160deg, var(--app-accent), var(--app-accent-strong));
-		color: #fff;
-		font-weight: 700;
-		text-decoration: none;
-		box-shadow: 0 6px 16px rgba(192, 125, 31, 0.36);
-	}
-
-	.pad {
-		padding: 16px;
-		display: flex;
-		flex-direction: column;
-		gap: 16px;
-	}
-
-	.coach {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 14px 16px;
-		border-left: 5px solid var(--app-accent);
-		border-radius: var(--radius-sm);
-		background: var(--app-accent-tint);
-		font-size: var(--size-small);
-		line-height: 1.5;
-	}
-	.coach button {
-		margin-left: auto;
-		flex: none;
-		padding: 0 16px;
-		border: 0;
-		border-radius: var(--radius-sm);
-		background: var(--white);
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		box-shadow: var(--shadow-sm);
-	}
-
-	.viewrail {
-		display: flex;
-		gap: 8px;
-		overflow-x: auto;
-		scrollbar-width: none;
-		margin: 0 -16px;
-		padding: 0 16px 2px;
-	}
-	.viewrail::-webkit-scrollbar {
-		display: none;
-	}
-	.viewrail button {
-		white-space: nowrap;
-		padding: 0 20px;
-		border: 0;
-		border-radius: 24px;
-		background: var(--white);
-		color: #3d4a48;
-		font: 600 var(--size-small) var(--font-sans);
-		box-shadow: var(--shadow-sm);
-	}
-	.viewrail button.active {
-		background: linear-gradient(160deg, var(--app-accent), var(--app-accent-strong));
-		color: #fff;
-		font-weight: 700;
-		box-shadow: 0 6px 14px rgba(192, 125, 31, 0.34);
-	}
-
-	.maphead {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-	.maphead h2 {
-		font-size: var(--size-title);
-	}
-	.keybtn {
-		flex: none;
-		padding: 0 18px;
-		border: 0;
-		border-radius: 24px;
-		background: var(--white);
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--teal-900);
-		box-shadow: var(--shadow-sm);
-	}
-	.lens {
-		font-size: var(--size-small);
-		line-height: 1.55;
-		color: var(--muted);
-		border-left: 4px solid var(--line-strong);
-		padding: 8px 12px;
-		margin: 0;
-	}
-
-	.feed {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	.feedhead {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-	}
-	.feedhead h2 {
-		font-size: var(--size-title);
-	}
-	.live {
-		font: 700 var(--size-label) var(--font-sans);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--teal-500);
-	}
-
-	/* Mode treatments: plain card / left rule + tint / full inversion.
-	   Structural, never a hue. */
-	.arow {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 18px;
-		border-radius: var(--radius);
-		text-decoration: none;
-		min-height: var(--tap-min);
-	}
-	.arow .txt {
-		flex: 1;
-	}
-	.arow b {
-		display: block;
-		font-size: var(--size-body);
-		font-weight: 600;
-		line-height: 1.35;
-	}
-	.arow .detail {
-		display: block;
-		font-size: var(--size-small);
-		margin-top: 4px;
-	}
-	.measure {
-		background: var(--white);
-		box-shadow: var(--shadow-sm);
-		color: var(--ink);
-	}
-	.measure .detail {
-		color: var(--muted);
-	}
-	.verify {
-		background: var(--white);
-		border-left: 5px solid var(--teal-500);
-		box-shadow: var(--shadow-sm);
-		color: var(--ink);
-	}
-	.verify .detail {
-		color: var(--muted);
-	}
-	.act {
-		background: linear-gradient(145deg, #11373a, #081f22);
-		box-shadow: 0 10px 24px rgba(8, 31, 34, 0.32);
-		color: #fff;
-	}
-	.act .detail {
-		color: #96b3b0;
-	}
-	.mv {
-		flex: none;
-		font: 700 var(--size-small) var(--font-sans);
-		letter-spacing: 0.1em;
-		color: var(--app-accent-text);
-	}
-	/* The reserved colour appears on the live-boycott row and JOIN only. */
-	.act .mv {
-		color: var(--act-accent-2);
-	}
-
-	.more {
-		border: 0;
-		border-radius: var(--radius);
-		background: none;
-		border: 1.5px solid var(--line);
-		font: 700 var(--size-small) var(--font-sans);
-		color: var(--teal-900);
-	}
-
-	.keylist {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.keylist li {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		min-height: var(--tap-min);
-		border-bottom: 1px solid var(--line);
-	}
-	.keylist b {
-		flex: 1;
-		font-size: var(--size-body);
-		font-weight: 600;
-	}
-	.keylist span {
-		font-size: var(--size-small);
-		color: var(--muted);
-	}
-	.keylist i {
-		width: 18px;
-		height: 18px;
-		flex: none;
-		background: var(--app-accent);
-		display: block;
-	}
-	.lp {
-		border-radius: 50%;
-	}
-	.lc {
-		border-radius: 5px;
-	}
-	.lm {
-		clip-path: polygon(50% 4%, 97% 94%, 3% 94%);
-	}
-	.lb {
-		border-radius: 50% 0 50% 50%;
-		rotate: -45deg;
-	}
-	.ly {
-		border-radius: 50%;
-		box-shadow: 0 0 0 4px var(--app-accent-tint);
-	}
-
-	.sheetfeed {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-</style>
+</section>
