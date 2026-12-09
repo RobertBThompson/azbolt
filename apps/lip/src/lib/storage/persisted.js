@@ -1,14 +1,14 @@
 /**
  * What LIP keeps in this browser between visits: your quiz position, saved
- * entities, QC verdicts and Act participation. Private by default — nothing
- * here is sent anywhere.
+ * entities, QC verdicts, Act pledges and Act participation. Private by
+ * default — nothing here is sent anywhere.
  *
  * Everything read back is re-validated, so a half-written or hand-edited
  * value cannot place a dot, record a bogus verdict, or join a campaign
- * whose gate is closed.
+ * whose gate is closed. A stored pledge never becomes a join.
  */
 import { VERDICTS } from '../data/seed.js';
-import { campaignGate } from '../logic/gate.js';
+import { revalidateAct } from '../logic/gate.js';
 
 export const STORAGE_KEY = 'lip.state.v2';
 
@@ -17,12 +17,13 @@ export const STORAGE_KEY = 'lip.state.v2';
  * @property {{ fiscal: number, social: number } | null} user
  * @property {Record<string, boolean>} saved
  * @property {Record<string, string>} verdicts   QC item index → verdict
+ * @property {Record<string, boolean>} pledged   campaign index → true (non-binding)
  * @property {Record<string, boolean>} joined    campaign index → true
  */
 
 /** @returns {Persisted} */
 export function emptyPersisted() {
-	return { user: null, saved: {}, verdicts: {}, joined: {} };
+	return { user: null, saved: {}, verdicts: {}, pledged: {}, joined: {} };
 }
 
 /**
@@ -48,12 +49,13 @@ export function sanitize(raw, ctx) {
 			if (Number.isInteger(i) && i >= 0 && i < ctx.qcCount && /** @type {readonly string[]} */ (VERDICTS).includes(v)) out.verdicts[k] = v;
 		}
 	}
-	if (r.joined && typeof r.joined === 'object') {
-		for (const k of Object.keys(r.joined)) {
-			const cp = ctx.campaigns[Number(k)];
-			if (r.joined[k] === true && cp && campaignGate(cp).open) out.joined[k] = true;
-		}
-	}
+	const act = revalidateAct(
+		r.pledged && typeof r.pledged === 'object' ? r.pledged : {},
+		r.joined && typeof r.joined === 'object' ? r.joined : {},
+		ctx.campaigns
+	);
+	out.pledged = act.pledged;
+	out.joined = act.joined;
 	return out;
 }
 

@@ -1,15 +1,15 @@
 /**
  * LIP app state — the mockup's `state` object as Svelte 5 runes.
  * Seeded from the mockup: no user, nothing saved, no verdicts, nothing
- * joined, quiz at question 1.
+ * pledged or joined, quiz at question 1.
  *
- * user / saved / verdicts / joined persist in this browser only (see
- * storage/persisted.js). Quiz progress, filters, search and Debate
+ * user / saved / verdicts / pledged / joined persist in this browser only
+ * (see storage/persisted.js). Quiz progress, filters, search and Debate
  * replies are in-memory, as in the mockup.
  */
 import { ENTITIES, QC_ITEMS, CAMPAIGNS, QUESTIONS } from '$lib/data/seed.js';
 import { scoreQuiz } from '$lib/logic/quiz.js';
-import { toggleJoin } from '$lib/logic/gate.js';
+import { toggleJoin, togglePledge } from '$lib/logic/gate.js';
 import { sanitize, readRaw, writeRaw } from '$lib/storage/persisted.js';
 
 const ctx = { entityIds: ENTITIES.map((e) => e.id), qcCount: QC_ITEMS.length, campaigns: CAMPAIGNS };
@@ -21,6 +21,8 @@ class LipState {
 	saved = $state({});
 	/** @type {Record<string, string>} */
 	verdicts = $state({});
+	/** @type {Record<string, boolean>} */
+	pledged = $state({});
 	/** @type {Record<string, boolean>} */
 	joined = $state({});
 	quizStep = $state(0);
@@ -40,6 +42,7 @@ class LipState {
 		this.user = p.user;
 		this.saved = p.saved;
 		this.verdicts = p.verdicts;
+		this.pledged = p.pledged;
 		this.joined = p.joined;
 		this.hydrated = true;
 	}
@@ -50,6 +53,7 @@ class LipState {
 			user: this.user ? { ...this.user } : null,
 			saved: { ...this.saved },
 			verdicts: { ...this.verdicts },
+			pledged: { ...this.pledged },
 			joined: { ...this.joined }
 		});
 	}
@@ -72,9 +76,23 @@ class LipState {
 
 	/** Join or leave. Joining a closed gate does nothing. @param {number} index @returns {boolean} now joined */
 	toggleJoin(index) {
-		this.joined = toggleJoin(this.joined, index, CAMPAIGNS);
+		this.joined = toggleJoin(this.joined, index, CAMPAIGNS, this.pledged);
 		this.persist();
 		return !!this.joined[String(index)];
+	}
+
+	/**
+	 * Pledge or withdraw. Never joins. @param {number} index
+	 * @returns {'pledged' | 'withdrawn' | 'kept'}
+	 */
+	togglePledge(index) {
+		const key = String(index);
+		const was = this.pledged[key] === true;
+		const next = togglePledge(this.pledged, index, CAMPAIGNS, this.joined);
+		if (next === this.pledged) return 'kept';
+		this.pledged = next;
+		this.persist();
+		return was ? 'withdrawn' : 'pledged';
 	}
 
 	/** @param {number} option */

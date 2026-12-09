@@ -6,8 +6,11 @@ const ctx = { entityIds: ENTITIES.map((e) => e.id), qcCount: QC_ITEMS.length, ca
 
 describe('sanitize', () => {
 	it('keeps valid state', () => {
-		const v = { user: { fiscal: -12, social: 4 }, saved: { northbay: true }, verdicts: { 1: 'Too far' }, joined: { 0: true } };
+		const v = { user: { fiscal: -12, social: 4 }, saved: { northbay: true }, verdicts: { 1: 'Too far' }, pledged: { 1: true }, joined: { 0: true } };
 		expect(sanitize(v, ctx)).toEqual(v);
+	});
+	it('older saved state without pledges gets an empty pledge list', () => {
+		expect(sanitize({ joined: { 0: true } }, ctx).pledged).toEqual({});
 	});
 	it('drops a malformed user, so no dot is assumed', () => {
 		expect(sanitize({ user: { fiscal: 'x', social: 1 } }, ctx).user).toBeNull();
@@ -20,6 +23,11 @@ describe('sanitize', () => {
 	});
 	it('cannot join a closed campaign through storage', () => {
 		expect(sanitize({ joined: { 1: true } }, ctx).joined).toEqual({});
+	});
+	it('keeps a pledge on a closed campaign, and the pledge does not join it', () => {
+		const s = sanitize({ pledged: { 1: true } }, ctx);
+		expect(s.pledged).toEqual({ 1: true });
+		expect(s.joined).toEqual({});
 	});
 	it('survives garbage', () => {
 		expect(sanitize('nope', ctx)).toEqual(emptyPersisted());
