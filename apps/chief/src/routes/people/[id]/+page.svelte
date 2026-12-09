@@ -12,6 +12,7 @@
 	 * blocked). Sphere chips that used to be local-only are stored too.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { Alert, Btn, ConfirmDelete, Field, Icon, Level, LevelPicker, Note, PageHead, Row, SectionHead, StateSwitch } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { goto } from '$app/navigation';
@@ -364,7 +365,7 @@
 
 				<SectionHead label="Open tasks" t="warm" count={theirTasks.length} action={{ href: taskHref, label: '+ Add', aria: 'Add a task for this person' }} />
 				{#each theirTasks as t (t.id)}
-					<Row t="warm" href={withNext(`/work/tasks/${t.id}`, `/people/${person.id}?side=associate`)} title={t.name} meta={t.when} trailing="›" />
+					<Row t="warm" href={withNext(`/work/tasks/${t.id}`, `/people/${person.id}?side=associate`)} title={t.name} meta={showDays(t.when)} trailing="›" />
 				{:else}
 					<Note>No open tasks with {display}.</Note>
 				{/each}

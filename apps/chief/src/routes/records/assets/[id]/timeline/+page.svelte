@@ -5,6 +5,7 @@
 	 * same events, across every asset, are the Activity feed.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { PageHead, Row, Btn, Blank } from '$lib/kit';
 	import { page } from '$app/stores';
 	import { events } from '$lib/assets.js';
@@ -21,7 +22,7 @@
 <Screen back="/records/assets/{id}" nav={false}>
 	<PageHead eyebrow={a.name} title="Timeline" />
 	{#each history as h (h.key)}
-		<Row t="warm" title={h.line || h.type} meta={h.when} />
+		<Row t="warm" title={h.line || h.type} meta={showDays(h.when)} />
 	{:else}
 		<Blank>Nothing recorded yet.</Blank>
 	{/each}

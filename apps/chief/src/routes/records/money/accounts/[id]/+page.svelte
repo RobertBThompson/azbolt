@@ -33,6 +33,7 @@
 	import { status } from '$lib/state.svelte.js';
 	import { addValuation, listFor, removeAsset, removeCash, listCashEntries } from '$lib/live.js';
 	import { isLastMoneyAccount, LAST_MONEY_MESSAGE } from '$lib/foundations.js';
+	import { formatDay } from '$lib/dates.js';
 	import {
 		accountFlow,
 		accountIn,
@@ -148,7 +149,7 @@
 	/** @param {{ amount?: number, amount_cents?: number, as_of?: string }} v */
 	function valLine(v) {
 		const n = typeof v.amount === 'number' ? v.amount : (v.amount_cents ?? 0) / 100;
-		const day = v.as_of ? String(v.as_of).slice(0, 10) : '';
+		const day = v.as_of ? formatDay(String(v.as_of).slice(0, 10)) : '';
 		return `${money(n)}${day ? ` · ${day}` : ''}`;
 	}
 </script>

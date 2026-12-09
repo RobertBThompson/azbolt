@@ -27,5 +27,5 @@
 		has not started, so the button below does nothing.
 	</Note>
 	<Btn t="alert" label="Delete this account" disabled />
-	<Btn href="/settings/account/data" primary={false} label="Cancel" />
+	<Btn href="/settings/account" primary={false} label="Cancel" />
 </Screen>

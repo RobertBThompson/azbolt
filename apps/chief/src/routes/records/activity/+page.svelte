@@ -11,6 +11,7 @@
 	 */
 	import { status } from '$lib/state.svelte.js';
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { Filter, Row, Btn, SourceNote, Blank } from '$lib/kit';
 	import { EVENT_TYPES, events } from '$lib/assets.js';
 
@@ -37,8 +38,8 @@
 			t="warm"
 			href="/records/assets/{e.asset}"
 			title={e.line || `${e.type} · ${e.name}`}
-			meta={e.when}
-			trailing={e.when}
+			meta={showDays(e.when)}
+			trailing={showDays(e.when)}
 		/>
 	{:else}
 		<Blank>Nothing of that kind has happened yet.</Blank>

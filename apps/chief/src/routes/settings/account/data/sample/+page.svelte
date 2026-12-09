@@ -53,7 +53,7 @@
 
 <svelte:head><title>Load sample data · Chief</title></svelte:head>
 
-<Screen back="/settings/account/data" nav={false}>
+<Screen back="/settings" nav={false}>
 	<Banner
 		t="ai"
 		title="Load sample data"

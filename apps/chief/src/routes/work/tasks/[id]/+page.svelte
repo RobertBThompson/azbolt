@@ -25,6 +25,7 @@
 	import { parseEffect } from '$lib/valuelog.js';
 	import { untrack } from 'svelte';
 	import { dirtyKeys, formOf, reconcile, taskPatch } from '$lib/taskform.js';
+	import { formatDay, showDays } from '$lib/dates.js';
 	import Effect from './Effect.svelte';
 	import { activeAssets, assetOf, currentBook } from '$lib/assets.js';
 	import {
@@ -141,13 +142,9 @@
 	const stateLabel = $derived(TASK_STATES[at]?.label ?? 'Now');
 	const dueLabel = $derived(
 		due
-			? new Date(
-					Number(due.slice(0, 4)),
-					Number(due.slice(5, 7)) - 1,
-					Number(due.slice(8, 10))
-				).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+			? formatDay(due)
 			: task.when && task.when !== 'No date yet'
-				? task.when
+				? showDays(task.when)
 				: 'No date yet'
 	);
 	const whoHref = $derived(to.who ?? '');

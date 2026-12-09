@@ -2453,10 +2453,13 @@ export async function addClaim(asset, f) {
  */
 export async function listFor(collection, field, id) {
 	if (!isLive()) return [];
-	const safe = String(id).replace(/"/g, '');
+	// The field is a name written in the code, never typed by a person; the
+	// value goes through pb.filter(), which quotes and escapes it.
+	const fieldName = String(field);
+	if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(fieldName)) throw new Error('Not a field name: ' + fieldName);
 	try {
 		return await pb.collection(collection).getFullList({
-			filter: `${field}="${safe}"`,
+			filter: pb.filter(fieldName + ' = {:id}', { id: String(id) }),
 			sort: '-created',
 			// Two screens asking at once must not cancel each other.
 			requestKey: null

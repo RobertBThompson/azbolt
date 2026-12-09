@@ -6,6 +6,7 @@
 	 * the task it came from.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { Banner, Row, Btn } from '$lib/kit';
 	import { TASKS } from '$lib/data.js';
 
@@ -20,7 +21,7 @@
 
 <Screen back="/work/calendar" nav={false}>
 	<Banner t="cool" title={c.name} meta={c.kind} />
-	<Row t="cool" title="When" meta={c.when} trailing="›" />
+	<Row t="cool" title="When" meta={showDays(c.when)} trailing="›" />
 	<Row t="cool" title="Calendar" meta={c.calendar} trailing="›" />
 	{#if task}
 		<Row t="cool" href="/work/tasks/{c.task}" title="Linked task" meta={task.name} trailing="↗" />

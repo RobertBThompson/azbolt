@@ -27,6 +27,11 @@ export default {
 			kit: { spa: true, adapterFallback: '200.html' },
 			workbox: {
 				globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+				// The Game's pictures (static/game, about 2 MB) are left out of the
+				// offline precache, so installing Chief does not download them. They
+				// load when the Game is opened, and the runtime image cache keeps
+				// them afterwards (audit, 9 Dec 2026).
+				globIgnores: ['**/game/**'],
 				// PocketBase's API and its admin are never the app shell.
 				navigateFallbackDenylist: [/^\/api\//, /^\/_\//],
 				// Chief talks to PocketBase, not Supabase: the shared Supabase

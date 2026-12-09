@@ -5,6 +5,7 @@
 	 */
 	import { orgChoices } from '$lib/org-options.js';
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import {
 		Alert,
 		Banner,
@@ -143,7 +144,7 @@
 				trailing="›"
 			/>
 			{#each tasks as t (t.id)}
-				<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/work/rules/${id}`)} title={t.name} meta={t.when} trailing="›" />
+				<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/work/rules/${id}`)} title={t.name} meta={showDays(t.when)} trailing="›" />
 			{:else}
 				<Note>No open tasks yet. Add one to start the work.</Note>
 			{/each}

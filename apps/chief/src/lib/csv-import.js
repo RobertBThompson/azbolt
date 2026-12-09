@@ -8,8 +8,8 @@
  * page reads the files and talks to PocketBase, this file turns text into
  * validated rows and, with the two functions it is handed, into records.
  *
- * To remove the feature later: delete this file, csv-import.test.js,
- * routes/import/, ImportLink.svelte, and its one line on the home page.
+ * The older importer (/import) was removed on 9 Dec 2026. This file stays:
+ * the bulk import and bulk edits under Settings read CSV with it.
  */
 
 import { ORG_TYPES, KIND_OF_CODE } from './orgtypes.js';

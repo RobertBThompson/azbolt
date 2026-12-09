@@ -18,6 +18,7 @@
 	 * are never set by hand, so the word cannot outlive the evidence.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import {
 		PageHead,
 		Chips,
@@ -385,7 +386,7 @@
 	<section class="blk">
 		<SectionHead label="Timeline" t="warm" count={history.length} action={history.length > 3 ? { href: `/records/assets/${id}/timeline`, label: 'See all' } : null} />
 		{#each history.slice(0, 3) as h (h.key)}
-			<Row t="warm" title={h.line || h.type} meta={h.when} />
+			<Row t="warm" title={h.line || h.type} meta={showDays(h.when)} />
 		{:else}
 			<Blank>Nothing recorded yet.</Blank>
 		{/each}

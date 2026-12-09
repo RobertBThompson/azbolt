@@ -17,6 +17,7 @@
 	 * from about 1360px all three show, DASH in the summary column.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { Banner, Blank, Btn, Row, SectionHead, SourceNote, Stats } from '$lib/kit';
 	import { currentBook, dayLabel, inSentence, money, short, valueWithUnit } from '$lib/assets.js';
 	import { dashboard, runwayText } from '$lib/dash.js';
@@ -265,7 +266,7 @@
 			]}
 		/>
 		{#each dash.tasks.now.slice(0, 3) as t (t.id)}
-			<Row t="warm" href="/work/tasks/{t.id}" title={t.name} meta={t.when} trailing="›" />
+			<Row t="warm" href="/work/tasks/{t.id}" title={t.name} meta={showDays(t.when)} trailing="›" />
 		{/each}
 		{#each dash.tasks.waiting.slice(0, 3) as t (t.id)}
 			<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta={waitingLine(t)} trailing="›" />

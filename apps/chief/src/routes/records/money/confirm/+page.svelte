@@ -15,6 +15,7 @@
 	import { goto } from '$app/navigation';
 	import { crumbLabel, returnTo } from '$lib/nav.js';
 	import { todayISO } from '$lib/input.js';
+	import { formatDay } from '$lib/dates.js';
 	import { status } from '$lib/state.svelte.js';
 	import { addCash } from '$lib/live.js';
 	import {
@@ -157,7 +158,7 @@
 		/>
 		<Btn t="warm" href={amountHref} label="Enter the amount" />
 	{:else}
-		<Banner t="warm" title={sentence} meta="{frequency || 'How often: not chosen'} · {date.toLowerCase()}. Change any part below." />
+		<Banner t="warm" title={sentence} meta="{frequency || 'How often: not chosen'} · {formatDay(date)}. Change any part below." />
 		<Select label="Kind" options={kindOpts} bind:value={kind} placeholder="Choose the kind of payment" required />
 		<Select label={accountLabel} options={accounts} bind:value={account} />
 		<Select label="Whose budget" options={orgs} bind:value={org} />

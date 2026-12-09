@@ -14,6 +14,7 @@
 	import { page } from '$app/stores';
 	import { deleteRules, saveRule } from '$lib/live.js';
 	import { status } from '$lib/state.svelte.js';
+	import { formatDay } from '$lib/dates.js';
 	import RuleForm from '../RuleForm.svelte';
 
 	/** @type {{ data: import('./$types').PageData }} */
@@ -70,7 +71,7 @@
 		<Banner
 			t="ai"
 			title="“{mine.keyword}”"
-			meta={`${off ? 'Off' : 'On'} · ${mine.uses ? `accepted ${mine.uses} time${mine.uses === 1 ? '' : 's'}${mine.lastUsed ? `, last ${mine.lastUsed}` : ''}` : 'not used yet'}`}
+			meta={`${off ? 'Off' : 'On'} · ${mine.uses ? `accepted ${mine.uses} time${mine.uses === 1 ? '' : 's'}${mine.lastUsed ? `, last ${formatDay(mine.lastUsed)}` : ''}` : 'not used yet'}`}
 		/>
 		<RuleForm bind:keyword bind:org bind:people bind:assets />
 		<Btn t="ai" label={busy ? 'Saving…' : 'Save rule'} onclick={save} disabled={busy} />
