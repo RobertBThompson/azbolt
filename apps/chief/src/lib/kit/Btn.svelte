@@ -7,7 +7,8 @@
 	 *   href?: string|null,
 	 *   onclick?: (() => void)|null,
 	 *   type?: 'button'|'submit',
-	 *   disabled?: boolean
+	 *   disabled?: boolean,
+	 *   danger?: boolean
 	 * }}
 	 */
 	let {
@@ -17,7 +18,8 @@
 		href = null,
 		onclick = null,
 		type = 'button',
-		disabled = false
+		disabled = false,
+		danger = false
 	} = $props();
 	import { tone } from './tone.js';
 	import { getContext, untrack } from 'svelte';
@@ -40,13 +42,13 @@
 </script>
 
 {#if href}
-	<a class="btn" class:primary={filled} class:soft {href} style="--t-ink:{c.ink}">{label}</a>
+	<a class="btn" class:primary={filled} class:soft class:danger {href} style="--t-ink:{c.ink}">{label}</a>
 {:else if type === 'submit'}
-	<button type="submit" class="btn" class:primary {onclick} {disabled} style="--t-ink:{c.ink}"
+	<button type="submit" class="btn" class:primary class:danger {onclick} {disabled} style="--t-ink:{c.ink}"
 		>{label}</button
 	>
 {:else}
-	<button type="button" class="btn" class:primary {onclick} {disabled} style="--t-ink:{c.ink}"
+	<button type="button" class="btn" class:primary class:danger {onclick} {disabled} style="--t-ink:{c.ink}"
 		>{label}</button
 	>
 {/if}
@@ -95,6 +97,14 @@
 	.btn.soft {
 		border: 1.5px solid var(--t-ink);
 		color: var(--t-ink);
+		font-weight: 700;
+	}
+	/* The first step of something that removes or ends a record: outlined in
+	   rust, so it reads as destructive before it is armed (and matches the
+	   filled rust button that follows). */
+	.btn.danger {
+		border: 1.5px solid var(--tone-alert);
+		color: var(--tone-alert);
 		font-weight: 700;
 	}
 	.btn:focus-visible {

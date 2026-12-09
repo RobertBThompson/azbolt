@@ -82,7 +82,7 @@
 		{#each Object.entries(PLACEMENT_RULES) as [id, r] (id)}
 			<Row t="ai" href="/jot/rules/{id}" title={r.name} meta={r.meta} trailing="On" />
 		{/each}
-		<Btn primary={false} label="Delete all learned rules" />
+		<Btn primary={false} danger label="Delete all learned rules" />
 	{/if}
 	<SourceNote source={status.source} />
 </Screen>

@@ -1,5 +1,6 @@
 import { createPocketBase, pocketBaseReachable } from '@azbolt/lib/pocketbase';
 import { PEOPLE, ORGS } from './data.js';
+import { cleanLines } from './notes.js';
 import {
 	linkFromRow,
 	orgFromRow,
@@ -387,3 +388,27 @@ export const deleteRow = (collection, id) => pb.collection(collection).delete(id
 
 /** The id every new row is owned by. */
 export const myId = () => ownerId();
+
+/* ── Notes (wave 29) ────────────────────────────────────────────────── */
+
+/** @param {Record<string, any>} row */
+const notesRow = (row) => ({ id: String(row.id), lines: cleanLines(row.lines) });
+
+/**
+ * The signed-in account's one notes row, over PocketBase. A 404 means the
+ * server has no notes collection yet (wave 29 not applied); notes.js
+ * reads that as 'unavailable' and the device keeps them meanwhile.
+ * @type {import('./notes.js').NotesApi}
+ */
+export const notesApi = {
+	async get() {
+		const page = await pb.collection('notes').getList(1, 1, { sort: 'created', requestKey: null });
+		return page.items[0] ? notesRow(page.items[0]) : null;
+	},
+	async create(lines) {
+		return notesRow(await pb.collection('notes').create({ owner: ownerId(), lines }, { requestKey: null }));
+	},
+	async update(id, lines) {
+		return notesRow(await pb.collection('notes').update(id, { lines }, { requestKey: null }));
+	}
+};

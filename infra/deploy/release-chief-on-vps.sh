@@ -12,6 +12,8 @@
 #      admin screen; a "deleted_people" one would delete People on the next
 #      start). Set aside, never deleted: they go to set_aside/<time>/.
 #   3. copies the repo's migrations and hooks beside PocketBase
+#   3b. copies infra/caddy/chief.caddy to /etc/caddy/azbolt/ and reloads Caddy
+#      (only if it changed and validates; otherwise the old file is put back)
 #   4. backs up pb_data, restarts PocketBase (it applies any migration not
 #      yet run) and waits for it to answer (restart-chief-pb.sh)
 #   5. lists the last migrations the database has run
@@ -43,6 +45,28 @@ done
 echo "==> 3. copying migrations and hooks"
 cp "$REPO_DIR"/infra/pocketbase/pb_migrations/*.js "$PB_ROOT/pb_migrations/"
 cp "$REPO_DIR"/infra/pocketbase/pb_hooks/*.js "$PB_ROOT/pb_hooks/"
+
+echo "==> 3b. updating Caddy (security headers, admin door)"
+CADDY_SRC="$REPO_DIR/infra/caddy/chief.caddy"
+CADDY_DST=/etc/caddy/azbolt/chief.caddy
+if [ -f "$CADDY_SRC" ] && [ -d "$(dirname "$CADDY_DST")" ]; then
+	if cmp -s "$CADDY_SRC" "$CADDY_DST"; then
+		echo "    unchanged"
+	else
+		[ -f "$CADDY_DST" ] && cp "$CADDY_DST" "$CADDY_DST.bak-$STAMP"
+		cp "$CADDY_SRC" "$CADDY_DST"
+		if caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+			systemctl reload caddy
+			echo "    updated and reloaded"
+		else
+			echo "    !! new Caddy file failed validation; putting the old one back"
+			[ -f "$CADDY_DST.bak-$STAMP" ] && cp "$CADDY_DST.bak-$STAMP" "$CADDY_DST"
+			caddy validate --config /etc/caddy/Caddyfile || true
+		fi
+	fi
+else
+	echo "    skipped ($CADDY_DST not found)"
+fi
 
 echo "==> 4. backing up and restarting PocketBase"
 bash "$REPO_DIR/infra/deploy/restart-chief-pb.sh"

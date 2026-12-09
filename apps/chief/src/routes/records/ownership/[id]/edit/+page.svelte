@@ -129,10 +129,10 @@
 		{/if}
 		{#if ending}
 			<Field label="Ends on (blank for today)" type="date" hint="Leave blank to end it today." bind:value={ended} />
-			<Btn primary={false} label="End this link" onclick={end} disabled={busy} />
+			<Btn primary={false} danger label="End this link" onclick={end} disabled={busy} />
 			<Note>It stays in the records as history. From that day on it holds nothing, so its share is free for someone else; until then it still counts.</Note>
 		{:else}
-			<Btn primary={false} label="End this link…" onclick={() => (ending = true)} disabled={busy} />
+			<Btn primary={false} danger label="End this link…" onclick={() => (ending = true)} disabled={busy} />
 		{/if}
 		{#if problem}<Alert title="Not saved" meta={problem} />{/if}
 	{:else}

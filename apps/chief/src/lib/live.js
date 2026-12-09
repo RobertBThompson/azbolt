@@ -156,6 +156,23 @@ const authRefused = (e) => e?.status === 401 || e?.status === 403;
 /** The token is checked with the server once per page load. */
 let sessionChecked = false;
 
+// A session lasts 7 days (wave 30). It is renewed when the app opens (in load)
+// and again when the app comes back to the front after a few hours, so a
+// window left open for days is not signed out under someone who is using it.
+const RENEW_AFTER_MS = 6 * 60 * 60 * 1000;
+let renewedAt = Date.now();
+if (typeof document !== 'undefined') {
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState !== 'visible' || !pb.authStore.isValid) return;
+		if (Date.now() - renewedAt < RENEW_AFTER_MS) return;
+		renewedAt = Date.now();
+		pb.collection('users')
+			.authRefresh()
+			// Offline or a hiccup: the next return to the app tries again.
+			.catch(() => (renewedAt = 0));
+	});
+}
+
 /** Try again after a problem: ask the server afresh. */
 export function retryLoad() {
 	forgetBackend();
@@ -176,9 +193,10 @@ async function load() {
 	if (!pb.authStore.isValid) return endSession();
 	if (!sessionChecked) {
 		try {
-			// Confirms the account still exists and renews the 30-day token.
+			// Confirms the account still exists and renews the 7-day token (wave 30).
 			await pb.collection('users').authRefresh();
 			sessionChecked = true;
+			renewedAt = Date.now();
 		} catch (/** @type {any} */ e) {
 			if (authRefused(e) || e?.status === 404) return endSession();
 			return unreachable();

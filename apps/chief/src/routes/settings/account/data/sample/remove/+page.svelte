@@ -89,7 +89,7 @@
 			Sample records you have changed since loading, and ones your own records point at, stay. Spheres the sample gave your
 			own organizations are taken off again.
 		</Note>
-		<Btn label="Remove sample data" onclick={() => (confirming = true)} />
+		<Btn t="alert" label="Remove sample data" onclick={() => (confirming = true)} />
 	{/if}
 	{#if problem}<Alert title="Not removed" meta={problem} />{/if}
 </Screen>

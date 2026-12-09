@@ -28,15 +28,11 @@
 	let busy = $state(false);
 	let problem = $state('');
 
-	$effect(() => {
-		if (!moveTo && destOpts[0]) moveTo = destOpts[0].value;
-	});
-
 	async function confirm() {
 		problem = '';
 		if (money) return;
 		if (inIt.length && !moveTo) {
-			problem = `Move the ${inIt.length} ${inIt.length === 1 ? 'asset' : 'assets'} to another category first.`;
+			problem = 'Choose the category to move them to first.';
 			return;
 		}
 		if (inIt.length && moveTo === slug) {
@@ -72,7 +68,10 @@
 				Move {inIt.length === 1 ? 'it' : 'them'} to another category, then this category will be deleted. The
 				assets themselves are not deleted.
 			</Note>
-			<Select label="Move {inIt.length} {inIt.length === 1 ? 'asset' : 'assets'} to" options={destOpts} bind:value={moveTo} />
+			<Select label="Move {inIt.length} {inIt.length === 1 ? 'asset' : 'assets'} to" options={destOpts} bind:value={moveTo} placeholder="Choose a category" required />
+			{#if destOpts.length && !moveTo}
+				<Note>Choose where they go. Delete stays off until you do.</Note>
+			{/if}
 			{#if !destOpts.length}
 				<Alert title="No other category" meta="Add another category first, then move these assets into it." />
 			{/if}
@@ -88,6 +87,7 @@
 				? `The ${inIt.length} ${inIt.length === 1 ? 'asset moves' : 'assets move'} to ${categoryName(moveTo) || 'the category you pick'}, then this category is removed.`
 				: 'This cannot be undone. Money is never removed this way.'}
 			busy={busy}
+			disabled={inIt.length > 0 && !moveTo}
 			error={status.error}
 			onconfirm={confirm}
 		/>

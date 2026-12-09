@@ -52,7 +52,7 @@
 	</button>
 	<Btn primary={false} label="Cancel" {disabled} onclick={() => (open = false)} />
 {:else}
-	<Btn primary={false} {label} disabled={disabled || busy} onclick={() => (open = true)} />
+	<Btn primary={false} danger {label} disabled={disabled || busy} onclick={() => (open = true)} />
 {/if}
 {#if error}
 	<Alert title="Could not delete" meta={error} />

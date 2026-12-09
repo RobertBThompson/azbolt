@@ -150,7 +150,7 @@
 		</form>
 		{#if keys.length}
 			<!-- Any sphere can go, the usual seven included (decision 24). -->
-			<Btn href="/sphere/delete" primary={false} label="Delete a sphere" />
+			<Btn href="/sphere/delete" primary={false} danger label="Delete a sphere" />
 		{/if}
 	{/if}
 	{#if status.error}<Alert title="Could not save" meta={status.error} />{/if}
