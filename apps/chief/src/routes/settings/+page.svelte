@@ -6,10 +6,8 @@
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Banner, Row, SectionHead } from '$lib/kit';
-	import ImportLink from '$lib/ImportLink.svelte';
 	import { currentBook } from '$lib/assets.js';
 	import { status } from '$lib/state.svelte.js';
-	const live = $derived(status.source === 'live');
 
 	const emptyLive = $derived(
 		status.source === 'live' && Object.keys(currentBook().orgs).length === 0
@@ -34,8 +32,7 @@
 	<Row href="/settings/data/edit" title="Bulk edits" meta="Change existing records" trailing="›" />
 	<Row href="/settings/data/import" title="Bulk import" meta="Create new records" trailing="›" />
 	<Row href="/settings/data/history" title="Operation history" meta="What each bulk change did, and undo" trailing="›" />
-	{#if live}<ImportLink />{/if}
-	<Row href="/settings/account/data/export" title="Export Chief map" meta="Not built yet" trailing="›" />
+	<Row href="/settings/account/data/export" title="Export a copy" meta="Not built yet" trailing="›" />
 	<Row
 		href="/settings/account/data/sample/remove"
 		title="Remove sample data"

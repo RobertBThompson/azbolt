@@ -1,5 +1,5 @@
 /**
- * TEMPORARY — the bulk-import page's glue (see ImportLink.svelte).
+ * The older importer's glue, still used by the bulk import under Settings (readFileText, loadLookups).
  *
  * Reads and writes as the signed-in person through the same PocketBase
  * client the rest of the app uses, so every collection rule and hook (the

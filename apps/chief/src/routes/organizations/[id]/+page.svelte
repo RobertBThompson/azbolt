@@ -24,6 +24,7 @@
 	 * Chief's own organization.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { Alert, Btn, ConfirmDelete, Field, Level, LevelPicker, Note, PageHead, Row, SectionHead, SphereTags, Stats, TypeBadge, lossTone } from '$lib/kit';
 	import ContactActions from '$lib/ContactActions.svelte';
 	import { PEOPLE } from '$lib/data.js';
@@ -264,7 +265,7 @@
 
 	<SectionHead label="Open tasks" t="cool" size="large" count={orgTasks.length} />
 	{#each orgTasks as t (t.id)}
-		<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/organizations/${id}`)} title={t.name} meta={t.when} trailing="›" />
+		<Row t="cool" href={withNext(`/work/tasks/${t.id}`, `/organizations/${id}`)} title={t.name} meta={showDays(t.when)} trailing="›" />
 	{:else}
 		<Note>No open tasks in this organization yet.</Note>
 	{/each}

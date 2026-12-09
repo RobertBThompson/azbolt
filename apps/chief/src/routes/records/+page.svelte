@@ -11,6 +11,7 @@
 	 * Recent changes come in only once they have something to show.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import { AddButton, Alert, Blank, Expander, Row, SourceNote, StageCard } from '$lib/kit';
 	import { assetOf, categoryName, currentBook, isMoneyUnit, stageOf, valueWithUnit } from '$lib/assets.js';
 	import { holderOf, assetHomeList, workHint } from '$lib/asset-board.js';
@@ -68,7 +69,7 @@
 	}
 
 	/** @param {import('$lib/tasks.js').Task & { id: string }} t */
-	const taskMeta = (t) => [t.when, workHint(t)].filter(Boolean).join(' · ');
+	const taskMeta = (t) => [showDays(t.when), workHint(t)].filter(Boolean).join(' · ');
 </script>
 
 <svelte:head><title>Asset · Chief</title></svelte:head>
@@ -174,7 +175,7 @@
 		{#if home.recent.length}
 			<Expander label="Recent changes" t="warm" count={home.recent.length} open={false}>
 				{#each recentRows as row (row.id)}
-					<Row t={row.kind === 'task' ? 'cool' : 'warm'} href={row.href} title={row.line} trailing={row.when} />
+					<Row t={row.kind === 'task' ? 'cool' : 'warm'} href={row.href} title={row.line} trailing={showDays(row.when)} />
 				{/each}
 				{#if home.recent.length > PEEK && !moreRecent}
 					<button type="button" class="more" onclick={() => (moreRecent = true)}>

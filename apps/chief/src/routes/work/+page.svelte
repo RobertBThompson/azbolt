@@ -8,6 +8,7 @@
 	 * its organization (wave 16).
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
+	import { showDays } from '$lib/dates.js';
 	import LensSwitch from '$lib/shell/LensSwitch.svelte';
 	import { AddButton, Blank, SourceNote, StageCard } from '$lib/kit';
 	import { saveTask } from '$lib/live.js';
@@ -62,7 +63,7 @@
 		return [
 			st === 'now' ? '' : stateLabel(st),
 			(t.endeavor && work.endeavors[t.endeavor]?.name) || '',
-			t.when,
+			showDays(t.when),
 			repeatMark(t.repeat),
 			forBy(t, work.endeavors, currentBook().orgs),
 			waitingLine(t),

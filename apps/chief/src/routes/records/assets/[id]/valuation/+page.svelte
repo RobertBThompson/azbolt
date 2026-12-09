@@ -20,6 +20,7 @@
 	import { causeLine, changeLabel, changedBy, parseEffect, valueLog } from '$lib/valuelog.js';
 	import { status } from '$lib/state.svelte.js';
 	import { addValuation, listFor, removeValuation } from '$lib/live.js';
+	import { formatDay } from '$lib/dates.js';
 
 	const id = $derived($page.params.id ?? '');
 	/** @type {{ data: import('./$types').PageData }} */
@@ -57,7 +58,7 @@
 		if (ok) rows = rows.filter((r) => r.id !== rowId);
 	}
 	/** @param {string} day */
-	const when = (day) => day;
+	const when = (day) => formatDay(day);
 
 	async function save() {
 		/** @type {{ ok: true, value: number } | { ok: false, reason: string }} */

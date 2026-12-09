@@ -21,6 +21,7 @@
 	import { status, work } from '$lib/state.svelte.js';
 	import { ENDEAVOR_STATES, endeavorStateOf, endeavorStatus, stateLabel, stateOf, taskRows } from '$lib/tasks.js';
 	import { addMilestone, moveEndeavor, removeEndeavor, removeMilestone, saveEndeavorState, toggleMilestone } from '$lib/live.js';
+	import { formatDay, showDays } from '$lib/dates.js';
 
 	let active = $state(0);
 	/** @type {{ data: import('./$types').PageData }} */
@@ -144,7 +145,7 @@
 	<Tabs items={['Overview', 'Tasks', 'People', 'Assets']} {active} onpick={(i) => (active = i)} />
 	{#if active === 1}
 		{#each tasks as t (t.id)}
-			<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta="{stateLabel(stateOf(t))} · {t.when}" trailing="›" />
+			<Row t="cool" href="/work/tasks/{t.id}" title={t.name} meta="{stateLabel(stateOf(t))} · {showDays(t.when)}" trailing="›" />
 		{:else}
 			<Blank>No tasks in this endeavor yet.</Blank>
 		{/each}
@@ -178,7 +179,7 @@
 					<li class="step-row">
 						<button type="button" class="step" class:done={m.done} aria-pressed={m.done} onclick={() => toggleMilestone(m.id)}>
 							<span class="box" aria-hidden="true">{m.done ? '✓' : ''}</span>
-							<span>{m.title}{#if m.due} · due {m.due instanceof Date ? m.due.toLocaleDateString() : m.due}{/if}</span>
+							<span>{m.title}{#if m.due} · due {formatDay(m.due)}{/if}</span>
 						</button>
 						<button type="button" class="drop" onclick={() => dropStep(m.id)}>Delete</button>
 					</li>
