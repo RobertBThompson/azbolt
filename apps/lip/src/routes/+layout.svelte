@@ -31,17 +31,25 @@
 		}
 	});
 
-	afterNavigate(() => ui.closeEvidence());
+	afterNavigate(() => {
+		ui.closeEvidence();
+		// main is the scroll container (see app.css .app-shell), so a page
+		// change has to reset it the way SvelteKit resets the window.
+		document.querySelector('main.wrap')?.scrollTo({ top: 0 });
+	});
 </script>
 
-<TopBar />
+<div class="app-shell">
+	<TopBar />
 
-<main class="wrap">
-	<div class="installbar"><InstallPrompt /></div>
-	{@render children()}
-	<SiteFooter />
-</main>
+	<main class="wrap">
+		<div class="installbar"><InstallPrompt /></div>
+		{@render children()}
+		<SiteFooter />
+	</main>
+
+	<BottomNav />
+</div>
 
 <EvidenceSheet />
 <Toast />
-<BottomNav />
