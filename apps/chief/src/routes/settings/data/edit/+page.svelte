@@ -340,7 +340,7 @@
 					{:else}
 						<input type={applyCol.type === 'date' ? 'date' : 'text'} bind:value={applyText} placeholder="New {applyCol.label.toLowerCase()}" aria-label="New {applyCol.label}" />
 					{/if}
-					<button type="button" onclick={() => apply('set')} disabled={!applyText.trim()}>Set on selected</button>
+					<button type="button" onclick={() => apply('set')} disabled={!applyText.trim() || !B.selected.length} title={B.selected.length ? '' : 'Tick at least one record first'}>Set on selected</button>
 					{#if !applyCol.required}<button type="button" onclick={() => apply('clear')}>Clear on selected</button>{/if}
 				</div>
 

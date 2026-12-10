@@ -267,6 +267,7 @@
 		padding: 3px 0;
 	}
 	.tick {
+		position: relative;
 		flex: none;
 		width: 24px;
 		height: 24px;
@@ -278,6 +279,12 @@
 		background: #ffffff;
 		color: transparent;
 		cursor: pointer;
+	}
+	/* Same look, but a thumb-sized area (44px) around the 24px circle. */
+	.tick::before {
+		content: '';
+		position: absolute;
+		inset: -10px;
 	}
 	.tick:hover {
 		border-color: var(--tone-clay);

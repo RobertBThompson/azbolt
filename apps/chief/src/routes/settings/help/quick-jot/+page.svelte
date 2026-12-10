@@ -24,5 +24,4 @@
 	<Row title="2 · Check the split" meta="Correct words before placements" dot={false} />
 	<Row title="3 · Approve the writes" meta="Nothing exists before this tap" dot={false} />
 	<Btn t="ai" href="/jot" label="Open Quick Jot" />
-	<Btn primary={false} href="/settings/help/contact" label="Still need help?" />
 </Screen>

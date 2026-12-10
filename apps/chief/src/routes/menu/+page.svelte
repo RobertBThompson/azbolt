@@ -13,17 +13,16 @@
 <svelte:head><title>Menu · Chief</title></svelte:head>
 
 <Screen back="/" nav={false}>
-	<!-- Five rows, in this order (Robert, 5 Dec 2026). -->
+	<!-- Rows in this order (Robert, 5 Dec 2026). The Legal & privacy row is left out until the Privacy and Terms wording is written. -->
 	<Banner title="Menu" />
-	<Row href="/settings" title="Settings" meta="Jot placement rules, import, export, sample data" trailing="›" />
+	<Row href="/settings" title="Settings" meta="Jot placement rules, bulk edits and import, sample data" trailing="›" />
 	<Row
 		href="/settings/account"
 		title="Account"
-		meta={session.signedIn ? `${session.label} · profile, delete account` : 'Profile, delete account'}
+		meta={session.signedIn ? `${session.label} · profile` : 'Profile'}
 		trailing="›"
 	/>
-	<Row href="/settings/help" title="Help" meta="Quick Jot, and how to reach us" trailing="›" />
-	<Row href="/settings/legal" title="Legal & privacy" meta="Privacy and terms of use" trailing="›" />
+	<Row href="/settings/help" title="Help" meta="Quick Jot" trailing="›" />
 	{#if session.signedIn}
 		<Btn primary={false} label="Sign out" onclick={() => session.signOut()} />
 	{:else}

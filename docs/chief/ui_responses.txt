@@ -1,0 +1,671 @@
+1. Core visual metaphor:
+A single Situation Table, seen from above like a war room map table, not a dashboard and not a Kanban board. It uses the two dimensions Chief already has. Angle around the table is sphere: Family in one wedge, Business in another, Church in another, and so on. Distance from the center is stage: center is Front, the inner ring is Now, the middle ring is Soon, the outer ring is Later. A subject, meaning the person, organization, or asset that work gathers around, is one piece on the table. Its tasks ride with it as small flags around the piece. This beats quadrants, which force a false 2x2 tradeoff, and beats a timeline, which hides everything that is not due. It also beats columns, which is why Soon and Later always felt hidden. On a map, nothing is behind a tab. It is either close to the center and bright, or far out and dim, but still on the table.
+
+2. Always in view / on demand:
+Always in view: Front in the center, up to five pinned subjects, all Now subjects, any overdue or Waiting marker as a red pip on its subject, the sphere wedges with their current lighting, and Incoming, the landing zone at the edge of the table where a new Throw lands until it is placed. That is the whole war. On demand, and only on demand: the full detail of a piece, which is where the existing filing system lives; the full Soon and Later reserves for a wedge; and the Dash numbers, net worth, cash, runway, counts. Bring them up by tapping a piece to open its detail drawer from the side, or tapping the center HQ to flip up the Dash readout. The detail drawer is the filing cabinet, deliberately pushed to the edge. The table is the room. You should never have to leave the table to understand what is happening, only to edit the paperwork.
+
+3. Showing what's available:
+Reserves are never listed and never searched. They sit in the outer rings, small, dimmed, but physically present at the edge of your vision. Three mechanisms make them useful. First, peripheral presence: on a large screen you always see the outer ring peeking. On a phone you always see the edge of it at the bottom of the scope, a reminder that there is more. Second, spotlight on touch: tap any subject and everything linked to it brightens, including its Soon and Later tasks, people, and assets, while everything else fades. You discover availability by asking, what is connected to this fight, not by querying the whole database. Third, sphere lighting: the focus switcher is not a filter that removes things. It is a light. The focused sphere goes full bright, overlapping spheres go half bright, unrelated spheres go to ghost. A ghost piece is still visible enough that you notice it exists. That directly answers the worst war room failure: a piece you did not know you had. Search, if it exists at all, should work the same way. You type a name, the table pans and that piece pulses where it already lives. It locates, it does not return a list.
+
+4. Moving pieces (and what it means in the data):
+One gesture, four meanings, distinguished only by where you drop. On a large screen, drag. On a phone, tap to pick up, tap to drop. The drop zone highlights to confirm the meaning before you release. Drag inward toward the center: promote stage, Later to Soon, Soon to Now. Drag outward: demote stage. Drag onto the center: pin to Front. It stays even with no Now work, and unpins when dragged back out. Drag onto another piece: link them, task to person, asset to organization, person to endeavor. Drag across a wedge boundary: change sphere. Drag to Incoming: unplace it, back to raw thought. Every move is a real data change, not a cosmetic rearrangement, and every move gets an immediate undo. Do not invent a separate drag for reordering within Now. Rank inside a ring is automatic by due date and impact, or it becomes busywork. Moving is about commitment and connection, not tidying.
+
+5. Large screen vs. phone:
+Same table, same topology, different camera. Do not build two layouts. On a large monitor you see the whole table at once and drag freely. On a phone you see a scope: Front in the center, Now around it, and one sphere wedge in focus, with slivers of the neighboring wedges visible at the edges. Swipe left or right to rotate to another wedge. Pinch out to zoom to the whole table as a miniature for orientation, pinch in to return to the scope. This is strategic zoom, not a shrunken desktop. The phone interaction changes because fingers are imprecise: tap to pick up is primary, drag is secondary, and a quick flick inward or outward is a shortcut for promote or demote. The meaning stays identical. If you learn it on one, you know it on the other.
+
+6. Connecting people, tasks and assets:
+Proximity first, grouping second, lines last. Proximity: tasks that belong to a subject cluster tightly around that subject piece, so you read the cluster as one unit. Grouping: subjects that share an organization sit near each other inside that wedge, forming a formation. Colour: sphere only, one muted colour per sphere, used for the wedge tint and the piece edge. Shape: type, so you can read it at a glance. Person is a round token, organization is a larger square base, asset is a diamond, task is a small flag attached to its subject. Lines are strictly on demand. Tap a piece and thin lines light up to its people, tasks, and assets. Release and they fade. Always-on lines turn any real life into spaghetti in a week. The table should look like a deployment, not a wiring diagram. Layers are for detail only: tap twice to lift a piece and see its full filing-system record underneath.
+
+7. Build first:
+The smallest version that feels like a war room is one screen: the table with Front center, Now ring, Soon peeking at the edge, Incoming tray, and a detail drawer. Plus three actions: Throw a thought to Incoming, drag or tap to move a piece inward, outward, onto Front, or onto another piece, and tap to spotlight links. No separate Action, People, Asset, or Sphere doors. No Dash panel. No search box. No Calendar, Notes, or Game on the table, keep those as the existing three shortcuts off to the side. If a user can walk in, see Front and Now, notice a dim reserve piece at the edge, drag it to Now, and link it to a person in under ten seconds, you have proven the concept. Everything else is filing.
+
+8. Pitfalls:
+Do not add a search box as a crutch. It will become the front end and the table will die. Do not hide Soon and Later behind tabs or counts. If they are not visible, they do not exist. Do not turn the table into a KPI dashboard. Numbers belong in the on-demand Dash, not on the pieces. Do not let lines stay on. Do not let auto-sorting move pieces without the user moving them. A war room where pieces move on their own destroys trust. Do not make drag ambiguous. If the user is not sure whether dropping means pin, link, or change stage, the highlight was not clear enough. Do not design the phone as a mini desktop. If it requires precise dragging on a 6-inch screen, it will not be used. Do not add a second system for prioritization. Stage plus Front is the system.
+
+9. References:
+Dr. Strangelove war room and WarGames WOPR: take the principle of one big shared picture that everyone in the room looks at together, not four personal dashboards. XCOM and Into the Breach: take pieces with range and consequence, where what is in reach matters more than what is in a list. Supreme Commander strategic zoom: take the phone and desktop solution, same map, just a different camera height. Heptabase, Obsidian Canvas, Miro: take spatial grouping and lines on demand, but leave behind their infinite blank canvas. Chief needs a bounded table, not a whiteboard. Football Manager tactics board: take the idea that moving a piece is a strategic commitment, formation is strategy, and the board remembers it. Anti-reference, Trello and Notion: take nothing for the front end. Columns and pages are excellent filing cabinets, which is exactly what the front end should stop being.
+
+One-sentence summary of your recommendation: Build one polar Situation Table where sphere is direction, stage is distance from Front, subjects are movable pieces, reserves stay visible at the edge, and the filing system only appears when you lift a piece to edit it.
+
+1. Core visual metaphor: A situation table, not a map and not a dashboard. One board divided into three zones — Front (what you have committed to), Now (what is live), and Bench (what is available) — with your spheres as the table's territories underneath. A map implies geography you don't have; a quadrant implies two axes you don't need. A table is what a war room actually is: pieces on a surface, grouped by where they stand, and you can see the whole battle at a glance. Each piece is a compact chit — a person, task, or asset — not a record card. The subject it belongs to (the asset, person, or organization it is about) is the grouping, exactly as Now already groups tasks under subjects.
+
+2. Always in view / on demand: Always in view: the Front (up to five pinned subjects), the Now subjects with their live tasks, the one most pressing thing, and the Bench — even if the Bench is collapsed to a single row of dimmed chits. Those four things are the room. On demand: everything else. Tap a piece and it lifts into an inspector — its links, stage, due date, effort/impact, and “waiting on” — with a single way down into the filing system if you need to edit the record itself. Dash (net worth, cash, runway, task counts) is on demand too, as a “read the room” sheet, not a permanent panel. It is brought up by a tap, a swipe up, or a long-press on the board — never by navigating away from the board.
+
+3. Showing what's available: Give the Bench a permanent place on the table, not a search box and not a list. The Bench holds Soon and Later pieces, dimmed by stage — half-colour for Soon, faint for Later, matching your existing stage language — grouped by sphere, with the focused sphere first and overlapping spheres dimmer. That is the answer to “not knowing about a piece that could have won you the war”: the piece is visible, even when it is not in play. A sphere filter at the edge of the table narrows the Bench without hiding it, and a piece that becomes relevant (a due date arrives, a linked asset needs attention) promotes itself visibly from Bench to Now, with a small “newly in play” mark. No search: if you have to type a name to find a piece, the room has failed.
+
+4. Moving pieces (and what it means in the data): One gesture, one meaning, and it must be the same on both screens. On a large screen, drag a piece between zones. On a phone, tap a piece to pick it up, then tap its destination — drag is unreliable on a small board. Moving a piece between zones changes its stage: Bench → Now is Soon/Later → Now; Now → Bench is Now → Soon (not Later, and never Done — Done needs a deliberate confirm). Moving a piece onto a subject links it to that subject — a task onto an asset, a person onto an organization, an asset onto an endeavor. Moving a piece to Front pins that subject to Front. Nothing else moves a piece. In particular, moving a piece never edits its record, never changes its due date, and never deletes it. A move is undoable for a few seconds, and a move to Done is the only one that asks first.
+
+5. Large screen vs. phone: One system, two postures. Large screen: the whole table at once — Front across the top, Now in the middle, Bench along the bottom or side — with drag, lines, and grouping all visible. Phone: the same table, stacked vertically in the same order — Front, Now, Bench — one zone in view at a time, with a fixed zone switcher (Front / Now / Bench) and the ability to pick up a piece in one zone and drop it in another via the switcher. The phone is not a shrunken desktop board; it is the same board walked in order. The filing system underneath does not change at all, and a piece moved on the phone shows moved on the desktop, and vice versa.
+
+6. Connecting people, tasks and assets: Proximity first, lines second, colour last. Pieces that belong to the same subject sit together as a cluster — that is the primary link, and it needs no line. A strong, direct link (a task for a person, an asset held by an organization) gets a thin line, but only when that piece is selected or lifted; lines everywhere, all the time, turn the board into spaghetti. Colour carries stage (full / half / faint), not relationship — sphere is shown by a small label or a dimmed background tint, never by colour alone. Layers: Front is the top layer, Now the middle, Bench the bottom — a piece's layer is its standing.
+
+7. Build first: The smallest version that feels like a war room is: one board, three zones, the existing Now subjects as clusters, the Bench populated from Soon/Later, tap-to-move on phone and drag on desktop, and the inspector on tap. No Dash redesign, no Calendar, no Game, no new search, no lines except on selection. If you can look at it, see a Soon piece you had forgotten, pick it up, and put it in Now — and have that mean a real stage change in the filing system — it is a war room. Everything else is a second version.
+
+8. Pitfalls: Don't rebuild the filing system in prettier form — if a screen looks like a list of records, it is the old front end. Don't add a search box as a shortcut; it hides the availability problem instead of solving it. Don't let a drag accidentally change data — every move must be one gesture with one clear destination, undoable, and Done must always confirm. Don't crowd the board: a piece that is not at Now, Soon, or Later, or not in the focused sphere, does not belong on the table. Don't design for the monitor first and shrink it; if it does not work as a vertical stack on a phone, it does not work. And don't let the Game leak into the room — the Game never changes records, and the board must never feel like a game board.
+
+9. References: XCOM / Into the Breach — a small set of pieces, a clear board, and every move has a consequence you can see. Miro / Obsidian Canvas — free grouping by proximity, and lines only when you ask for them. Trello — but only its one idea: a card moved between columns is a state change, with no separate edit step. Football Manager's tactics board — a bench of available players, a starting eleven, and picking a player up means committing them. Google Maps — for one thing only: the habit of seeing the whole territory first, then zooming into a single place, never the other way round.
+
+One-sentence summary of your recommendation: Build a three-zone situation table — Front, Now, and a always-visible Bench — where moving a piece between zones changes its stage, moving it onto a subject links it, and proximity, not lists or search, shows you what you have available.
+
+1. Core visual metaphor:
+A situation table with a Now battlefield at its center, not a map and not a quadrant chart. A map implies geography you don't have; quadrants imply four equal buckets, which fights the ranked Now → Soon → Later model. A situation table (think a commander's table seen from above) fits Chief's actual data: subjects are the terrain, tasks are the pieces standing on them, and stage is the piece's posture. Concretely: the home screen becomes a canvas of subject "plates" (an asset, a person, an organization), sized and colored by urgency, with Now tasks as tokens on the plate. Stage stays the universal grammar: full color = Now, half = Soon, faint = Later, exactly as the left edges already work, but applied to whole cards and connections, not just edges. The existing panels don't die; Jot becomes the supply line at the bottom edge, Dash becomes a fold-out periscope.
+2. Always in view / on demand:
+Always: the Now plates (subjects with live work), the one-line "most pressing thing," and a persistent command line at the bottom that merges Throw it, Update it, and the missing search into one input. Typing plain words either files a thought or finds a record; you never have to know which mode you're in.
+On demand: Dash numbers, sphere trees, the full directory, assets by category, the calendar. Each is summoned by pulling a direction (up for Dash, left for People, right for Assets, down for Notes/Sphere) rather than tapping through doors. The summon overlays the table; dismissing it returns you to the exact same battle view. On a phone the command line is the single most important fixed element, because it replaces all navigation.
+3. Showing what's available:
+The war room needs a reserve line, not a search box and not a filing cabinet. Three mechanisms:
+The Shelf: a persistent strip (bottom on phone, right edge on desktop) of faint tokens for things that exist but aren't engaged: Soon and Later work, idle people, assets with attention flags. It's a physical metaphor: reserves are off the field but visible. Tap a token and it "deploys": the room shows that record's plate with its links, and offers actions (bring to Now, pin, assign).
+Ambient flags: when you're looking at a plate (say, an organization), the room quietly shows connected idle pieces: "3 people linked, 1 has an open Soon task, 2 assets held." Availability is shown in context, where it's actionable, instead of behind a search.
+The Command Line as radar: typing shows live matches across people, tasks, assets, and unfiled jots as you type, ranked by stage and connection to what's on screen. Search becomes a property of the room, not a feature bolted to a page.
+4. Moving pieces (and what it means in the data):
+Pieces move, and each movement is a real data verb, chosen because the filing system already has those verbs:
+Drag a task token onto a subject plate → link the task to that person/asset/organization (the "waiting on" and assignment fields).
+Drag a task token between stage lanes (or a long-press cycling full/half/faint) → change its stage (Now/Soon/Later/Done).
+Drag a subject plate to the top row → pin to Front.
+Long-press a plate → "connect" mode: tap another record to create a link; the room draws the line live.
+Throw a token into the Jot strip → it becomes an unfiled jot again (the reverse of Update it).
+On phone, drag is reserved for the top few gestures (stage change, pin) and everything else is a tap opening an action ring around the piece: a radial menu of the 4–6 data verbs, no menus buried in sub-screens.
+5. Large screen vs. phone:
+One system, two postures:
+Large monitor = the full table. Many plates visible, lines drawn between connected records, drag freely, reserve shelf on the edge, Dash as a persistent side panel. The war room you described.
+Phone = the hand lens over the same table. Same plates, same stage grammar, same data verbs, but the field shows one to three plates at a time and you pan between them; the reserve shelf is a single swipe-up strip; the command line is always docked at the bottom. Nothing is a separate page: panning and swiping is navigating the same layout, just clipped. The rule: the phone never has a different information architecture, only a smaller viewport onto it, with the action ring replacing drag.
+6. Connecting people, tasks and assets:
+Lines for explicit links, drawn only when they matter: a task's line runs from its token to the person and asset it touches. Three-way lines (person + asset + org on one task) render as a highlighted triangle, because that's the exact "work that ties things together" the Now panel already prioritizes.
+Containment for ownership: assets inside assets and members inside organizations are shown as nested plates, not lines (lines are for work, nesting is for structure).
+Proximity + faint lines for latent links: records that share a sphere but have no explicit link sit near each other with dotted lines, hinting at availability.
+Colour is reserved for stage and sphere, nothing else, so the eye never has to decode two encodings at once.
+7. Build first:
+The smallest version that already feels like a war room: (a) the command line that both captures thoughts and finds records live (this kills the search gap and the capture gap with one element), (b) the Now field as subject plates with stage-colored task tokens, and (c) two gestures: tap a token to cycle its stage, drag a token onto a plate to link it. No Dash changes, no sphere tree, no calendar. If that screen makes you feel like you're moving pieces rather than browsing records, the rest of the room is scaffolding around a proven core.
+8. Pitfalls:
+Beauty over legibility: a gorgeous board you can't read at a glance is a worse filing system, not a better war room. Every visual encoding must survive the "glance test."
+Drag-only power: on phones, drag is fragile and undiscoverable; every drag gesture needs a tap equivalent or new users will never find it.
+Too much always-on: a room where everything glows is a room where nothing does. Strictly cap what's full-color (Now only).
+Filing-system leakage: if the fastest path to any record is still "go into the directory," the war room has failed; the reserve and command line must cover 90% of retrieval.
+State you can't undo: moving a piece changes real data, so every move needs a visible undo toast, or users will fear the table.
+Ignoring the ranking: don't let the free-form canvas destroy the Now → Soon → Later order; the table is free, the grammar is not.
+9. References:
+Supernote/Remarkable outline apps and Workflowy: how stage-based indent hierarchy stays readable; take the restraint.
+Notion's database boards vs. Airtable's interfaces: what happens when a filing system pretends to be a cockpit (mostly what to avoid), but Airtable's interface designer shows linked-record pills done well.
+Fighting games' and RTS games' HUDs (StarCraft II in particular): always-visible critical units, everything else on demand via minimap; take the minimap logic for the phone's pan-over-field model.
+Tabletop war games (e.g., Twilight Struggle's map): tokens, posture markers (full/half/faint strength), and reserve rows; the closest existing metaphor to your stage system.
+Superhuman and Raycast: the command line as the primary interface; take the idea that one input handles capture, search, and commands with zero mode-switching.
+Trello's drag grammar: stage change as physical movement of a card, and how drag-and-drop teaches itself.
+Habitica / board-game-style task apps: proof that playful physicality works, but also how fast it becomes noise; take the warning, not the style.
+One-sentence summary of your recommendation:
+Turn the homepage into a live situation table of subject plates with stage-colored task tokens, governed by one command line that captures and finds anything, with a visible reserve of unengaged pieces, where every drag or tap maps to a real data verb the backend already supports, and where the phone is simply a clipped viewport onto the same room rather than a different app.
+
+
+
+
+
+1. Core visual metaphor:
+A situation board — a flat surface with concentric zones, like a general's map table or a radar scope. The center is Now (active battles), the middle ring is Soon (approaching), the outer ring is Later (distant), the side trays hold Reserves (available but not deployed), and the edge/archive holds Done. Pieces are cards or tokens placed on the board. Distance from center = urgency. This is visual, spatial, and maps directly to the staging system already in the backend. It feels like a war room because it is a situation map — no menus, no filing cabinets, just the board and the pieces.
+2. Always in view / on demand:
+Always visible: the situation board with Now pieces at center, the date and most pressing thing at the top, stage indicators (color/brightness = urgency), and the reserve tray dimmed at the edges. On demand: details of any piece (tap to expand), Soon/Later pieces in full detail (expand the zone or swipe), the filing system for deep editing (accessed via a piece's detail view), and the Dash/charts (toggle button or separate view). Brought up by: tap to drill in, swipe/expand to reveal zones, pull-up drawer on phone for reserves, toggle for Dash.
+3. Showing what's available:
+The reserve tray is always visible — dimmed pieces at the edges on desktop, in a pull-up drawer on phone. It shows all people, tasks, and assets not at Now. Smart clustering: when you tap a piece, related people/assets/tasks cluster around it visually. Suggestion prompts: "3 people available for this task" appears when relevant. Expandable zones: Soon/Later zones can be expanded to see more. Filters: toggle between "Now only" and "all available" (but default is all visible, dimmed). The key: available pieces are visible but dimmed — on the board, not hidden in a cabinet.
+4. Moving pieces (and what it means in the data):
+Drag on desktop, swipe or tap-and-hold on phone. Moving a piece maps to clear data operations: Soon → Now = change stage to Now (activate); move to Front = pin as subject; drag person onto task = assign person; drag asset onto task = link asset; move to edge = mark Done; Later → Soon = change stage to Soon. Physical movement = logical operation. This is what makes the metaphor powerful and intuitive.
+5. Large screen vs. phone:
+Large screen: full situation board visible at once, radial layout (center = Now, rings = Soon/Later, sides = reserves), free drag-and-drop, multiple panels visible. Phone: focused view — one zone at a time, Now at top, swipe down for Soon/Later, reserves in pull-up drawer, tap to select then tap destination to move (or drag for power users). Both share the same data model and visual language, just different layouts. The phone experience is a focused view of the same board, not a different app.
+6. Connecting people, tasks, assets:
+Lines/threads connecting related pieces (like a constellation), color coding by type (people = blue, tasks = orange, assets = green), proximity (related pieces cluster together), layers (toggle which connections to show), and tap to highlight (tap a piece, its connections light up). The visual language is: pieces are tokens, connections are lines, and the board shows the whole network at a glance.
+7. Build first:
+The smallest version that feels like a war room: a situation board with Now pieces at center, Soon pieces visible around them (dimmed), a reserve tray showing available pieces, drag to move pieces between zones (changes stage), tap a piece to see details and connections, and basic visual connections (lines) between related pieces. This gives the "war room feel" — visible, moveable pieces on a board — without building the full system. Ship this, then iterate.
+8. Pitfalls:
+Don't make it a game — it's a tool, not entertainment. Don't hide pieces — visibility is the whole point. Don't make it too abstract — pieces must be recognizable (cards with titles, icons, colors). Don't sacrifice usability for aesthetics — if drag is hard, offer tap alternatives. Don't overload the view — too many pieces = chaos; use dimming and clustering to manage density. Don't forget the phone experience — it must work on small screens. Don't break the backend — the filing system stays, the front end is a new layer on top.
+9. References:
+StarCraft — minimap, unit selection, drag to move units (take: pieces on a board, drag to command). Civilization — map view with pieces (take: strategic placement, visual overview). Chess/Go — pieces on a board (take: tokens you move, strategic thinking). Things 3 — clean, focused lists (take: clarity, no clutter). Trello — cards you move between columns (take: drag-and-drop stage changes). Miro — infinite canvas with visual connections (take: lines between pieces, spatial layout). Radar charts — concentric zones (take: distance = urgency). Military situation maps — the original war room (take: the whole metaphor).
+One-sentence summary of your recommendation:
+Build a situation board with concentric zones (Now/Soon/Later/Reserves) where pieces are visible, moveable tokens and physical movement maps to data operations — a true war room, not a dashboard.
+
+
+1. Core visual metaphor:
+A command table / living situation board, not a dashboard: a central Front table of subject cards (asset, person, organization) with movable task tokens, surrounded by a reserve rim of available people, assets and tasks. Stage is shown on the token edge: full colour Now, half Soon, faint Later. Why: a board gives spatial memory and direct manipulation; quadrants force two axes and hide reserves; a timeline only handles time; a map needs geography. The phone version becomes the same structure as a command deck, not a shrunken desktop.
+
+2. Always in view / on demand:
+Always visible: focused sphere, date plus one most pressing line, Front subjects and their Now tasks, reserve-rim density/top candidates, and quick Throw. On demand: full dossier of any token, all reserves, Dash, Notes, Calendar, full directories. Bring these up as peek overlays, bottom sheets, edge-pulls or zoom layers, not as navigation pages. The bottom bar remains emergency navigation only.
+
+3. Showing what’s available:
+Use an always-visible reserve rim / radar, not a list or search box. Show the top 5–9 available pieces for the focused sphere as ghost tokens, with a count/density signal for “more.” When a subject or token is selected, possible links appear as dashed ghost lines. Lenses for People / Assets / Work and pinch-zoom reveal more. Search can exist as a fallback, but it must not be the primary front-page answer.
+
+4. Moving pieces (and what it means in the data):
+Desktop: drag. Phone: select token, then tap target. Swipe on a card changes stage only with clear rails. Meaning should be explicit:
+
+    Into Front = pin subject; out = unpin.
+
+    Between Now / Soon / Later / Done rails = stage change.
+
+    Drop task onto person, asset or organization = create link; dropping into the Now rail separately changes stage.
+
+    Drag token-to-token = create link.
+    Canvas position is not truth except pin order; stage, pin and links remain backend truth. Every move needs undo.
+
+5. Large screen vs. phone:
+Large screen: full command table, all panels side by side, perimeter reserve rim, hover-peek, direct multi-drag, connection lines on selection. Phone: command deck — vertical Front stack, reserve strip pulled up from the bottom, one active layer, tap-select-place, dossier bottom sheet. Same tokens, same meanings, same data; interaction grammar changes, not the system.
+
+6. Connecting people, tasks and assets:
+Primary grouping is by subject container: tasks sit inside the asset/person/organization card they are about. People appear as avatars/dots, assets as shaped tokens, tasks as chips. Links are thin rails shown only on selection/hover; possible links are dashed ghosts. Use sphere colour persistently and stage by edge opacity. On phone, use grouped stacks and labelled chips instead of permanent lines.
+
+7. Build first:
+One screen: Front board of pinned and Now subjects with movable task tokens, plus a reserve strip showing top available pieces for the focused sphere. Tap opens a dossier peek; drag/tap changes stage, pins, and creates one link; quick Throw remains. No full search, no full directories, no Dash rebuild. That is the smallest version that feels like a war room.
+
+8. Pitfalls:
+Avoid a dashboard/KPI wall; avoid a search box that recreates the filing cabinet; avoid a hairball of all links; avoid ambiguous drags and hidden gestures; do not make canvas position data; do not hide Soon/Later/Waiting; avoid colour overload; do not shrink the desktop onto the phone; do not mix the game into the command surface; do not omit undo, accessibility or clear “what changed” feedback.
+
+9. References:
+
+    StarCraft / Command & Conquer minimap and unit selection: reserve radar and select-then-command.
+
+    Miro / FigJam / Milanote: spatial board, zoom/pan and direct manipulation, but constrained.
+
+    Trello / Kanban: stage clarity and card movement, but avoid columns as the main structure.
+
+    Linear / Things: fast capture, peek and keyboard triage.
+
+    Bloomberg Terminal: glanceable status density, but restrained.
+
+    Google Maps layers: layer toggles, pinch-zoom and peek.
+
+One-sentence summary of your recommendation:
+Build a command table with a live Front and an always-visible reserve rim, where direct token moves write only stage, pin and link changes to the existing filing system, and compress the same structure into a phone command deck.
+
+
+1. Core visual metaphor:A Situation Table (Tactical Plotting Board) divided into two zones: the Active Tabletop (center stage for Now work and pinned Front subjects) surrounded by a Staging Rail (perimeter dock for Soon and Available pieces). Unlike a rigid quadrant matrix (which forces every item into an arbitrary bucket) or a strict timeline (which hides undated relationships), a Situation Table treats people, assets, and endeavors as physical tokens on a shared surface. Tokens cluster naturally around active operations, letting you see both the battlefield in front of you and the reserves sitting along the edge—while preserving Chief’s existing left-edge stage color coding (full, half, faint) as token border weight.2. Always in view / on demand:Always in view:The Top Bar: Sphere focus switcher, date/pressing-item ticker, and a single global Command / Throw input (merging Throw it and instant token summoning into one bar).The Active Tabletop: The 3–7 Now subject clusters (capped to prevent clutter) and your pinned Front tokens.The Staging Rail: A thin, scrollable perimeter strip holding high-leverage Soon items, waiting-on blockers, and idle assets/allies in the focused Sphere.Vital Signs Strip: A single-line telemetry bar replacing the heavy Dash panel (Cash, Runway, Overdue/Waiting counts).On demand (brought up via tap, press-and-hold, or command):Token Dossier (Slide-over Sheet / Radial Menu): Tapping any token opens its full filing-system record, history, notes, and quick-action triggers (Call, Text, Add Task, Edit in Place) without leaving the table.Lineage / Connection Web: Holding or hovering over a token dims unrelated items and illuminates SVG tether lines to every connected person, asset, and endeavor.The Deep Archive (Filing System): Accessed via the existing bottom doors or a "Browse Archive" toggle when you truly need accounting-level drill-down.3. Showing what's available:Replace passive storage with Contextual Reserves and Radar Pulses:The Staging Rail (Reserves Dock): Along the bottom or right edge of the table sits a compact tray of "Bench" tokens—people you haven't contacted recently, unencumbered assets (e.g., idle cash, equipment, property), and Soon tasks filtered by your active Sphere focus. They appear as muted, half-lit tokens ready to be drafted onto the table.Affinity Ghosting (Solving "Not knowing about a piece"): Whenever you select or drag an active Endeavor or Task token on the table, the Staging Rail automatically sorts and illuminates available people and assets that share its Sphere, Organization, or historical ownership links—even if their stage is Later or Done. A faint dashed tether previews the potential connection before you even ask for it.The Command Palette (/ or tap top bar): Typing a few letters doesn't open a search results page; it lights up matching tokens on the table or pulls matching reserve tokens straight onto the Staging Rail so you can place them.4. Moving pieces (and what it means in the data):Interactions: Drag-and-drop on desktop; tap-to-select + tap-destination (with swipe shortcuts) on phone—never force precision two-finger drag gestures on mobile.Data mappings:Staging Rail $\rightarrow$ Active Tabletop: Promotes the record’s stage from Soon/Later to Now (or pins a person/asset to Front if it has no open tasks).Active Tabletop $\rightarrow$ Staging Rail: Demotes the stage back to Soon (taking it off today's table without losing its links).Swipe Left / Drag to "Cleared" edge: Marks a task Done (or logs a touchpoint on a Person).Token $\rightarrow$ Dropped onto another Token: Creates a direct relational link in the backend (e.g., dropping a Person token onto a Task assigns them as owner/waiting-on; dropping an Asset onto an Endeavor ties that asset to the work; dropping a Task onto an Organization files it under that org).Long-press / Double-tap Token: Opens the inline Update it / Dossier sheet to adjust effort, impact, debts, or notes.5. Large screen vs. phone:Keep the exact same two-zone mental model (Tabletop + Staging Rail), changing only the camera viewport:Large Screen (Wide Strategic View): The Active Tabletop is a spacious 2D canvas where subject clusters sit side-by-side in spatial zones (e.g., overdue/urgent left, active execution center, waiting-on right). The Staging Rail runs vertically along the right edge as a multi-row reserve rack, and the Vital Signs Strip sits cleanly at the top. You see the whole war room at once.Phone (Tactical Deck View): The Active Tabletop becomes a single-column vertical stack of subject cards (or swipeable focus cards) showing your top Now clusters without horizontal panning. The Staging Rail becomes a horizontal thumb-scroll strip pinned just above the bottom navigation bar. Tapping a reserve token in the thumb strip opens a one-tap action bar: [ Promote to Now ] [ Link to Active... ] [ Inspect ].6. Connecting people, tasks and assets:Use a three-tier visual hierarchy so links are unmistakable without turning the screen into spaghetti:Containment & Proximity (Primary): Tasks live inside their primary Subject cluster (Asset, Person, or Organization), just as Chief does today—keeping the tightest bond physically grouped.Badge Satellites (Secondary): When a task inside an Asset cluster also involves a Person or Organization, that Person/Org appears as a miniature avatar/monogram chip docked directly onto the task row.On-Demand Tactical Tethers (Tertiary): Clean, curved SVG lines with directional arrows (e.g., owns, waiting on, funds) stay hidden at rest to preserve calm, and light up automatically when you select, hover, or drag any token—visually tracing every ripple effect across people, tasks, and assets in the current Sphere.7. Build first:Build the Interactive Tabletop + Staging Rail MVP directly on top of your existing homepage route before touching any filing screens:Keep the existing Sphere switcher and Now subject grouping logic, rendering each Now subject as a movable card/cluster on the main canvas.Add a single Staging Rail along the bottom/side populated automatically with Soon items and unlinked People/Assets in the active Sphere.Wire up two core gestures: (a) moving a token between the Rail and Tabletop to toggle Now $\leftrightarrow$ Soon, and (b) dropping/tapping a Person or Asset onto a Task to create a link.Add Spotlight Tethers on tap/hover so selecting any token highlights all connected tokens on screen.8. Pitfalls:The Infinite Whiteboard Trap: Freeform canvases (like Miro) collapse into chaos on phones and require constant manual tidying. Use auto-arranged clusters with spatial snap-zones, not raw pixel coordinates.Permanent Spiderwebs: Drawing every relationship line at all times creates visual noise that hides priorities. Keep lines hidden until a token is touched, dragged, or focused.Turning the Rail into Another Inbox: If the Staging Rail dumps 200 Later records onto the screen, it becomes a cramped filing cabinet. Cap the Rail to the top 8–12 Sphere-relevant reserves and let affinity filtering surface deeper items dynamically.Desktop-First Gestures on Mobile: Dragging a tiny chip across a scrolling phone screen causes accidental drops. Always pair drag-and-drop with deterministic tap-to-assign actions on touch screens.9. References:Civilization VI / Stellaris (Map Lenses & Unit Roster): Take the concept of Sphere Lenses (dimming irrelevant map elements while illuminating strategic layers) and a persistent bottom/side unit roster showing idle assets ready for orders.Trello / Linear (Board-to-Backlog Mechanics & Command Bar): Take Linear’s Cmd+K instant summon/action bar and clean stage-indicator iconography without heavy borders.Apple Freeform / Concepts (Canvas + Slide-Over Inspector): Take the pattern of keeping a spatial work surface uncluttered while editing deep metadata in a transient slide-over sheet.iPadOS Dock + Slide Over (Responsive Spatial Continuity): Take the exact split between a primary workspace and a swipeable edge dock that scales naturally from a wide monitor down to a phone thumb-zone.One-sentence summary of your recommendation:Transform Chief’s front end into a Situation Table where Now work clusters spatially on an active tabletop, Soon and idle people/assets wait in an affinity-aware perimeter Staging Rail, and tapping or moving tokens toggles stages, creates links, and illuminates hidden connections across desktop and mobile without losing the filing system underneath.
+
+1. Core visual metaphor:
+
+Build Chief as a living situation board, not a dashboard and not a literal map. Think of a commander’s operations table: the important pieces are placed where their status and relationships can be understood at a glance, while the wider field of available resources remains visible around them.
+
+I would use a hybrid of a spatial board and a priority matrix:
+- The center is the active field: subjects and tasks that need attention now.
+- The surrounding field shows available people, assets, organizations and future work that could become relevant.
+- Relationships are visible through grouping, connecting lines and shared subject cards.
+- The board has a small number of meaningful zones, not dozens of arbitrary positions.
+A pure quadrant diagram is too rigid for Chief because its records are not just tasks with urgency and importance. A pure timeline is too time-oriented. A map is an attractive metaphor, but can imply geographic relationships that do not exist. The situation board gives you spatial freedom without forcing every record into a map or chart. 
+
+2. Always in view / on demand:
+
+I would establish three permanent visual surfaces.
+
+A. The active field — what is happening.
+
+This is the largest area. It shows:
+- Front: the five pinned subjects.
+- All other subjects with Now work.
+- Tasks grouped underneath their subject.
+- Overdue items, blocked work and approaching deadlines.
+- A visual indication of what needs attention first.
+The user should understand the current situation without opening anything.
+
+B. The reserve field — what is available.
+
+A smaller area, preferably on the right side of the desktop, shows things that are not currently in the active field but might matter.
+
+It contains relevant people, organizations, assets and tasks in Soon or Later. It should change according to the current sphere and selected subject.
+
+C. The situation strip — what is changing.
+
+A compact strip showing important developments:
+- Upcoming deadlines.
+- Waiting-on items.
+- Assets requiring attention.
+- Important changes in an organization's financial position.
+- Tasks that have become overdue.
+This should be a signal system, not another dashboard of numbers.
+
+What should be on demand?
+
+Opening a subject, person, organization, task or asset should bring up an inspector rather than take the user away from the board.
+
+On desktop, use a slide-out panel. On mobile, use a full-height detail screen or bottom sheet.
+
+The inspector contains the full record, its relationships, history and editing functions.
+
+I would also retain a universal Find command, accessible from anywhere through a magnifying glass or keyboard shortcut. It is a retrieval tool, not the main way the room works.
+
+One important change: Throw It should become a permanent capture action, not an entire homepage panel. Capture should always be available, but it shouldn't occupy the prime visual real estate of the command center.
+
+3. Showing what's available:
+
+This is probably the most important design problem in the entire project.
+
+I would introduce a concept called Reserve.
+
+The reserve is not a list of everything in Chief. It is a continuously assembled collection of things that could become useful to the current situation.
+
+Think of it as the resources sitting just outside the active battlefield.
+
+I would divide it into three groups:
+Group	What it reveals
+Ready	Soon tasks, unassigned tasks, relevant people and assets
+Potential	Related people, organizations, assets and Later tasks
+Attention	Waiting tasks, overdue matters, neglected assets and emerging obligations
+The important part is that these are contextual.
+
+For example, suppose the selected sphere is Business and there is an active endeavor involving a particular organization.
+
+The Reserve might reveal:
+- A person who belongs to that organization but has no current task.
+- An asset owned by the organization that is connected to the endeavor.
+- A Soon task that has not been assigned.
+- Another organization with an existing relationship to the current one.
+- A person already associated with the subject who could be relevant to the next action.
+Each item should have a small explanation of why it is appearing.
+
+Examples:
+- Related to active endeavor.
+- Member of this organization.
+- Previously connected to this asset.
+- Unassigned task.
+- Approaching deadline.
+This is substantially more useful than displaying 50 unrelated records.
+
+One important data distinction: An unengaged person is not necessarily available to help, and an unused asset is not necessarily available for another purpose. Chief should distinguish not currently engaged from confirmed available. Do not infer commitments or availability that the records do not establish.
+
+I would also put small counts on the Reserve categories. For example, five relevant people, three assets and seven upcoming tasks. This tells the user that there is more to discover without displaying everything at once.
+
+There should be an intentional way to expand Reserve and inspect the full population of relevant records.
+
+The key principle is:
+
+Chief should bring potentially useful things to the Chief's attention, rather than requiring the Chief to remember that they exist.
+
+4. Moving pieces (and what it means in the data):
+
+I strongly favor direct manipulation, particularly on desktop.
+
+However, I would be very careful about making movement synonymous with a data change.
+
+There are four distinct operations:
+Operation	Interaction	Data consequence
+Activate	Select or open	No data change
+Pin	Move into Front	Set subject as pinned
+Advance	Move into a stage zone	Change stage
+Connect	Drop onto another record	Create an explicit relationship
+For example:
+- Dragging a subject into Front pins it.
+- Dragging a task into Soon changes its stage to Soon.
+- Dropping a task onto a person offers to assign that person.
+- Dropping a task onto an asset offers to link the task to that asset.
+- Dropping a person onto an organization offers to establish the appropriate membership or relationship.
+The system should show a preview of the consequence before committing an ambiguous operation.
+
+I would avoid allowing someone to drag a card simply to make the board look better if that movement silently changes the underlying record.
+
+On mobile, use a select-then-act approach. Select a piece, then choose Pin, Advance, Connect or another operation. Long-press dragging can be an optional convenience, but should never be the only way to accomplish something.
+
+Every consequential change should have an undo option.
+
+One other distinction matters: the visual position of a subject, its stage and its relationships are three different things. Keep them separate in the underlying data.
+
+5. Large screen vs. phone:
+
+The same command center should exist on both devices, but I would not attempt to reproduce the desktop layout on a phone.
+Desktop — the operations room
+overglass.io
+Conceptual visual direction, not a proposed literal military interface.
+- Active Field occupying the center.
+- Reserve on the right.
+- Focus and navigation on the left.
+- Situation strip across the top.
+- Inspector on the right when something is selected.
+- Drag-and-drop, multi-selection and keyboard shortcuts.
+Phone — the command instrument
+dribbble.com
+Conceptual visual direction, not a proposed final screen.
+- One primary surface at a time.
+- Field, Reserve and Signals as simple top-level switches.
+- Subject cards stacked vertically.
+- A persistent Throw It button.
+- Tap a subject to reveal its tasks and connections.
+- Context-sensitive actions at the bottom.
+I would make the phone's default landing screen the Active Field, not Jot.
+
+The biggest mistake would be trying to shrink the desktop canvas until it fits on a phone. That creates tiny targets, cramped information and unnecessary scrolling.
+
+Instead, preserve the same zones and operations but change their arrangement.
+
+For example, on desktop, the Active Field and Reserve are visible together. On mobile, Reserve becomes a separate view accessible with one tap. A selected subject opens in a full-height inspector.
+
+Both devices must use the same data, stages, relationships and pinning rules.
+
+6. Connecting people, tasks and assets:
+
+I would build the visual language around subjects and relationship clusters.
+
+Chief already has a powerful concept here: tasks are grouped under the thing they concern.
+
+Make that the foundation of the visualization.
+
+Imagine a subject card representing a particular organization. Its header might contain:
+- Organization icon and name.
+- Two or three related people.
+- An associated asset.
+- Number of open tasks.
+Below that, its active tasks appear as individual pieces.
+
+A person card might similarly show the organization they work with, their associated assets and their active tasks.
+
+The visual relationship system should use four different methods:
+Visual method	Meaning
+Proximity	Related records belong together
+Connecting lines	Explicit relationships between records
+Shape/icon	Record type: person, organization, task or asset
+Stage indicator	Now, Soon, Later or Done
+I would not draw every relationship line all the time. That will become an unreadable spiderweb.
+
+Instead, show the important connections for the current subject. When a subject is selected, reveal its immediate relationship network. Selecting a particular person or asset can expand that network further.
+
+I would also use labels on connections, such as works for, owns, manages, assigned to and about. A line without an explanation can become ambiguous.
+
+The existing stage colors should remain recognizable. Record type should be communicated through iconography, not a competing rainbow of colors.
+
+7. Build first:
+
+I would build a first version called Situation Field.
+
+It should be a replacement for the existing homepage, not a new application or a replacement backend.
+
+The first version needs only five things:
+1. Focus: The current sphere selector and a concise situation summary.
+2. Active Field: All Now subjects, grouped with their tasks, retaining the existing five pinned Front subjects.
+3. Reserve: A contextual view of Soon/Later tasks and relevant people, organizations and assets that are not currently engaged.
+4. Inspector: Selecting any piece reveals its details, relationships and editing actions without losing the board.
+5. Movement: Pin, change stage and establish relationships using explicit actions.
+Keep Throw It available globally.
+
+I would not build a freeform canvas, an elaborate relationship graph, animations, AI recommendations or new metrics in the first version.
+
+Use existing records and relationships. The first objective is to make the existing information visible and actionable.
+
+The acceptance test should be practical:
+
+Can the Chief open the application and understand the current situation in five seconds?
+
+Can the Chief identify a relevant person, task or asset that isn't currently in Now without navigating through the filing system?
+
+Can the Chief connect that item to current work in a few seconds?
+
+Can the Chief perform all of those operations on a phone without fighting the interface?
+
+If those tests pass, Chief has become something substantially different from its current homepage.
+
+8. Pitfalls:
+
+There are several things I would deliberately avoid.
+
+1. Turning it into another filing cabinet.
+
+If the user has to choose People, then Organizations, then a category, then a record, we haven't solved the problem. The command center must surface relevant information before the user asks for it.
+
+2. Making a giant, unrestricted canvas.
+
+An infinite canvas looks impressive in a demonstration. It can become a disaster in daily use. Pieces get scattered, relationships become difficult to follow, and mobile usability suffers.
+
+The system should arrange most pieces automatically. The Chief should control priorities, focus and relationships rather than spend time organizing the furniture.
+
+3. Making everything equally important.
+
+Now, Soon, Later and Done must retain their meaning. Don't replace the stage system with a complicated collection of colored indicators, badges and urgency scores.
+
+4. Confusing availability with inactivity.
+
+A person without a current task is not necessarily available. An asset without an active task isn't necessarily free. The interface must preserve this distinction.
+
+5. Overusing connecting lines.
+
+A large relationship graph will quickly become spaghetti. Connections should appear when they help explain the current situation.
+
+6. Creating too many interaction methods.
+
+Drag, swipe, double-tap, long-press, pinch, rotate and other gestures can become a usability nightmare. Every important operation needs an obvious, accessible alternative.
+
+7. Making it look like a military video game.
+
+The war-room concept is about awareness, command and control. It doesn't require camouflage, radar screens, military typography, red warning lights or battleship graphics.
+
+Chief is a personal command application. It should look sophisticated, purposeful and professional.
+
+8. Duplicating the backend.
+
+Do not create a second data structure just to make the front end work. The visual board should be a different presentation of the existing records and relationships.
+
+I'd also insist on an undo mechanism, clear confirmation of consequential changes and preservation of record history.
+9. References:
+
+There are five products/patterns I would study, each for a different reason.
+1. Miro — Spatial organization
+
+Study its mind maps, object placement, grouping and layers. Borrow the idea of organizing information visually rather than relying entirely on lists. Don't copy its unlimited-canvas approach. Miro Help Center+1
+
+
+Miro website
+2. FigJam — Connecting pieces
+
+Study its connectors, grouping, sticky notes and contextual object manipulation. The ability to visually connect two objects is particularly relevant to Chief's people, task and asset relationships. Help Center+1
+
+
+FigJam website
+3. Linear — Multiple views of the same data
+
+Study its board, list and timeline presentations, grouping and filtering. Particularly useful is the distinction between high-level project planning and individual work items. Chief needs this distinction between subjects and tasks. Linear Docs+1
+
+
+Linear website
+4. Trello — Moving objects with meaning
+
+Study how cards move between lists and how card and board actions provide quick operations. Borrow the direct manipulation, but don't let Chief become another Kanban application. Atlassian Support+1
+
+
+Trello website
+5. Into the Breach — Situational awareness
+
+This is my favorite game reference. Its interface makes threats, intended actions and potential consequences visible before the player commits. Chief should borrow that principle: make emerging problems and available responses visible before they become emergencies. Into the Breach+1
+
+
+Into the Breach official website
+One-sentence summary of your recommendation:
+
+Build Chief as a responsive, spatial situation board that automatically assembles active work and relevant reserves, makes relationships visible, and allows the Chief to command the underlying records through direct manipulation rather than navigate a filing system.
+My final design position
+There is one additional point I would emphasize before development begins.
+
+I would stop thinking of the homepage as three panels called Jot, Now and Dash.
+
+Those are useful functions, but they are not the organizing principle of the new application.
+
+The organizing principle should become:
+- What am I dealing with? — Active Field.
+- What do I have available? — Reserve.
+- What is changing or needs attention? — Signals.
+- What can I do about it? — Direct actions on the pieces.
+That is the fundamental change in thinking.
+
+The biggest opportunity is not to make Chief prettier or to make it easier to navigate. It is to give the Chief a much better understanding of the resources, relationships and obligations already at their disposal.
+
+The existing filing system is the strength of the application. The new front end should make that strength visible.
+
+1. Core visual metaphor:
+A plot table: a circular board, like a radar scope or a tech radar.
+
+Center = the Chief. Everything is placed by its distance from you.
+Rings = stages. The inner ring is Now, the middle ring is Soon, and the outer ring is Later. Done items leave the board and go to an "after-action" log.
+Sectors = spheres. The sphere in focus opens into the widest wedge. Spheres that overlap with it sit next to it, and unrelated spheres shrink to thin slivers. This is the focus switcher you already have, turned into geometry.
+Pieces = subjects. People are circles, organizations are shields and assets are squares. A piece that belongs to two spheres sits on the line between their sectors.
+Tasks are lines between pieces, not pieces themselves. A task that ties an asset, a person and an organization together draws a triangle, which shows your existing "these come first" rule at a glance.
+
+Why this layout: a kanban board or quadrant chart gives every item a slot but says nothing about how close it is to you. Rings show urgency as distance, and sectors show which part of your life a piece belongs to. You can read both in one look, and the layout maps one-to-one onto data you already store (stage and sphere). Nothing has to be invented.
+
+2. Always in view / on demand:
+
+Always in view:
+The board, with the Now ring fully drawn.
+A Front dock holding your 5 pinned subjects, which works like control groups in a strategy game.
+A sitrep line at the top: today's single most pressing item.
+A Throw button for fast capture.
+On large screens, small Dash gauges (net worth, cash, runway) around the edge of the board.
+On demand:
+Tap a piece to select it. Its links light up and a short summary card appears.
+Tap again to open its full record in a side panel (desktop) or bottom sheet (phone).
+Calendar as a timeline strip that slides up from the bottom.
+Full Dash as an overlay.
+Notes and Game as separate rooms, kept off the board.
+Spotlight: start typing anywhere and matching pieces glow where they already sit on the board, while everything else dims. This fixes the search gap without a list of results. If a match is in the Later ring or another sphere, the board pans to it.
+
+3. Showing what's available:
+
+The Later ring is the reserve. It is always drawn, but zoomed out it shows only counts per sector ("Business: 14 people, 6 assets"). When you zoom into a sector, the counts open up into the actual pieces. This works the way map labels appear only as you zoom in.
+Scouting on selection. When you select a piece or start a task, related pieces in the reserve light up: same organization, shared links, or useful for this. That's the "piece that could have won the war" moment. It happens because of what you're doing, not because you went searching.
+Fog of war. A piece you haven't touched in a long time fades. Each day, a short recon strip brings up two or three neglected pieces worth attention, for example an idle high-value asset or a friend you haven't contacted in 90 days. Tap one to move it to Soon, or dismiss it.
+What to avoid: never show the reserve as a scrolling list on the board. If it turns into a list, it has become a filing cabinet again.
+
+4. Moving pieces (and what it means in the data):
+One rule: every movement means exactly one thing in the data.
+
+Gesture	Meaning
+Drag inward or outward across rings	Changes the stage
+Drop on the Front dock	Pins to Front
+Drop a piece on another piece	Creates a link (quick pick: assign task / owns / manages / member of)
+Drag off the board	Marks Done
+Move within the same ring and sector	Layout only, saved per user, no data change
+Drag into a different sector	Asks you to confirm adding that sphere, since this one is easy to do by accident
+Stage of pieces versus tasks: a piece's ring should be whichever is more urgent, its own stage or its most urgent task. That way new work pulls pieces inward on its own. If you drag a piece outward while it still has Now tasks, ask: "Push its 3 Now tasks to Soon too?"
+Undo and history: every move gives you an undo prompt and writes to the record's history, which the backend already keeps.
+
+5. Large screen vs. phone:
+One data model of board state (sectors × rings × pieces), shown two ways.
+
+Large screen: the whole radar. Drag-select several pieces at once, keyboard shortcuts, the record panel docked at the side, and gauges around the edge. This is where you plan.
+Phone: a "periscope" view. It shows one sector at a time, with the rings laid out as bands from top to bottom: Now, Soon, then reserve counts.
+Swipe left or right to move between spheres.
+Pinch out for a small overview map that shows only counts. Tap a sector to go in.
+Long-press a piece to pick it up, then tap where it should go. This is more reliable than dragging on a small screen.
+Swipe right on a piece to move it inward a stage, left to move it outward.
+The bottom bar becomes the Front dock plus Throw. The four doors into the filing system move behind a single "Archive" menu.
+Same meaning everywhere: inward means more urgent, dropping a piece on another links them, and the dock means pinned. Only the way you perform the gesture changes between screens.
+
+6. Connecting people, tasks and assets:
+
+Lines only on selection. By default, links show only as a small count dot on each piece. Selecting a piece draws its links, which keeps the board from turning into a tangle.
+Line styles carry meaning:
+Solid = a task in progress
+Dashed = waiting on someone (the line points to that person)
+Thin grey = ownership or membership
+Triangles = work that ties an asset, a person and an organization together
+Endeavors appear as a soft outline drawn around the pieces they involve.
+Grouping: pieces that share Now tasks are pulled close to each other within their sector.
+Colour encodes sphere only. Stage is already shown by ring, so colour doesn't need to repeat it.
+
+7. Build first:
+One screen that works on both desktop and phone, reading from the existing backend:
+
+Sectors from spheres, with the focus wedge widened
+Three rings, with the Later ring shown only as counts
+Pieces as shape-coded subjects with a small dot showing how many Now tasks each has
+Tap to show link lines and a summary card
+Drag (or long-press on phone) across rings to change stage, with undo
+Front dock for pinning
+Spotlight highlighting as you type
+
+Leave these for later: drop-to-link, endeavor outlines, recon, gauges and animation. Test with your real record counts early, because how many pieces you have decides whether drawing with SVG is enough.
+
+8. Pitfalls:
+
+Positions that mean nothing. A free-form canvas becomes a second filing system you have to keep tidy.
+Unstable layout. If pieces jump around each time you open the board, you lose your sense of where things are. Place each piece at a fixed spot within its sector, seeded from its ID.
+A tangle of lines. Draw links only when something is selected.
+Everything drifting to Now. Set a soft limit on the Now ring and warn when it gets crowded, the same way Front is limited to 5.
+Drag-only interaction. It is unreliable on phones and inaccessible to some users. Always provide a tap equivalent, and keep a ranked list view as a toggle.
+One gesture with two meanings, or moves that change data with no undo.
+Making it look like a game. The Game already exists. The board should look clearly real so you never confuse what's simulated with your actual records.
+Building a custom map engine before the simple version proves itself.
+
+9. References:
+
+ThoughtWorks Tech Radar (and Zalando's open-source D3 version): almost exactly this structure, with quadrants × rings and blips. Take the layout and the way items are placed.
+Naval combat information center / air traffic control scopes: take "selection shows the details" and the persistent alert line.
+RTS games (StarCraft, Command & Conquer): take the always-visible minimap, control groups (your Front dock) and box selection.
+Paradox grand strategy (Hearts of Iron, Stellaris): take the top alert bar and the outliner panel, along with the lesson of how much screen they spend on information.
+Things 3: a Today / Upcoming / Anytime / Someday model close to Now / Soon / Later, with well-designed drag-to-reschedule.
+Linear's Cmd-K menu: take the speed and keyboard-first feel for Spotlight, but highlight results on the board instead of listing them.
+Google Maps: take semantic zoom, where detail appears as you zoom in.
+Obsidian's graph view: a warning. A graph with every link drawn looks impressive and is hard to use.
+Personal CRMs (Clay, Monica): take the "keep in touch" reminders as the model for fog of war and recon.
+
+One-sentence summary of your recommendation:
+Make the front end a circular plot table with you at the center: rings are stages, sectors are spheres, and pieces are people, organizations and assets connected by task lines, where every move maps to exactly one change in the data. Large screens show the whole board, and phones look at it one sphere at a time.
+
+1. Core visual metaphor:
+
+A living situation board (think a physical war-room table or strategy-game map) whose primary surface is a spatial arrangement of “subjects.” Each subject is a compact card or token representing a person, asset, or organization that currently has Now-stage work. Cards are arranged by a combination of urgency, linked impact, and the user’s own pins (Front). Proximity, faint connecting lines, and stage-coded left edges (full color Now, half Soon, faint Later) do the work that lists and tabs do today. Secondary zones (Soon shelf, Available ring, or expandable reserve tray) sit at the edges. The metaphor is spatial command, not filing cabinets or a dashboard of widgets.2. Always in view / on demand:
+
+Always visible: the current Now subjects (or the single most pressing one on phone), the day/date + one-line “most pressing” indicator, and a persistent but minimal status strip (net worth / cash / task counts / runway).
+
+On demand: full record details, Soon/Later items not tied to a visible subject, the complete people/asset directories, notes, calendar, and deep ownership graphs. These are brought up by long-press / right-click / edge swipe on a subject (opens a radial or side panel of related pieces) or by a single “expand theater” gesture that slides the reserves into the board without leaving the spatial view.3. Showing what’s available:
+
+An “Available ring” or dim peripheral zone that automatically surfaces pieces linked to the currently focused subjects but not at Now (people who could help, assets that could be used, tasks at Soon that share an organization or asset). The ring is empty until a subject is selected or hovered; it never becomes a full searchable filing cabinet. Optionally, a one-tap “scan” that briefly highlights every piece in the focused sphere that has any open stage, then fades them back. The system prefers proximity and automatic linkage over user-initiated search.4. Moving pieces (and what it means in the data):
+
+Large screen: drag a card or token.
+
+Phone: swipe a card between zones, or long-press then tap a destination.
+
+Meanings (context-sensitive and reversible):
+Drag/swipe between Now ↔ Soon ↔ Later changes the stage.
+Drag onto the Front rail pins it (and keeps the pin even when empty).
+Drag a task token onto a person or asset token creates or strengthens the link and can optionally reassign “waiting on” or ownership.
+Dragging an Available piece into the Now zone promotes its stage and attaches it to the nearest subject.
+All moves update the underlying filing system immediately; undo is always one gesture away.
+5. Large screen vs. phone:
+
+Large monitor: full spatial board with multiple subjects visible at once, faint linking lines, peripheral Available ring, and the three classic panels (Jot / Now board / Dash) able to sit side-by-side or overlay.
+
+Phone: single-subject or stacked “theater” view. The board collapses to the highest-priority subjects; a bottom tray or edge swipe reveals the Available ring and Soon shelf. Gestures replace free-form dragging. Both experiences share the same data model, stage colors, subject grouping, and pin/link semantics so muscle memory transfers.6. Connecting people, tasks and assets:
+
+Primary: grouping under the subject card (tasks sit on or immediately beside the person/asset/organization they concern).
+
+Secondary: thin, stage-tinted lines that appear on hover/focus between linked records.
+
+Tertiary: color and opacity (sphere color wash, stage edge, dimming of out-of-focus spheres).
+
+Avoid permanent dense node-link graphs; lines are temporary and contextual so the board stays readable.7. Build first:
+
+A phone-and-desktop Now board that shows subjects as movable cards, supports drag/swipe to change stage or pin to Front, and has a simple long-press “related available” tray that surfaces linked non-Now pieces. Keep Jot as a quick-capture overlay. This already feels like a war room while reusing the existing filing backend.8. Pitfalls:
+Turning the board into a dense node-graph or mind-map that requires constant panning.
+Making every piece always visible (visual noise defeats the war-room purpose).
+Gesture overload or hidden affordances that only power users discover.
+Losing the ability to trust that “if it’s not on the board it doesn’t exist right now” — the Available ring must be reliable.
+Over-gamifying movement so stage changes feel cheap or accidental.
+Phone experience that is just a shrunk desktop board (unusable) or a completely different metaphor (breaks the one-system promise).
+9. References:
+Strategy-game command maps (XCOM, Into the Breach, Civilization unit/city views) — spatial tokens, clear “available vs committed” distinction, reversible moves.
+Physical war-room / Kanban tables and Miro/FigJam boards — free placement, proximity as meaning, quick capture.
+Linear / Height / Things 3 — excellent stage and priority affordances, compact cards, keyboard/gesture speed (steal the speed, not the list metaphor).
+Apple’s spatial computing and iPad multitasking patterns — progressive disclosure and fluid resize between phone and large screen.
+Military COP (Common Operational Picture) displays — always-visible current situation + on-demand detail layers, status strip.
+One-sentence summary of your recommendation:
+
+Turn the homepage into a spatial situation board of movable subject cards whose positions and gestures directly change stages, pins, and links, with an automatic peripheral “Available” zone that surfaces unused but relevant pieces without ever becoming a filing cabinet.
+
+
+1. Core visual metaphor: the situation table — the physical war-room table: a map under glass, acetate overlays laid on top, counters picked up and moved with a magnet. Translating Chief onto it: the map is your own geography (spheres as regions), and the counters are subjects, not tasks — a person, organization, or asset; tasks ride attached to the counter that owns them, exactly as the Now panel already does. The table has two axes, and both already exist in your data: Commitment (Now at one edge, Soon at the other, Later off the table) and Agency (yours on your side, theirs on theirs). Four named zones fall out: Active, Blocked (Now but waiting on someone), Staged, Promised (a commitment made to someone else that hasn't started). Around the perimeter sits the rail: everything at Later plus people and assets not attached to active work — in the room, countable, out of play. I rejected the Eisenhower matrix (your filing system with nicer borders), the timeline (re-files work chronologically — the filing system's job), the network graph (no hierarchy, no front, every node equally important), and the radar sweep (evocative, not operable — you can't issue an order to a sweep). The situation table wins because it's spatial, oriented and shareable, and because war rooms use tables for one reason: pointing at something on a table is thinking. Chief should support pointing.
+
+2. Always in view / on demand: Always: the shape of the board (counts and posture per zone — "5 Active · 3 Blocked · 2 Promised · 12 in reserve", readable in three seconds); the front line (a bounded set — your five pinned plus top-ranked Now subjects, never "every task at Now"; if more than ~7 want the front, the room says "12 active — over capacity" rather than shrinking the type); the alert strip (one line, but naming the few that matter — overdue, blocked too long, an asset needing attention); and one sentence of posture ("You are blocked on four things; two are with your brother"). On demand, brought up by layering, not navigating: overlays (People / Money / Calendar / Notes) flipped on and off over the same board so you never lose your bearings; the console — select a piece and a side panel slides in with its links and editable related tasks, which is where your existing record view now lives; the rail expanded when you actually want to recruit. The four bottom-bar doors stay exactly where they are — they're the filing cabinet, and you're keeping it. Add exactly one new affordance: a command bar (⌘K / a phone field) that acts on the room — "move X to Now", "who's blocking the church thing". The room should be drivable without a mouse; that's also the accessibility story.
+
+3. Showing what's available: The principle is that availability is a place on the table, not a list of things. Four rules. (a) The rail is one hop from the board — a benched piece one link away from something active sits at the rail's inner edge with a faint tether, so "close, not committed" is a shape rather than a query. (b) Availability is qualified, not raw — the rail is not a dump of everyone you know: a person is available if reachable, relevant to something active and has capacity; an asset if unencumbered (no debt, no competing claim, proof on file); a task if ready or unassigned. Everything else is filed, not shown. (c) The room proposes; the Chief disposes — this is the direct answer to "not knowing about a piece that could have won you the war": the room names the one best available move ("Dan is free Thursday and he's on the insurance renewal"), offered as a single tap, never performed. No filing system can do this; it's why the room earns its keep. (d) Search is a flashlight, not a filing cabinet — type, and matching pieces light up on the board while everything else dims. Never a results page; a results page is the old filing system wearing a new hat, and it would undo the whole premise. This also closes today's "no way to find a person" gap without adding a door.
+
+4. Moving pieces (and what it means in the data): One move, one meaning — the moment a drag can mean three things, trust dies. So split gestures: zone moves are semantic (dropping along the Commitment axis = stage change of the subject and its open tasks; dropping across the Agency axis = who owns the next move, writing the waiting on note and who does it; dropping a piece onto another piece = create a link between records, reusing the concept Throw/Update already has); free moves are view-only (rearranging within a zone changes nothing — it's thinking space). On a phone, swipe = stage, tap-and-hold = pick up for the rarer moves (link, wait, commit someone else). Front should not be a fifth place on the table — make pinning lifting the counter off the surface, so pinned pieces stand raised, hold position, and are the only ones that expand to full detail. That turns your five-pin mechanic into a physical gesture with a physical meaning, and it survives to the phone. Undo is not optional: one gesture reverses any move, and a moved piece leaves a footprint so you can read the shape of your own recent decisions.
+
+5. Large screen vs. phone: One system, one metaphor, two cameras — never two designs. Large screen: the whole table, rail around the edge, overlays stacked over the same surface, selection opening a side console, mouse drag, hover-to-peek, keyboard shortcuts. Tablet: the same table, allowed to be smaller than the data — pan and zoom; a spatial view has a natural camera. Phone: a 2×2 of tiny cards is a filing cabinet with smaller fonts, so the table becomes a stack of the same zones read top to bottom — Active → Blocked → Staged → Promised → Reserve (collapsed to one line), one zone expanded at a time, swipe to change, long-press to pick up. The phone is for reading the board and making a move or two, not surveying it; the reserve shows only prompts ("2 people could help here"), never the roster. The phone gets one thing the desktop doesn't: alerts from the room — the room is closed most of the time and the war is lost in the gaps; push is the night watchman. Pieces must keep identity across sizes, so opening the phone tells you instantly that the car is still on the bench and the insurance is still blocked.
+
+6. Connecting people, tasks and assets: Three channels, one meaning each, never mixed. Containment = "this work belongs to that thing" (tasks ride under their subject — already works in the Now panel). Lines = relationships between records, one line style per type (assignment, ownership, waiting-on, link), weight = significance, drawn only when load-bearing and revealed on selection with the rest fading to a faint scaffold — that focus discipline is what separates a map from a hairball. Colour = stage only (keep the full/half/faint left-edge convention; type carried by shape — person round, organization square, asset its own shape; sphere focus keeps the only dimming language, so "dimmed" always means one thing). Two things matter more than the lines: dangling ends are the gold — a task whose waiting on points at nobody, an asset whose ownership is unclear, a person with open tasks and no assignment; a dangling end is literally a piece that could have won the war and is exactly what the filing system hides. And proximity means relevance: pieces sharing a subject sit close, pieces one link away sit at the rail's inner edge with a tether — space is the relationship, which is what makes this a board rather than decorated lists.
+
+7. Build first: The smallest version that feels like a war room is a board that shows what's engaged and what's in reserve, and lets you move one piece between them. One screen (Home becomes the room; no new bottom-bar doors). Two zones only: Front (subjects with Now work) and Rail (everything else worth knowing) — don't build the full 2×2 yet; Blocked and Promised can come later. Pieces are subjects, so you're re-skinning the Now panel's existing subject logic, not re-inventing the model. Front = the pinned pieces, raised (reuse the five-pin data). One move: Rail → Front changes that subject's open task stages, with undo; piece onto piece creates a link via the existing link model. Flashlight search: type, pieces light up, everything else dims — no results page; this kills the find-a-person gap in a day. Jot drops onto the board as a new piece on the Rail with a "file me" affordance. Dash stays as the left rail, unchanged. The test: within five seconds you can say (a) what's engaged, (b) what's waiting, (c) what one piece could change today — without scrolling, searching, or tapping. If v1 can't do that, v1 is a dashboard and you haven't started. Deliberately out of v1: free-form canvas placement, overlays, the money treemap, the full quadrant, in-room record editing, results-page search.
+
+8. Pitfalls: 1) The hairball — always-on lines turn a room into a web of strings; links appear on selection. 2) Ambiguous gestures — if a drag can change stage or pin or link, it will eventually do the wrong one. 3) The room that shows everything — display all Soon and Later by default and you've rebuilt the filing system with nicer cards. 4) Search as a results page — the filing cabinet in a new hat. 5) Two apps — a phone design that isn't a camera on the same table becomes a second product. 6) Colour soup — if colour means stage and importance and link type, there's no visual language. 7) Confusing dimming — sphere-focus dimming and stage dimming are two systems; keep exactly one. 8) Motion without meaning — no flying pieces for delight; no confetti on Done. 9) Designing for the demo — the board must survive forty subjects and three hundred tasks: fold, count, refuse to scroll forever; "over capacity" is a feature. 10) The always-screaming room — most days have two real things; a quiet board must look correct, not empty. 11) Orphaning Notes, Game, Calendar — they're ambient panels of the room, not separate destinations. 12) Not measuring — track whether the Chief actually moved something because of the room; if not, it's decoration.
+
+9. References: — Sand table with acetate overlays: layered truth on one shared surface; overlays flipped, not navigated. — NASA JSC Mission Control: consoles per system, telemetry loops, a flight director, and "the cave" you enter when one thing is on fire (the alert strip, the posture read, a full-screen crisis mode). — FTL: the ship screen is a situation diagram, crew are counters, and unassigned crew sit in a reserve strip below the ship, obviously available — the single best reference for the bench, plus moving a counter into a room = doing the work. — Scythe: mech pilots and workers in a supply panel; spending one places a mech on the map — supply as available capacity, placing as committing. — Root: build actions place wooden pieces on the map — creating the connection by placing the piece. — A Game of Thrones (board game): unused Order tokens sit behind the player's screen, hidden from opponents but visible to the player; the Supply track shows how many armies you can still field — a private reserve. — Twilight Imperium: the Supply of unspent command tokens — unspent capacity as strategic information. — Splendor: "your piece pool must be visible at all times"; spent pieces return to the supply — the visible pool and visible market. — Dune: Landsraad of Las Vegas: Reserves are where you keep components not currently in use — present but inactive. — Palantir Gotham / Maltego: focus-on-select and typed edges, with the hairball as the known failure mode. — Obsidian Canvas / Freeform / Miro: cards on a plane, connectors drawn by hand — for the scribble canvas beside the room, never the main board. — A coach's clipboard and depth chart: lineup on the court, bench to the side, injury list; a coach reads the shape of a team in one glance — the closest real-world analogue to Now/Soon/Later/Done, and the origin of the bench metaphor. — Homeworld: select a fleet, pause, issue orders — the tactical pause, and formation as an ordered rank (your ranked Now → Soon → Later list). — Linear / Superhuman: keyboard-first command layer over the room. — Akiflow and the open-source "Day Ring" life-OS builds: drag-to-place as a familiar, committing gesture. — Baseball's Statcast / the scorecard: many layers over one shared field, read by trained eyes — the same piece read by different overlays, in a room built for one reader. — And a note from the research: "personal command center" is now a crowded category — https://apps.apple.com/us/app/mycs-personal-command-system/id6761938982, https://syndral.tech/, https://app.theaceblueprint.com/, https://commandlife.app/, https://www.orientme.app/, plus a long tail of "Life OS" builds — and nearly all of them are module dashboards: charts, lists, score rings, KPI panels. That's evidence for this brief. The spatial, movable, one-room half of the category is essentially unbuilt.
+
+One-sentence summary of your recommendation: Make Chief's front end a situation table — a two-axis board where engaged subjects stand on the front line, blocked and staged work sits in named quadrants, and everything else waits on a visible bench around the edge, so the Chief can see what is committed, see what is available, and move a piece between them in one gesture, without ever opening the filing cabinet.
+
+Two things worth flagging from the research: the "personal command center" name is now crowded with dashboards, which argues against building another chart-and-list cockpit under that label — and the bench/supply concept is where the existing category is thinnest, which is exactly the "piece that could have won you the war" your brief cares about.

@@ -1,8 +1,8 @@
 <script>
 	/**
-	 * F0 Settings — Account: the profile, and deleting the account
-	 * (Robert, 5 Dec 2026). Data tools live under Settings; legal under
-	 * Legal & privacy.
+	 * F0 Settings — Account: the profile (Robert, 5 Dec 2026). Deleting the
+	 * account is left off the list until it is built (its pages are under
+	 * data/delete). Data tools live under Settings.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
 	import { Row } from '$lib/kit';
@@ -16,12 +16,6 @@
 		href="/settings/account/profile"
 		title="Profile"
 		meta={session.signedIn ? session.label : 'Sign in to see this account'}
-		trailing="›"
-	/>
-	<Row
-		href="/settings/account/data/delete"
-		title="Delete account"
-		meta="Not built yet"
 		trailing="›"
 	/>
 </Screen>
