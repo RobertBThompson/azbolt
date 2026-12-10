@@ -73,11 +73,27 @@ jobs:
         run: pnpm --filter "@azbolt/${{ matrix.app }}" build
 
       - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
+          umask 077
+          # DEPLOY_SSH_KEY may be the private key itself (multi-line PEM) or a
+          # single-line base64 encoding of it (base64 -w0). Pasted secrets can
+          # pick up CR characters, indentation or blank lines, so both are cleaned.
+          if printf '%s' "$DEPLOY_SSH_KEY" | grep -q 'BEGIN'; then
+            printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' \
+              | awk 'NF { started = 1 } started { print }' > ~/.ssh/id_ed25519
+          else
+            printf '%s' "$DEPLOY_SSH_KEY" | tr -d '[:space:]' | base64 -d > ~/.ssh/id_ed25519 2>/dev/null || true
+          fi
           chmod 600 ~/.ssh/id_ed25519
-          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          if ! ssh-keygen -y -P "" -f ~/.ssh/id_ed25519 > /dev/null 2>&1; then
+            echo "::error::DEPLOY_SSH_KEY is not a valid private key"
+            exit 1
+          fi
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
 
       # Chief's database first, then the app that needs it: the migrations
       # and hooks are copied beside PocketBase, the data folder is backed up,
