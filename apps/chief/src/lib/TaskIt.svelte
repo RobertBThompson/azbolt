@@ -342,6 +342,7 @@
 		box-shadow: inset 0 1px 0 #ffffff;
 	}
 	.x {
+		position: relative;
 		width: 24px;
 		height: 24px;
 		border: 0;
@@ -351,6 +352,12 @@
 		font-size: 18px;
 		line-height: 1;
 		cursor: pointer;
+	}
+	/* Same look, but a thumb-sized area (44px) around the 24px ×. */
+	.x::before {
+		content: '';
+		position: absolute;
+		inset: -10px;
 	}
 	.more-btn {
 		align-self: flex-start;

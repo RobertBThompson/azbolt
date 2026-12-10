@@ -10,7 +10,7 @@
 	 * that nothing depends on them.
 	 */
 	import Screen from '$lib/shell/Screen.svelte';
-	import { Blank } from '$lib/kit';
+	import { Blank, Btn } from '$lib/kit';
 	import { kindOf, shown } from '$lib/bulk/fields.js';
 	import { kindWithChoices, listOps, reloadAll, undoEdit } from '$lib/bulk/io.js';
 	import { status } from '$lib/state.svelte.js';
@@ -70,6 +70,7 @@
 	<h1 class="title">Operation history <span>Bulk edits and imports</span></h1>
 	{#if !live}
 		<Blank>Sign in to see your bulk changes.</Blank>
+		<Btn t="cool" href="/signin?next=/settings/data/history" label="Sign in" />
 	{:else}
 		<section class="pane" aria-label="Operations">
 			{#if loading}

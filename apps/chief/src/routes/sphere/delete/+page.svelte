@@ -67,6 +67,7 @@
 <Screen back="/sphere/switch" nav={false}>
 	{#if phase === 'anon'}
 		<Note>Sign in first: spheres are deleted from a signed-in account.</Note>
+		<Btn t="cool" href="/signin?next=/sphere/delete" label="Sign in" />
 	{:else if phase === 'pick'}
 		<Banner title="Delete a sphere" meta="This is separate from switching. Pick one to see what still uses it, then confirm." />
 		{#each shell.spheres as k (k)}

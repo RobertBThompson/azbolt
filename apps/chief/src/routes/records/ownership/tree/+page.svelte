@@ -14,6 +14,7 @@
 	import Screen from '$lib/shell/Screen.svelte';
 	import { PageHead, Alert, Btn, TypeBadge } from '$lib/kit';
 	import { PEOPLE } from '$lib/data.js';
+	import { orgType } from '$lib/orgtypes.js';
 	import { currentBook } from '$lib/assets.js';
 	import { linkValue, money, nodeHref, nodeName, ownershipTree, pct } from '$lib/assets.js';
 
@@ -22,6 +23,11 @@
 	/** @typedef {{ who: string, role: string }} Member */
 
 	const { rows, loose } = ownershipTree();
+
+	/** The badge codes on this tree, each once, so the key lists only what is shown. */
+	const legend = [
+		...new Set(rows.filter((r) => r.node.cls === 'organization').map((r) => ORGS[r.node.id]?.code ?? 'CO'))
+	].map((code) => orgType(code));
 
 	/**
 	 * What sits above a root. Every chain of organizations ends at
@@ -49,6 +55,15 @@
 
 <Screen back="/records/ownership" nav={false}>
 	<PageHead eyebrow="Ownership" title="Owner to owned" meta="Tap anything to open its link." />
+
+	{#if legend.length}
+		<p class="key">
+			<span>Badges:</span>
+			{#each legend as t (t.code)}
+				<span class="k"><b>{t.code}</b> {t.name}</span>
+			{/each}
+		</p>
+	{/if}
 
 	<ul class="tree">
 		{#each rows as r, i (i)}
@@ -91,6 +106,20 @@
 </Screen>
 
 <style>
+	.key {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 12px;
+		font-size: 13.5px;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.key b {
+		font-family: var(--font-label);
+		font-weight: 800;
+		letter-spacing: 0.05em;
+	}
 	.tree {
 		list-style: none;
 		margin: 0;

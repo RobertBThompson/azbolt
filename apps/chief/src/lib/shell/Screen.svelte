@@ -152,6 +152,10 @@
 			<!-- A sub-screen with no heading of its own shows its title (L8);
 			     top-level screens keep it for screen readers only. -->
 			{#if needH1}<h1 class="auto-h1" class:shown={!!back && !named}>{heading}</h1>{/if}
+			{#if status.source !== 'live' && !plain}
+				<!-- Nobody is signed in: these are made-up sample records. -->
+				<p class="preview" role="note"><strong>Preview</strong> · sample records, not yours.</p>
+			{/if}
 			{#if status.stale}
 				<!-- A reload failed while your records were on screen: they stay,
 				     and this says they may be behind. -->
@@ -171,6 +175,18 @@
 </div>
 
 <style>
+	.preview {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--on-field);
+		text-shadow: var(--on-field-shade);
+	}
+	.preview strong {
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		font-size: 12.5px;
+	}
 	.stale {
 		display: flex;
 		align-items: center;

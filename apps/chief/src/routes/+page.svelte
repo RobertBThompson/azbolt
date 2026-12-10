@@ -315,13 +315,13 @@
 			<header class="pane-h"><h2 id="jot-h">Jot</h2></header>
 		{/if}
 		<div class="part">
-			<h3 class="part-h">Throw it</h3>
+			<h2 class="part-h">Throw it</h2>
 			<ThrowIt />
 			{#if !live}<p class="fine">Sample: throws stay on this screen until you sign in.</p>{/if}
 		</div>
 		<div class="part">
 			<div class="part-top">
-				<h3 class="part-h">Update it{#if toUpdate}<span class="n">{toUpdate}</span>{/if}</h3>
+				<h2 class="part-h">Update it{#if toUpdate}<span class="n">{toUpdate}</span>{/if}</h2>
 				<a class="part-link" href="/jot/history">History <span aria-hidden="true">›</span></a>
 			</div>
 			<UpdateIt />
@@ -353,7 +353,7 @@
 		{/if}
 
 		<div class="part front">
-			<h3 class="part-h">Front<span class="n">{nw.front.length} of {FRONT_MAX}</span></h3>
+			<h2 class="part-h">Front<span class="n">{nw.front.length} of {FRONT_MAX}</span></h2>
 			<div class="list">
 				{#each nw.front as s (s.key)}
 					<div class="subj" style:opacity={s.weight < 1 ? 0.4 + 0.6 * s.weight : null}>
@@ -366,7 +366,7 @@
 		</div>
 
 		<div class="part">
-			<h3 class="part-h">The rest{#if nw.rest.length}<span class="n">{nw.rest.length}</span>{/if}</h3>
+			<h2 class="part-h">The rest{#if nw.rest.length}<span class="n">{nw.rest.length}</span>{/if}</h2>
 			<div class="list">
 				{#each restShown as s, i (s.key)}
 					<div class="subj" style:opacity={s.weight < 1 ? 0.4 + 0.6 * s.weight : null}>

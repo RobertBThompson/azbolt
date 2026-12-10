@@ -32,7 +32,6 @@
 	<Row href="/settings/data/edit" title="Bulk edits" meta="Change existing records" trailing="›" />
 	<Row href="/settings/data/import" title="Bulk import" meta="Create new records" trailing="›" />
 	<Row href="/settings/data/history" title="Operation history" meta="What each bulk change did, and undo" trailing="›" />
-	<Row href="/settings/account/data/export" title="Export a copy" meta="Not built yet" trailing="›" />
 	<Row
 		href="/settings/account/data/sample/remove"
 		title="Remove sample data"

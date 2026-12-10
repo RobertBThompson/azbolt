@@ -2,7 +2,7 @@
 # Edit this template, or the host in generate.sh, and re-run it.
 # Deployed to /etc/caddy/azbolt/<app>.caddy
 
-chief.155.138.240.74.nip.io {
+chief.tn12.org, chief.155.138.240.74.nip.io {
 	encode zstd gzip
 
 	# ── Hardening (server hardening, 9 Dec 2026) ──────────────────────────
@@ -101,4 +101,3 @@ chief.155.138.240.74.nip.io {
 		output file /var/log/caddy/azbolt-chief.log
 	}
 }
-

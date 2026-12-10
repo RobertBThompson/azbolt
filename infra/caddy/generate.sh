@@ -28,6 +28,11 @@ for slug in chief chaim peace tithe; do
 		| sed -e "s|{{SLUG}}|$slug|g" \
 			-e "s|155\.138\.240\.74\.nip\.io|$HOST|g" \
 		> "$DIR/$slug.caddy"
+	# Extra public names an app answers to besides <slug>.$HOST. Chief also
+	# serves chief.tn12.org; without this line a release drops that name.
+	if [ "$slug" = "chief" ]; then
+		sed -i "s|^chief\.$HOST {|chief.tn12.org, chief.$HOST {|" "$DIR/$slug.caddy"
+	fi
 	echo "wrote $slug.caddy -> $slug.$HOST"
 done
 
