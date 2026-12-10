@@ -264,7 +264,9 @@ footer a{font-weight:700}
 /* ---------- SvelteKit port additions ---------- */
 /* Links that stand in for the mockup's data-goto buttons. */
 a.btn,a.dot,a.dot-label,a.evidence-btn,a.pressure,a.back-btn,a.link-btn,a.wordmark,.bottomnav a{text-decoration:none}
-a.wordmark{color:#fff;flex:none}
+a.wordmark{color:#fff;flex:none;display:inline-flex;align-items:center}
+.brand-logo{display:block;height:44px;width:auto}
+@media(max-width:420px){.brand-logo{height:36px}}
 a.dot{display:block}
 a.dot-label{display:inline-flex;align-items:center}
 a.evidence-btn{display:inline-flex;align-items:center}
