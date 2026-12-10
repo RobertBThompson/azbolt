@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 7173 --strictPort",
-    "build": "node ../../packages/pwa/bin/gen-icons.js static/icons \"#0E3B36\" \"#E8A93D\" && vite build",
+    "build": "vite build",
     "preview": "vite preview --port 4173",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "clean": "rm -rf .svelte-kit build",

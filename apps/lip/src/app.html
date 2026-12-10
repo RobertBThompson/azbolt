@@ -7,8 +7,24 @@
 		<meta name="theme-color" content="#0E3B36" />
 		<meta name="description" content="LIP — Lean In Public. Where companies, candidates, bills and ideas lean, built from public evidence and checked by people who disagree." />
 		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
-		<link rel="icon" href="%sveltekit.assets%/icons/icon-192.png" />
-		<link rel="apple-touch-icon" href="%sveltekit.assets%/icons/icon-192.png" />
+		<!--
+			Brand icons cut from Robert's crosshair mark (docs/lip/brand/).
+			The favicons keep the mark's rounded-square tile with transparent
+			corners; the apple-touch and manifest icons are full-bleed teal
+			squares, because iOS and Android apply their own masks.
+		-->
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="16x16 32x32 48x48" />
+		<link rel="icon" type="image/png" sizes="32x32" href="%sveltekit.assets%/favicon-32.png" />
+		<link rel="apple-touch-icon" sizes="180x180" href="%sveltekit.assets%/apple-touch-icon.png" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="LIP — Lean In Public" />
+		<meta property="og:title" content="LIP — Lean In Public" />
+		<meta property="og:description" content="Where companies, candidates, bills and ideas lean, built from public evidence and checked by people who disagree." />
+		<meta property="og:image" content="https://lip.tn12.org/og-image.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="LIP — a cream ring and crosshair with the LIP. wordmark on a teal tile" />
+		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-title" content="LIP" />

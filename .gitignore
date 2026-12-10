@@ -32,4 +32,7 @@ apps/*/static/icons/
 # be committed, or the server builds an app whose home-screen icon is
 # whatever placeholder happens to be lying around.
 !apps/chief/static/icons/
+# LIP's are cut from its own crosshair mark (docs/lip/brand/), and its
+# build no longer runs gen-icons, so they are committed the same way.
+!apps/lip/static/icons/
 vite.config.js.timestamp-*
